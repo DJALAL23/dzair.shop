@@ -8,9 +8,8 @@
  */
 
 import { toCount } from "./insights";
+import type { ObjectLevel } from "../model";
 
-export const OBJECT_LEVELS = ["campaign", "adset", "ad"] as const;
-export type ObjectLevel = (typeof OBJECT_LEVELS)[number];
 
 /** Every `effective_status` Meta documents for campaigns, ad sets and ads; a list asked with all of them misses nothing. */
 export const EFFECTIVE_STATUSES = [
