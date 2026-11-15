@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, BarChart3, ChevronRight, Megaphone, PackageCheck, ShoppingBag, Wallet, X } from "lucide-react";
+import { AlertTriangle, BarChart3, CheckCircle2, ChevronRight, Megaphone, PackageCheck, ShoppingBag, Wallet, X } from "lucide-react";
 import { Alert, Badge, Card, CellEmpty, EmptyState, LinkButton, PageHeader, StatStrip, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSkeleton, Tabs } from "@/components/ui";
 import { canScope, RequireAuth, useIdentity } from "@/features/auth/components/RequireAuth";
 import { DashboardPage } from "@/components/layout/page";
@@ -125,6 +125,7 @@ function Gated() {
               </div>
               {level === "wilaya" ? <WilayaTable report={report} /> : <ReportTable rows={rowsAt(report, level, within)} level={level} onOpen={open} />}
             </Card>
+            <TrackingCard report={report} />
             <p className="text-xs text-muted-foreground">{t("report.footnote")}</p>
           </>
         )}
@@ -300,6 +301,38 @@ function ReportTable({ rows, level, onOpen }: { rows: ReportRow[]; level: Level;
         </Table>
       </div>
     </>
+  );
+}
+
+/** What keeps the numbers from being whole: each line green when nothing is wrong, with its fix when something is. */
+function TrackingCard({ report }: { report: AdsReport }) {
+  const t = useT("ads");
+  const { activeAdsWithoutTemplate: untemplated, adOrdersWithoutAdId, accountsWithErrors } = report.tracking;
+  const lines = [
+    untemplated.count === 0
+      ? { ok: true, text: t("tracking.template_ok") }
+      : { ok: false, text: t("tracking.template_missing", { count: untemplated.count, names: untemplated.names.join(", ") }), href: "/apps/meta", action: t("notice.copy_template") },
+    adOrdersWithoutAdId === 0 ? { ok: true, text: t("tracking.ad_orders_ok") } : { ok: false, text: t("tracking.ad_orders_missing", { count: adOrdersWithoutAdId }), href: "/apps/meta", action: t("notice.copy_template") },
+    accountsWithErrors === 0 ? { ok: true, text: t("tracking.sync_ok") } : { ok: false, text: t("tracking.sync_errors", { count: accountsWithErrors }), href: "/apps/meta", action: t("tracking.open_accounts") },
+  ];
+  return (
+    <Card title={t("tracking.title")} subtitle={t("tracking.subtitle")}>
+      <ul className="space-y-2.5">
+        {lines.map((line) => (
+          <li key={line.text} className="flex items-start gap-2.5 text-sm">
+            {line.ok ? <CheckCircle2 size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-tone-success-text" /> : <AlertTriangle size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-tone-warning-text" />}
+            <span className="min-w-0 flex-1 text-foreground" dir="auto">
+              {line.text}
+              {"href" in line && line.href && (
+                <a href={line.href} className="ms-2 font-medium underline underline-offset-2">
+                  {line.action}
+                </a>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 

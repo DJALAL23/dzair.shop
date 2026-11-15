@@ -141,6 +141,21 @@ describe("buildAdsReport, by hand", () => {
   });
 });
 
+describe("buildAdsReport tracking health", () => {
+  it("counts the active ads of followed accounts without URL parameters, Meta ad orders without an ad id, and accounts that stopped", () => {
+    const object = (id: string, accountId: string, status: string, carries: boolean | null) => [id, { level: "ad", name: `\u200e${id}`, campaignId: "c", adsetId: "s", accountId, effectiveStatus: status, thumbnailUrl: null, thumbnailExpiresAt: null, carriesAdId: carries }] as const;
+    const report = buildAdsReport(
+      PERIOD,
+      facts({
+        objects: new Map([object("a1", "f", "ACTIVE", false), object("a2", "f", "PAUSED", false), object("a3", "f", "ACTIVE", true), object("a4", "other", "ACTIVE", false), object("a5", "f", "ACTIVE", null)]),
+        accounts: [{ accountId: "f", name: "F", currency: "DZD", timezoneName: "Africa/Algiers", followed: true, errorKind: "permission" }, { accountId: "other", name: "O", currency: "DZD", timezoneName: "Africa/Algiers", followed: false, errorKind: "token" }],
+        adOrdersWithoutAdId: 4,
+      }),
+    );
+    expect(report.tracking).toEqual({ activeAdsWithoutTemplate: { count: 1, names: ["a1"] }, adOrdersWithoutAdId: 4, accountsWithErrors: 1 });
+  });
+});
+
 describe("buildAdsReport by wilaya", () => {
   const region = (over: Partial<RegionFact>): RegionFact => ({ campaignId: "c1", accountId: "acc", day: "2026-11-10", currency: "DZD", wilayaId: 16, spendMicros: 0, impressions: 0, linkClicks: 0, ...over });
 

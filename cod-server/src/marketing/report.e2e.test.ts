@@ -108,6 +108,9 @@ beforeAll(async () => {
   await placed("o8", "2026-11-15T09:00:00.000Z", { status: "new" });
   await placed("o9", "2026-11-15T09:00:00.000Z", { status: "new" });
   await tied("o9", null, "social");
+  // o10: a Meta ad click without the URL parameters: an ad order with no ad id.
+  await placed("o10", "2026-11-16T09:00:00.000Z", { status: "new" });
+  await tied("o10", null, "paid_social");
 }, 120_000);
 
 afterAll(async () => {
@@ -186,6 +189,13 @@ describe("the ads report", () => {
     expect(answer.rows[0]).toMatchObject({ level: "ad", id: "A", spendDzd: 3_000, orders: 5, delivered: 3, returned: 1, costPerDelivered: 1_000, leftAfterAds: 3_300, metaPurchases: 3 });
     expect(answer.totals).toMatchObject({ spendDzd: null, orders: 6, leftAfterAds: null });
     expect(await report.execute({ from: "2026-12-01", to: "2026-11-01" })).toMatchObject({ success: false });
+  });
+
+  it("says what keeps the numbers from being whole", async () => {
+    await run("UPDATE marketing_objects SET effective_status = 'ACTIVE' WHERE object_id IN ('A', 'B')");
+    const report = await november();
+    expect(report.tracking).toEqual({ activeAdsWithoutTemplate: { count: 1, names: ["Old post"] }, adOrdersWithoutAdId: 1, accountsWithErrors: 0 });
+    await run("UPDATE marketing_objects SET effective_status = NULL WHERE object_id IN ('A', 'B')");
   });
 
   it("is read with finance:read only, over a sane period", async () => {

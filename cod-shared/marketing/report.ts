@@ -353,7 +353,16 @@ export interface AdsReport {
   ordersFromUnknownAds: { metrics: ReportMetrics; derived: Derived };
   /** Spend on ads that brought no order Wocart could tie to them in the period. */
   spendWithoutOrders: { metrics: ReportMetrics; derived: Derived; ads: number; adsWithoutTemplate: number };
-  accounts: { accountId: string; name: string; currency: string; timezoneName: string; followed: boolean }[];
+  accounts: { accountId: string; name: string; currency: string; timezoneName: string; followed: boolean; errorKind?: string | null; recentSyncedAt?: string | null }[];
+  /** What keeps the numbers from being whole, each with its size. */
+  tracking: {
+    /** Active ads of followed accounts whose URL parameters do not name the ad: their orders can never be tied. */
+    activeAdsWithoutTemplate: { count: number; names: string[] };
+    /** Orders in the period from a Meta ad click that carried no ad id (ads without the URL parameters). */
+    adOrdersWithoutAdId: number;
+    /** Followed accounts whose last sync stopped on a refusal. */
+    accountsWithErrors: number;
+  };
   /**
    * By wilaya, as Meta draws Algeria (the 48 of 1984): Meta's spend in the
    * region beside the orders from it that an ad brought. A wilaya created
@@ -364,6 +373,8 @@ export interface AdsReport {
 }
 
 export interface ReportFacts {
+  /** Orders in the period from a Meta ad click without an ad id. */
+  adOrdersWithoutAdId?: number;
   spend: SpendFact[];
   /** Spend by Meta's region; absent before the report read regions. */
   regions?: RegionFact[];
@@ -474,6 +485,14 @@ export function buildAdsReport(period: Period, facts: ReportFacts, now: string =
     .map(([wilayaId, metrics]) => ({ wilayaId, metrics, derived: derive(metrics) }))
     .sort((a, b) => b.metrics.spendDzd - a.metrics.spendDzd || b.metrics.orders - a.metrics.orders || (a.wilayaId ?? 99) - (b.wilayaId ?? 99));
 
+  const followedAccounts = new Set(facts.accounts.filter((a) => a.followed).map((a) => a.accountId));
+  const untemplated = [...facts.objects.values()].filter((o) => o.level === "ad" && o.effectiveStatus === "ACTIVE" && o.carriesAdId === false && followedAccounts.has(o.accountId));
+  const tracking = {
+    activeAdsWithoutTemplate: { count: untemplated.length, names: untemplated.slice(0, 10).map((o) => displayName(o.name)) },
+    adOrdersWithoutAdId: facts.adOrdersWithoutAdId ?? 0,
+    accountsWithErrors: facts.accounts.filter((a) => a.followed && a.errorKind).length,
+  };
+
   const bySpend = (a: ReportRow, b: ReportRow) => b.metrics.spendDzd - a.metrics.spendDzd || b.metrics.orders - a.metrics.orders || a.id.localeCompare(b.id);
   return {
     period,
@@ -484,6 +503,7 @@ export function buildAdsReport(period: Period, facts: ReportFacts, now: string =
     ordersFromUnknownAds: { metrics: unknown, derived: derive(unknown) },
     spendWithoutOrders: { metrics: without, derived: derive(without), ads: withoutAds, adsWithoutTemplate: withoutTemplate },
     accounts: facts.accounts,
+    tracking,
     wilayas,
   };
 }
@@ -503,7 +523,7 @@ export async function loadReportFacts(db: AppDb, period: Period): Promise<Report
     .where(sql`po.created_at >= ${start} AND po.created_at < ${end}`)
     .groupBy(sql`op.order_id`)
     .as("goods");
-  const [spend, tied, rates, objects, accounts, regions] = await db.batch([
+  const [spend, tied, rates, objects, accounts, regions, untied] = await db.batch([
     db
       .select({
         adId: marketingDaily.adId,
@@ -567,7 +587,7 @@ export async function loadReportFacts(db: AppDb, period: Period): Promise<Report
       })
       .from(marketingObjects)
       .where(and(eq(marketingObjects.platform, "meta"), inArray(marketingObjects.accountId, db.select({ id: marketingAccounts.accountId }).from(marketingAccounts).where(eq(marketingAccounts.platform, "meta"))))),
-    db.select({ accountId: marketingAccounts.accountId, name: marketingAccounts.name, currency: marketingAccounts.currency, timezoneName: marketingAccounts.timezoneName, followed: marketingAccounts.followed }).from(marketingAccounts).where(eq(marketingAccounts.platform, "meta")),
+    db.select({ accountId: marketingAccounts.accountId, name: marketingAccounts.name, currency: marketingAccounts.currency, timezoneName: marketingAccounts.timezoneName, followed: marketingAccounts.followed, errorKind: marketingAccounts.errorKind, recentSyncedAt: marketingAccounts.recentSyncedAt }).from(marketingAccounts).where(eq(marketingAccounts.platform, "meta")),
     db
       .select({
         campaignId: marketingDailyRegions.campaignId,
@@ -581,6 +601,11 @@ export async function loadReportFacts(db: AppDb, period: Period): Promise<Report
       })
       .from(marketingDailyRegions)
       .where(and(eq(marketingDailyRegions.platform, "meta"), sql`${marketingDailyRegions.day} BETWEEN ${period.from} AND ${period.to}`)),
+    db
+      .select({ n: sql<number>`count(*)` })
+      .from(orderAttribution)
+      .innerJoin(orders, eq(orders.id, orderAttribution.orderId))
+      .where(and(eq(orderAttribution.platform, "meta"), eq(orderAttribution.channel, "paid_social"), sql`${orderAttribution.adId} IS NULL`, gte(orders.createdAt, start), lt(orders.createdAt, end))),
   ]);
   return {
     spend: spend as SpendFact[],
@@ -589,5 +614,6 @@ export async function loadReportFacts(db: AppDb, period: Period): Promise<Report
     objects: new Map((objects as Array<{ id: string } & Parameters<ReportFacts["objects"]["set"]>[1]>).map(({ id, ...rest }) => [id, rest])),
     accounts: accounts as AdsReport["accounts"],
     regions: regions as RegionFact[],
+    adOrdersWithoutAdId: Number((untied as { n: number }[])[0]?.n ?? 0),
   };
 }

@@ -274,5 +274,31 @@
     "unknown_cost_other": "{count} وحدة مسلَّمة بلا سعر تكلفة: حدّده في منتجاتها.",
     "maturing": "انتهت {share} فقط من هذه الطلبات: تتحسن الأرقام مع وصول الطرود.",
     "maturing_none": "لم تنتهِ أي من هذه الطلبات بعد: تكتمل الأرقام كلما أُكّدت وسُلّمت."
+  },
+  "tracking": {
+    "title": "صحة التتبع",
+    "subtitle": "ما يمنع هذه الأرقام من أن تكون كاملة.",
+    "template_ok": "كل إعلان نشط يذكر نفسه في معلمات URL الخاصة به.",
+    "template_missing_zero": "",
+    "template_missing_one": "إعلان نشط واحد بلا معلمات URL: {names}. لن تُربط طلباته به أبدًا.",
+    "template_missing_two": "إعلانان نشطان بلا معلمات URL: {names}. لن تُربط طلباتهما بهما أبدًا.",
+    "template_missing_few": "{count} إعلانات نشطة بلا معلمات URL: {names}. لن تُربط طلباتها بها أبدًا.",
+    "template_missing_many": "{count} إعلانًا نشطًا بلا معلمات URL: {names}. لن تُربط طلباتها بها أبدًا.",
+    "template_missing_other": "{count} إعلان نشط بلا معلمات URL: {names}. لن تُربط طلباتها بها أبدًا.",
+    "ad_orders_ok": "كل طلب جاء من إعلان Meta وصل ومعه إعلانه.",
+    "ad_orders_missing_zero": "",
+    "ad_orders_missing_one": "طلب واحد جاء من إعلان Meta دون أن يذكر أيّه: أضف معلمات URL إلى إعلاناتك.",
+    "ad_orders_missing_two": "طلبان جاءا من إعلان Meta دون أن يذكرا أيّه: أضف معلمات URL إلى إعلاناتك.",
+    "ad_orders_missing_few": "{count} طلبات جاءت من إعلان Meta دون أن تذكر أيّه: أضف معلمات URL إلى إعلاناتك.",
+    "ad_orders_missing_many": "{count} طلبًا جاء من إعلان Meta دون أن يذكر أيّه: أضف معلمات URL إلى إعلاناتك.",
+    "ad_orders_missing_other": "{count} طلب جاء من إعلان Meta دون أن يذكر أيّه: أضف معلمات URL إلى إعلاناتك.",
+    "sync_ok": "زومن كل حساب إعلاني متابَع دون رفض.",
+    "sync_errors_zero": "",
+    "sync_errors_one": "توقفت مزامنة حساب إعلاني متابَع واحد.",
+    "sync_errors_two": "توقفت مزامنة حسابين إعلانيين متابَعين.",
+    "sync_errors_few": "توقفت مزامنة {count} حسابات إعلانية متابَعة.",
+    "sync_errors_many": "توقفت مزامنة {count} حسابًا إعلانيًا متابَعًا.",
+    "sync_errors_other": "توقفت مزامنة {count} حساب إعلاني متابَع.",
+    "open_accounts": "عرض الحسابات"
   }
 }

@@ -235,5 +235,22 @@
     "unknown_cost_other": "{count} articles livrés n'ont pas de prix de revient : indiquez-le sur leurs produits.",
     "maturing": "Seules {share} de ces commandes sont terminées : les chiffres s'améliorent à mesure que les colis arrivent.",
     "maturing_none": "Aucune de ces commandes n'est encore terminée : les chiffres se remplissent à mesure qu'elles sont confirmées et livrées."
+  },
+  "tracking": {
+    "title": "Santé du suivi",
+    "subtitle": "Ce qui empêche ces chiffres d'être complets.",
+    "template_ok": "Chaque publicité active se nomme dans ses paramètres d'URL.",
+    "template_missing_one": "{count} publicité active n'a pas de paramètres d'URL : {names}. Ses commandes ne pourront jamais lui être reliées.",
+    "template_missing_many": "{count} de publicités actives n'ont pas de paramètres d'URL : {names}. Leurs commandes ne pourront jamais leur être reliées.",
+    "template_missing_other": "{count} publicités actives n'ont pas de paramètres d'URL : {names}. Leurs commandes ne pourront jamais leur être reliées.",
+    "ad_orders_ok": "Chaque commande venue d'une publicité Meta est arrivée avec sa publicité.",
+    "ad_orders_missing_one": "{count} commande est venue d'une publicité Meta sans dire laquelle : ajoutez les paramètres d'URL à vos publicités.",
+    "ad_orders_missing_many": "{count} de commandes sont venues d'une publicité Meta sans dire laquelle : ajoutez les paramètres d'URL à vos publicités.",
+    "ad_orders_missing_other": "{count} commandes sont venues d'une publicité Meta sans dire laquelle : ajoutez les paramètres d'URL à vos publicités.",
+    "sync_ok": "Chaque compte publicitaire suivi s'est synchronisé sans refus.",
+    "sync_errors_one": "{count} compte publicitaire suivi ne se synchronise plus.",
+    "sync_errors_many": "{count} de comptes publicitaires suivis ne se synchronisent plus.",
+    "sync_errors_other": "{count} comptes publicitaires suivis ne se synchronisent plus.",
+    "open_accounts": "Voir les comptes"
   }
 }

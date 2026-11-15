@@ -133,7 +133,14 @@ export const AdsReportSchema = z
     ads: z.array(AdsReportRowSchema),
     ordersFromUnknownAds: PartSchema,
     spendWithoutOrders: PartSchema.extend({ ads: z.number().int(), adsWithoutTemplate: z.number().int() }),
-    accounts: z.array(z.object({ accountId: z.string(), name: z.string(), currency: z.string(), timezoneName: z.string(), followed: z.boolean() })),
+    accounts: z.array(z.object({ accountId: z.string(), name: z.string(), currency: z.string(), timezoneName: z.string(), followed: z.boolean(), errorKind: z.string().nullable().optional(), recentSyncedAt: z.string().nullable().optional() })),
+    tracking: z
+      .object({
+        activeAdsWithoutTemplate: z.object({ count: z.number().int(), names: z.array(z.string()) }).openapi({ description: "Active ads whose URL parameters do not name the ad: their orders can never be tied" }),
+        adOrdersWithoutAdId: z.number().int().openapi({ description: "Orders in the period from a Meta ad click that carried no ad id" }),
+        accountsWithErrors: z.number().int(),
+      })
+      .openapi({ description: "What keeps the numbers from being whole" }),
     wilayas: z
       .array(PartSchema.extend({ wilayaId: z.number().int().nullable() }))
       .openapi({ description: "By wilaya as Meta draws Algeria (the 48 of 1984): Meta's spend in the region beside the orders from it. A newer wilaya counts in the one it was cut from; null is spend Meta could not place, or orders without a wilaya" }),

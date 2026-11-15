@@ -222,5 +222,19 @@
     "unknown_cost_other": "{count} delivered units have no cost price: set it on their products.",
     "maturing": "Only {share} of these orders have finished: the numbers keep improving as parcels arrive.",
     "maturing_none": "None of these orders has finished yet: the numbers fill in as they are confirmed and delivered."
+  },
+  "tracking": {
+    "title": "Tracking health",
+    "subtitle": "What keeps these numbers from being whole.",
+    "template_ok": "Every active ad names itself in its URL parameters.",
+    "template_missing_one": "{count} active ad has no URL parameters: {names}. Its orders can never be tied to it.",
+    "template_missing_other": "{count} active ads have no URL parameters: {names}. Their orders can never be tied to them.",
+    "ad_orders_ok": "Every order from a Meta ad came with its ad.",
+    "ad_orders_missing_one": "{count} order came from a Meta ad without saying which: put the URL parameters on your ads.",
+    "ad_orders_missing_other": "{count} orders came from a Meta ad without saying which: put the URL parameters on your ads.",
+    "sync_ok": "Every followed ad account synced without a refusal.",
+    "sync_errors_one": "{count} followed ad account stopped syncing.",
+    "sync_errors_other": "{count} followed ad accounts stopped syncing.",
+    "open_accounts": "See the accounts"
   }
 }
