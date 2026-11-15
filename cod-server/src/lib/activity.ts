@@ -40,6 +40,13 @@ export const ACTIONS = {
   FINANCE_RATE_SET:        "finance.rate_set",
   FINANCE_RATE_REMOVED:    "finance.rate_removed",
 
+  // Ads reporting
+  ADS_CONNECTED:           "ads.connected",
+  ADS_TOKEN_REPLACED:      "ads.token_replaced",
+  ADS_DISCONNECTED:        "ads.disconnected",
+  ADS_ACCOUNT_FOLLOWED:    "ads.account_followed",
+  ADS_ACCOUNT_UNFOLLOWED:  "ads.account_unfollowed",
+
   // Shipments
   SHIPMENT_VOIDED:         "shipment.voided",
   SHIPMENT_RELEASED:       "shipment.released",

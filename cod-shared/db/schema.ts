@@ -2563,6 +2563,8 @@ export const marketingAccounts = sqliteTable("marketing_accounts", {
   errorAt: text("error_at"),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
+  /** Where a sync cut short stopped (JSON: the step, its range and Meta's cursor), so the next run goes on from there. */
+  resumeJson: text("resume_json"),
 }, (t) => [primaryKey({ columns: [t.platform, t.accountId] }), index("marketing_accounts_connection").on(t.connectionId)]);
 
 /** A campaign, ad set or ad, as Meta last described it. */

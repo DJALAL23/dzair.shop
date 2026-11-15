@@ -241,6 +241,24 @@ export const ERROR_CODES = {
   COST_DATES_INVALID: "COST_DATES_INVALID",
   /** The cost was changed or deleted by someone else since it was read: nothing was written. */
   COST_CHANGED: "COST_CHANGED",
+
+  // ============================================================================
+  // BUSINESS LOGIC ERRORS - ADS REPORTING
+  // ============================================================================
+  /** Meta refused the token: expired, revoked, or not a token. */
+  ADS_TOKEN_REFUSED: "ADS_TOKEN_REFUSED",
+  /** Meta accepts the token, but it may not read ads (`ads_read`). */
+  ADS_TOKEN_CANNOT_READ: "ADS_TOKEN_CANNOT_READ",
+  /** Meta did not answer, or asked to wait: try again in a few minutes. */
+  ADS_PLATFORM_UNAVAILABLE: "ADS_PLATFORM_UNAVAILABLE",
+  /** That connection does not exist. */
+  ADS_CONNECTION_NOT_FOUND: "ADS_CONNECTION_NOT_FOUND",
+  /** That ad account is not one any connection has seen. */
+  ADS_ACCOUNT_NOT_FOUND: "ADS_ACCOUNT_NOT_FOUND",
+  /** The ad account's connection was removed: connect a token that sees it first. */
+  ADS_ACCOUNT_NOT_CONNECTED: "ADS_ACCOUNT_NOT_CONNECTED",
+  /** The ad account was synced moments ago. */
+  ADS_SYNC_TOO_SOON: "ADS_SYNC_TOO_SOON",
   
   // ============================================================================
   // BUSINESS LOGIC ERRORS - OFFERS

@@ -12,7 +12,9 @@
 -- null). Days are the ad account's own days (its time zone), as Meta
 -- reports them. Money is in the account's currency, in whole micro-units
 -- (Meta sends up to six decimals), so sums are exact; budgets as Meta gives
--- them, in the currency's minor unit. A region row is Meta's region (the
+-- them, in the currency's minor unit. An account's resume_json is where a
+-- sync cut short by its budget stopped, so the next run goes on from there.
+-- A region row is Meta's region (the
 -- 1984 map) and the wilaya it is, null when Meta could not place it.
 -- No CHECK on a vocabulary (platform, level, status): they grow, and a CHECK
 -- in SQLite changes only by rebuilding the table.
@@ -59,6 +61,7 @@ CREATE TABLE marketing_accounts (
   error_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
+  resume_json TEXT,
   PRIMARY KEY (platform, account_id)
 );
 

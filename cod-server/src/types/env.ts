@@ -63,6 +63,12 @@ export interface Env {
    */
   TELEGRAM_UPDATES_ORIGIN?: string;
   /**
+   * A local fake of Meta's Graph API (`http://127.0.0.1:<port>`), for
+   * developing ads reporting without a live token. Only a loopback address is
+   * accepted; anything else is ignored and Meta itself is called.
+   */
+  META_GRAPH_URL?: string;
+  /**
    * HMAC secret (>= 32 bytes) shared with the Astro dashboard for the MCP OAuth
    * login tickets minted after dashboard sign-in. Optional: when missing or too
    * short, the MCP authorize flow fails closed.

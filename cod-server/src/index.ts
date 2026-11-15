@@ -20,6 +20,8 @@ import { INBOUND_CRON, runInboundCron } from "@/inbound/cron";
 import usersRoutes from "@/endpoints/users/routes";
 import teamRoutes from "@/endpoints/team/routes";
 import financeRoutes from "@/endpoints/finance/routes";
+import marketingRoutes from "@/endpoints/marketing/routes";
+import { runMetaSync } from "@/marketing/meta-runner";
 import customersRoutes from "@/endpoints/customers/routes";
 import customerGroupsRoutes from "@/endpoints/customer-groups/routes";
 import customerTagsRoutes from "@/endpoints/customer-tags/routes";
@@ -131,6 +133,7 @@ app.route("/api/shipments", shipmentsRoutes);
 app.route("/api/users", usersRoutes);
 app.route("/api/team", teamRoutes);
 app.route("/api/finance", financeRoutes);
+app.route("/api/marketing", marketingRoutes);
 app.route("/api/customers", customersRoutes);
 app.route("/api/customer-groups", customerGroupsRoutes);
 app.route("/api/customer-tags", customerTagsRoutes);
@@ -244,5 +247,6 @@ export default {
     ctx.waitUntil(pruneEventLog(getDb(env.DB), new Date()));
     ctx.waitUntil(sweepOrderAttempts(getDb(env.DB), new Date()));
     ctx.waitUntil(refreshCarrierPlaces(env));
+    ctx.waitUntil(runMetaSync(env, { cause: "schedule" }).catch((error: unknown) => console.error("[ads] scheduled sync failed:", (error as Error)?.message)));
   },
 };
