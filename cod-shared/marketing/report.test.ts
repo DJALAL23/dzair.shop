@@ -197,6 +197,12 @@ describe("buildAdsReport: sums always agree", () => {
     );
   });
 
+  it("leaves out a row with nothing in it, and keeps one with only Meta's late results", () => {
+    const report = buildAdsReport(PERIOD, facts({ spend: [spend({ adId: "a1" }), spend({ adId: "a2", purchases: 1 }), spend({ adId: "a3", spendMicros: 1 })] }));
+    expect(report.ads.map((a) => a.id).sort()).toEqual(["a2", "a3"]);
+    expect(report.campaigns).toHaveLength(1);
+  });
+
   it("orders each list by spend, then orders", () => {
     const report = buildAdsReport(PERIOD, facts({ spend: [spend({ adId: "a1", spendMicros: 1_000_000 }), spend({ adId: "a2", spendMicros: 9_000_000 })] }));
     expect(report.ads.map((a) => a.id)).toEqual(["a2", "a1"]);

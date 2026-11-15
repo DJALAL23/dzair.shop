@@ -123,8 +123,8 @@ function ConnectionRow({ connection, accounts, canManage, onSheet, onChanged }: 
   }
 
   return (
-    <li className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
-      <div className="min-w-0 space-y-1">
+    <li className="flex items-start justify-between gap-3 px-4 py-3">
+      <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <KeyRound size={15} aria-hidden="true" className="text-muted-foreground" />
           <span className="font-medium text-foreground">{connection.label}</span>
@@ -189,12 +189,12 @@ function AccountRow({ account, rated, canManage, onChanged }: { account: AdAccou
       : state === "reading_history"
         ? t("state.reading_history", { date: formatStoreDay(account.backfilledFrom ?? account.backfillFrom!, locale) })
         : state === "waiting"
-          ? t("state.waiting", { time: relativeTime(account.retryAfter!, locale) })
+          ? t(account.errorKind === "transient" ? "state.no_answer" : "state.waiting", { time: relativeTime(account.retryAfter!, locale) })
           : t(`state.${state}`);
 
   return (
-    <li className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
-      <div className="min-w-0 space-y-1">
+    <li className="flex items-start justify-between gap-3 px-4 py-3">
+      <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium text-foreground" dir="auto">{account.name}</span>
           <span className="text-xs tabular-nums text-muted-foreground" dir="ltr">{account.accountId}</span>
@@ -216,7 +216,7 @@ function AccountRow({ account, rated, canManage, onChanged }: { account: AdAccou
         )}
       </div>
       {canManage && (
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 flex-col-reverse items-end gap-2 sm:flex-row sm:items-center">
           {account.followed && (
             <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => void sync()}>
               <RefreshCw size={14} aria-hidden="true" />

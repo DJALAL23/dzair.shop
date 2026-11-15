@@ -192,13 +192,15 @@ function checkedPath(path: string): string {
 export function graphClient(options: GraphClientOptions): GraphClient {
   const origin = (options.origin ?? META_GRAPH_ORIGIN).replace(/\/+$/, "");
   const version = options.version ?? META_GRAPH_VERSION;
+  // Called on its own, never as `options.fetch(…)`: the Workers runtime refuses a fetch called on another object ("Illegal invocation").
+  const send = options.fetch;
 
   async function call<T>(method: "GET" | "POST", path: string, params: GraphParams | undefined): Promise<GraphAnswer<T>> {
     const query = encodeParams(params);
     const url = `${origin}/${version}/${checkedPath(path)}${method === "GET" && [...query].length ? `?${query}` : ""}`;
     let response: Response;
     try {
-      response = await options.fetch(url, {
+      response = await send(url, {
         method,
         headers: {
           Authorization: `Bearer ${options.token}`,

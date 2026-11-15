@@ -66,7 +66,8 @@
     "reading_history": "Lecture de l'historique : jusqu'au {date} pour l'instant",
     "up_to_date": "À jour · {time}",
     "waiting": "Meta a demandé d'attendre · prochain essai {time}",
-    "refused": "Arrêté"
+    "refused": "Arrêté",
+    "no_answer": "Meta n'a pas répondu · prochain essai {time}. Si cela dure, vérifiez que le jeton voit toujours ce compte."
   },
   "refusal": {
     "token": "Meta a refusé le jeton. Remplacez-le plus haut.",
@@ -165,7 +166,9 @@
       "no_rate_yet": "Aucun colis terminé pour l'instant",
       "contribution": "Reste après publicité",
       "per_delivered": "La publicité coûte {amount} par commande livrée",
-      "contribution_hint": "Encaissé, moins marchandise, livraison et publicité"
+      "contribution_hint": "Encaissé, moins marchandise, livraison et publicité",
+      "contribution_needs_rate": "Il faut un taux pour chaque devise dépensée",
+      "spend_unrated": "+ {amount} non comptés : pas de taux de change"
     },
     "col": {
       "spend": "Dépenses",
@@ -226,6 +229,7 @@
     "unknown_cost_one": "{count} article livré n'a pas de prix de revient : indiquez-le sur le produit.",
     "unknown_cost_many": "{count} d'articles livrés n'ont pas de prix de revient : indiquez-le sur leurs produits.",
     "unknown_cost_other": "{count} articles livrés n'ont pas de prix de revient : indiquez-le sur leurs produits.",
-    "maturing": "Seules {share} de ces commandes sont terminées : les chiffres s'améliorent à mesure que les colis arrivent."
+    "maturing": "Seules {share} de ces commandes sont terminées : les chiffres s'améliorent à mesure que les colis arrivent.",
+    "maturing_none": "Aucune de ces commandes n'est encore terminée : les chiffres se remplissent à mesure qu'elles sont confirmées et livrées."
   }
 }

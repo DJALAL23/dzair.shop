@@ -32,7 +32,7 @@ export const MATURE_SHARE = 0.8;
 
 export type Notice =
   | { kind: "unrated"; currencies: string[] }
-  | { kind: "without_orders"; ads: number; withoutTemplate: number; spend: number }
+  | { kind: "without_orders"; ads: number; withoutTemplate: number; spend: { spendDzd: number; unratedSpend: { currency: string; amount: number }[] } }
   | { kind: "unknown_ads"; orders: number }
   | { kind: "estimated_delivery"; amount: number }
   | { kind: "unknown_delivery"; parcels: number }
@@ -45,7 +45,7 @@ export function noticesOf(report: AdsReport): Notice[] {
   const notices: Notice[] = [];
   if (m.unratedSpend.length > 0) notices.push({ kind: "unrated", currencies: m.unratedSpend.map((x) => x.currency) });
   const without = report.spendWithoutOrders;
-  if (without.ads > 0) notices.push({ kind: "without_orders", ads: without.ads, withoutTemplate: without.adsWithoutTemplate, spend: without.metrics.spendDzd });
+  if (without.ads > 0) notices.push({ kind: "without_orders", ads: without.ads, withoutTemplate: without.adsWithoutTemplate, spend: { spendDzd: without.metrics.spendDzd, unratedSpend: without.metrics.unratedSpend } });
   if (report.ordersFromUnknownAds.metrics.orders > 0) notices.push({ kind: "unknown_ads", orders: report.ordersFromUnknownAds.metrics.orders });
   if (m.estimatedDeliveryCost > 0) notices.push({ kind: "estimated_delivery", amount: m.estimatedDeliveryCost });
   if (m.unknownDeliveryCost > 0) notices.push({ kind: "unknown_delivery", parcels: m.unknownDeliveryCost });
@@ -62,4 +62,10 @@ export function metaSays(row: { metrics: { metaPurchases: number; metaLeads: num
   if (metaLeads > 0) return { kind: "leads", count: metaLeads };
   if (metaMessaging > 0) return { kind: "messaging", count: metaMessaging };
   return null;
+}
+
+/** Spend as the merchant reads it: dinars, plus what is in a currency without a rate, in that currency. */
+export function spendParts(metrics: { spendDzd: number; unratedSpend: { currency: string; amount: number }[] }): { dinars: number | null; foreign: { currency: string; amount: number }[] } {
+  const foreign = metrics.unratedSpend.filter((m) => m.amount > 0);
+  return { dinars: metrics.spendDzd > 0 || foreign.length === 0 ? metrics.spendDzd : null, foreign };
 }

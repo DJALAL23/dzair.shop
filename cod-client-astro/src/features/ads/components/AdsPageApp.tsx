@@ -7,7 +7,7 @@ import { useLocale, useT } from "@/i18n/react";
 import { formatDinars } from "@/features/finance/model";
 import { formatStoreDay, storeDay } from "@/lib/store-time";
 import { getAdsReport } from "../api";
-import { metaSays, noticesOf, PERIODS, periodDays, rowsAt, type Level, type Notice, type PeriodKey } from "../report-model";
+import { metaSays, noticesOf, PERIODS, periodDays, rowsAt, spendParts, type Level, type Notice, type PeriodKey } from "../report-model";
 import type { AdsReport, ReportRow } from "../types";
 
 /**
@@ -139,7 +139,7 @@ function NoticeLine({ notice }: { notice: Notice }) {
     notice.kind === "unrated"
       ? t("notice.unrated", { currencies: notice.currencies.join(", ") })
       : notice.kind === "without_orders"
-        ? `${t("notice.without_orders", { count: notice.ads, amount: formatDinars(notice.spend, locale) })}${notice.withoutTemplate > 0 ? ` ${t("notice.without_template", { count: notice.withoutTemplate })}` : ""}`
+        ? `${t("notice.without_orders", { count: notice.ads, amount: formatSpend(notice.spend, locale) })}${notice.withoutTemplate > 0 ? ` ${t("notice.without_template", { count: notice.withoutTemplate })}` : ""}`
         : notice.kind === "unknown_ads"
           ? t("notice.unknown_ads", { count: notice.orders })
           : notice.kind === "estimated_delivery"
@@ -148,7 +148,9 @@ function NoticeLine({ notice }: { notice: Notice }) {
               ? t("notice.unknown_delivery", { count: notice.parcels })
               : notice.kind === "unknown_cost"
                 ? t("notice.unknown_cost", { count: notice.units })
-                : t("notice.maturing", { share: percent(notice.share, locale) });
+                : notice.share === 0
+                  ? t("notice.maturing_none")
+                  : t("notice.maturing", { share: percent(notice.share, locale) });
   const action = notice.kind === "unrated" ? { href: "/finance/costs", label: t("notice.set_rate") } : notice.kind === "without_orders" && notice.withoutTemplate > 0 ? { href: "/apps/meta", label: t("notice.copy_template") } : null;
   return (
     <Alert tone={tone} role="status">
@@ -169,16 +171,23 @@ function Summary({ report }: { report: AdsReport }) {
   const locale = useLocale();
   const { metrics: m, derived: d } = report.totals;
   const meta = metaSays(report.totals);
+  const spend = spendParts(m);
   return (
     <StatStrip
       items={[
-        { label: t("report.stat.spend"), value: d.spend === null ? `${formatDinars(m.spendDzd, locale)}+` : formatDinars(d.spend, locale), hint: d.spend === null ? t("report.stat.spend_partial") : undefined, icon: Wallet, tone: d.spend === null ? "warning" : "neutral" },
+        {
+          label: t("report.stat.spend"),
+          value: spend.dinars !== null ? formatDinars(spend.dinars, locale) : formatForeign(spend.foreign[0], locale),
+          hint: spend.foreign.length > (spend.dinars !== null ? 0 : 1) ? t("report.stat.spend_unrated", { amount: `\u2066${spend.foreign.slice(spend.dinars !== null ? 0 : 1).map((f) => formatForeign(f, locale)).join(" + ")}\u2069` }) : undefined,
+          icon: Wallet,
+          tone: d.spend === null ? "warning" : "neutral",
+        },
         { label: t("report.stat.orders"), value: m.orders.toLocaleString(locale), hint: meta ? t(`report.stat.meta_${meta.kind}`, { count: meta.count }) : t("report.stat.meta_none"), icon: ShoppingBag },
         { label: t("report.stat.delivered"), value: m.delivered.toLocaleString(locale), hint: d.deliveryRate === null ? t("report.stat.no_rate_yet") : t("report.stat.delivery_rate", { rate: percent(d.deliveryRate, locale) }), icon: PackageCheck },
         {
           label: t("report.stat.contribution"),
           value: d.contribution === null ? "—" : formatDinars(d.contribution, locale),
-          hint: d.costPerDelivered === null ? t("report.stat.contribution_hint") : t("report.stat.per_delivered", { amount: formatDinars(d.costPerDelivered, locale) }),
+          hint: d.contribution === null ? t("report.stat.contribution_needs_rate") : d.costPerDelivered === null ? t("report.stat.contribution_hint") : t("report.stat.per_delivered", { amount: formatDinars(d.costPerDelivered, locale) }),
           icon: BarChart3,
           tone: d.contribution === null ? "neutral" : d.contribution >= 0 ? "success" : "critical",
         },
@@ -186,6 +195,18 @@ function Summary({ report }: { report: AdsReport }) {
     />
   );
 }
+
+/** "1,784 DA + 12.40 USD": dinars, then each currency left without a rate, in its own money. */
+function formatSpend(metrics: { spendDzd: number; unratedSpend: { currency: string; amount: number }[] }, locale: string): string {
+  const { dinars, foreign } = spendParts(metrics);
+  const own = foreign.map((m) => formatForeign(m, locale));
+  const text = [dinars !== null ? formatDinars(dinars, locale as never) : null, ...own].filter(Boolean).join(" + ");
+  // One left-to-right unit, so an Arabic sentence or cell never reorders "1,784 DA + 9.50 USD".
+  return own.length > 0 ? `\u2066${text}\u2069` : text;
+}
+
+const formatForeign = (m: { currency: string; amount: number }, locale: string) =>
+  `${new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : locale, { maximumFractionDigits: 2, minimumFractionDigits: 2 }).format(m.amount)} ${m.currency}`;
 
 const percent = (value: number, locale: string) => new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : locale, { style: "percent", maximumFractionDigits: 0 }).format(value);
 
@@ -207,7 +228,7 @@ function ReportTable({ rows, level, onOpen }: { rows: ReportRow[]; level: Level;
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-foreground" dir="auto">{row.name}</span>
                 <span className="mt-0.5 block text-xs text-muted-foreground">
-                  {t("report.mobile_line", { spend: row.derived.spend === null ? "—" : formatDinars(row.derived.spend, locale), orders: row.metrics.orders, delivered: row.metrics.delivered })}
+                  {t("report.mobile_line", { spend: formatSpend(row.metrics, locale), orders: row.metrics.orders, delivered: row.metrics.delivered })}
                 </span>
               </span>
               <span className={`shrink-0 text-sm tabular-nums ${row.derived.contribution !== null && row.derived.contribution < 0 ? "text-tone-critical-text" : "text-foreground"}`}>{row.derived.contribution === null ? "—" : formatDinars(row.derived.contribution, locale)}</span>
@@ -257,7 +278,7 @@ function ReportTable({ rows, level, onOpen }: { rows: ReportRow[]; level: Level;
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell numeric>{row.derived.spend === null ? <span title={t("report.stat.spend_partial")}>{formatDinars(row.metrics.spendDzd, locale)}+</span> : money(row.derived.spend)}</TableCell>
+                  <TableCell numeric>{row.derived.spend === null ? <span className="text-tone-warning-text" title={t("report.stat.spend_partial")}>{formatSpend(row.metrics, locale)}</span> : money(row.derived.spend)}</TableCell>
                   <TableCell numeric>{row.metrics.orders}</TableCell>
                   <TableCell numeric>{rate(row.derived.confirmationRate)}</TableCell>
                   <TableCell numeric>{row.metrics.delivered}</TableCell>
@@ -284,9 +305,10 @@ const STATUSES = new Set(["ACTIVE", "PAUSED", "ARCHIVED", "DELETED", "CAMPAIGN_P
 const statusKey = (status: string) => (STATUSES.has(status) ? status.toLowerCase() : "other");
 
 function Thumb({ row }: { row: ReportRow }) {
+  const [broken, setBroken] = useState(false);
   if (row.level !== "ad") return null;
-  return row.thumbnailUrl ? (
-    <img src={row.thumbnailUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-10 shrink-0 rounded-md border border-border object-cover" />
+  return row.thumbnailUrl && !broken ? (
+    <img src={row.thumbnailUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="size-10 shrink-0 rounded-md border border-border object-cover" />
   ) : (
     <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-md border border-border bg-muted text-muted-foreground">
       <Megaphone size={15} />

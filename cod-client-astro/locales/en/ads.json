@@ -65,7 +65,8 @@
     "reading_history": "Reading history: back to {date} so far",
     "up_to_date": "Up to date · {time}",
     "waiting": "Meta asked to wait · next try {time}",
-    "refused": "Stopped"
+    "refused": "Stopped",
+    "no_answer": "Meta did not answer · next try {time}. If this lasts, check the token can still see this account."
   },
   "refusal": {
     "token": "Meta refused the token. Replace it above.",
@@ -160,7 +161,9 @@
       "no_rate_yet": "No parcel finished yet",
       "contribution": "Left after ads",
       "per_delivered": "Ads cost {amount} per delivered order",
-      "contribution_hint": "Collected, minus goods, delivery and ads"
+      "contribution_hint": "Collected, minus goods, delivery and ads",
+      "contribution_needs_rate": "Needs a rate for every currency spent",
+      "spend_unrated": "+ {amount} not counted: no exchange rate"
     },
     "col": {
       "spend": "Spend",
@@ -213,6 +216,7 @@
     "unknown_delivery_other": "{count} parcels' delivery costs are not known (free delivery, no carrier price): they are left out.",
     "unknown_cost_one": "{count} delivered unit has no cost price: set it on the product.",
     "unknown_cost_other": "{count} delivered units have no cost price: set it on their products.",
-    "maturing": "Only {share} of these orders have finished: the numbers keep improving as parcels arrive."
+    "maturing": "Only {share} of these orders have finished: the numbers keep improving as parcels arrive.",
+    "maturing_none": "None of these orders has finished yet: the numbers fill in as they are confirmed and delivered."
   }
 }

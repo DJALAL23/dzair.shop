@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MATURE_SHARE, metaSays, noticesOf, periodDays, rowsAt } from "./report-model";
+import { MATURE_SHARE, metaSays, noticesOf, periodDays, rowsAt, spendParts } from "./report-model";
 import type { AdsReport, ReportMetrics, ReportPart, ReportRow } from "./types";
 
 const metrics = (over: Partial<ReportMetrics> = {}): ReportMetrics => ({
@@ -59,7 +59,7 @@ describe("noticesOf", () => {
     );
     expect(notices).toEqual([
       { kind: "unrated", currencies: ["USD"] },
-      { kind: "without_orders", ads: 3, withoutTemplate: 1, spend: 2_000 },
+      { kind: "without_orders", ads: 3, withoutTemplate: 1, spend: { spendDzd: 2_000, unratedSpend: [] } },
       { kind: "unknown_ads", orders: 4 },
       { kind: "estimated_delivery", amount: 600 },
       { kind: "unknown_delivery", parcels: 2 },
@@ -81,5 +81,14 @@ describe("metaSays", () => {
     expect(metaSays({ metrics: { metaPurchases: 0, metaLeads: 9, metaMessaging: 1 } })).toEqual({ kind: "leads", count: 9 });
     expect(metaSays({ metrics: { metaPurchases: 0, metaLeads: 0, metaMessaging: 1 } })).toEqual({ kind: "messaging", count: 1 });
     expect(metaSays({ metrics: { metaPurchases: 0, metaLeads: 0, metaMessaging: 0 } })).toBeNull();
+  });
+});
+
+describe("spendParts", () => {
+  it("shows dinars, and what has no rate in its own currency", () => {
+    expect(spendParts({ spendDzd: 1_784, unratedSpend: [] })).toEqual({ dinars: 1_784, foreign: [] });
+    expect(spendParts({ spendDzd: 1_784, unratedSpend: [{ currency: "USD", amount: 12.4 }] })).toEqual({ dinars: 1_784, foreign: [{ currency: "USD", amount: 12.4 }] });
+    expect(spendParts({ spendDzd: 0, unratedSpend: [{ currency: "USD", amount: 12.4 }] })).toEqual({ dinars: null, foreign: [{ currency: "USD", amount: 12.4 }] });
+    expect(spendParts({ spendDzd: 0, unratedSpend: [] })).toEqual({ dinars: 0, foreign: [] });
   });
 });

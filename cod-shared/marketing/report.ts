@@ -369,8 +369,11 @@ export function buildAdsReport(period: Period, facts: ReportFacts, now: string =
   }
 
   const visible = (url: string | null, expires: string | null) => (url && (!expires || expires > now) ? url : null);
+  /** A row with nothing in it: no spend, no impression, no order, no result of Meta's. */
+  const empty = (m: ReportMetrics) => m.spendOwn.length === 0 && m.impressions === 0 && m.orders === 0 && m.metaPurchases + m.metaLeads + m.metaMessaging === 0;
   const ads: ReportRow[] = [];
   for (const [adId, metrics] of byAd) {
+    if (empty(metrics)) continue;
     const object = facts.objects.get(adId);
     const parent = parents.get(adId);
     ads.push({

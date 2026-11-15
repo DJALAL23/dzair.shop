@@ -223,6 +223,16 @@ describe("syncAccount", () => {
     expect(await accountsDue(d1.db, USD_NOW.toISOString(), 10)).toEqual([]);
   });
 
+  it("marks the connection broken with Meta's own words when the token expired", async () => {
+    await connect("k1");
+    await setFollowed(d1.db, USD, { followed: true, backfillFrom: null, now: "2026-10-24T00:00:00.000Z" });
+    const expired = recording("error-token-expired").pages[0];
+    const fake = fakeGraph({ token: TOKEN, fault: () => expired });
+    const { runs } = await syncUntilDone(USD, USD_NOW, { fake, maxRuns: 1 });
+    expect(runs[0]).toMatchObject({ outcome: "failed", errorKind: "token" });
+    expect((await getConnection(d1.db, "k1"))!.errorMessage).toMatch(/^Error validating access token: Session has expired/);
+  });
+
   it("waits at least fifteen minutes after a throttle or a passing trouble", async () => {
     await connect("k1");
     await setFollowed(d1.db, USD, { followed: true, backfillFrom: "2026-08-01", now: "2026-10-24T00:00:00.000Z" });

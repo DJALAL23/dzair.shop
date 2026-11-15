@@ -28,6 +28,8 @@ describe("classifyGraphError: what each refusal means", () => {
     expect(answer("error-too-old")).toBe("too_old");
     // Meta's answer for an ad account the token cannot see: code 2, "temporarily unavailable".
     expect(answer("error-unreachable-account")).toBe("transient");
+    // A token past its expiry: HTTP 401, code 190, subcode 463.
+    expect(answer("error-token-expired")).toBe("token");
   });
 
   it("sorts the documented codes", () => {
@@ -155,6 +157,15 @@ describe("graphClient", () => {
     expect(calls[0].url).toBe(`https://graph.facebook.com/${META_GRAPH_VERSION}/act_1/insights`);
     expect(calls[0].init.method).toBe("POST");
     expect(String(calls[0].init.body)).toBe("level=ad&time_increment=1");
+  });
+
+  it("calls fetch on its own, as the Workers runtime requires", async () => {
+    // Workers throw "Illegal invocation" when fetch is called on another object (options.fetch(...)).
+    const strict = function (this: unknown) {
+      if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+      return Promise.resolve(new Response(JSON.stringify({ id: "1" }), { status: 200 }));
+    } as unknown as typeof fetch;
+    await expect(graphClient({ token: TOKEN, fetch: strict }).get("me")).resolves.toMatchObject({ body: { id: "1" } });
   });
 
   it("uses another origin only when told to (a local fake)", async () => {
