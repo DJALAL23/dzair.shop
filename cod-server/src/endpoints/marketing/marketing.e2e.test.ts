@@ -11,7 +11,7 @@ import { sql } from "drizzle-orm";
 import type { AppContext, AuthUser } from "@/types";
 import { createTestD1, type TestD1 } from "@/test-utils/d1";
 import { apiAs, staff } from "@/test-utils/api";
-import { graphOrigin } from "@/marketing/meta-runner";
+import { graphOrigin, runMetaSync } from "@/marketing/meta-runner";
 import { SCOPES } from "../../../../cod-shared/rbac/scopes";
 import { fakeGraph, FAKE_ACCOUNTS } from "../../../../cod-shared/marketing/meta/fake-graph";
 import { META_GRAPH_ORIGIN } from "../../../../cod-shared/marketing/meta/graph";
@@ -129,6 +129,16 @@ describe("following an ad account", () => {
     expect(account).toMatchObject({ followed: false, connectionId: null });
     expect((await owner().patch(`/api/marketing/meta/accounts/${FAKE_ACCOUNTS.usdSales}`, { followed: true })).body).toMatchObject({ code: "ADS_ACCOUNT_NOT_CONNECTED" });
     expect((await owner().delete(`/api/marketing/meta/connections/${id}`)).status).toBe(404);
+  });
+});
+
+describe("the scheduled sync", () => {
+  it("starts no account it has no budget left for", async () => {
+    await connect();
+    for (const id of [FAKE_ACCOUNTS.usdSales, FAKE_ACCOUNTS.dzdLeads]) await d1.raw.prepare("UPDATE marketing_accounts SET followed = 1 WHERE account_id = ?").bind(id).run();
+    const outcomes = await runMetaSync({ DB: d1.raw }, { cause: "schedule", now: NOW, budget: { external: 3, services: 300 }, fetch: fake.fetch });
+    expect(outcomes).toHaveLength(1);
+    expect((await d1.raw.prepare("SELECT count(*) AS n FROM marketing_sync_runs").first())!.n).toBe(1);
   });
 });
 

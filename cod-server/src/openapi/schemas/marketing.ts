@@ -56,3 +56,83 @@ export const AdAccountSchema = z
     lastRun: AdsSyncRunSchema.nullable(),
   })
   .openapi("AdAccount");
+
+const MoneySchema = z.object({ currency: z.string(), amount: z.number() });
+
+export const AdsReportMetricsSchema = z
+  .object({
+    spendDzd: z.number().openapi({ description: "Spend counted in dinars, at the merchant's own rate on each day for USD and EUR" }),
+    unratedSpend: z.array(MoneySchema).openapi({ description: "Spend that could not be counted in dinars: no rate on those days, or a currency without one" }),
+    spendOwn: z.array(MoneySchema).openapi({ description: "Spend in the accounts' own currencies" }),
+    impressions: z.number().int(),
+    linkClicks: z.number().int(),
+    landingPageViews: z.number().int(),
+    videoPlays: z.number().int(),
+    video3sViews: z.number().int(),
+    videoThruplays: z.number().int(),
+    metaPurchases: z.number().int().openapi({ description: "Meta says: website purchases in its default attribution window" }),
+    metaLeads: z.number().int(),
+    metaMessaging: z.number().int(),
+    orders: z.number().int().openapi({ description: "Wocart measured: orders placed in the period and tied to the ad by its click" }),
+    confirmed: z.number().int(),
+    cancelled: z.number().int(),
+    shipped: z.number().int(),
+    delivered: z.number().int(),
+    returned: z.number().int(),
+    deliveryCancelled: z.number().int(),
+    inProgress: z.number().int(),
+    collected: z.number().openapi({ description: "DZD collected on delivered parcels" }),
+    goodsCost: z.number().openapi({ description: "DZD: what the units kept cost, as frozen on the order lines" }),
+    unknownCostUnits: z.number().int(),
+    deliveryCost: z.number(),
+    estimatedDeliveryCost: z.number().openapi({ description: "The part of deliveryCost that is the shipping profile's price, not a carrier's" }),
+    unknownDeliveryCost: z.number().int().openapi({ description: "Parcels whose delivery cost is not known" }),
+  })
+  .openapi("AdsReportMetrics");
+
+export const AdsReportDerivedSchema = z
+  .object({
+    spend: z.number().nullable(),
+    contribution: z.number().nullable().openapi({ description: "Collected − goods − delivery − spend; null when part of the spend could not be counted in dinars" }),
+    costPerOrder: z.number().nullable(),
+    costPerConfirmed: z.number().nullable(),
+    costPerDelivered: z.number().nullable(),
+    confirmationRate: z.number().nullable(),
+    deliveryRate: z.number().nullable(),
+    maturity: z.number().nullable().openapi({ description: "Share of the orders whose story has ended" }),
+    hookRate: z.number().nullable(),
+    holdRate: z.number().nullable(),
+    clickToOrder: z.number().nullable(),
+  })
+  .openapi("AdsReportDerived");
+
+const PartSchema = z.object({ metrics: AdsReportMetricsSchema, derived: AdsReportDerivedSchema });
+
+export const AdsReportRowSchema = z
+  .object({
+    level: z.enum(["campaign", "adset", "ad"]),
+    id: z.string(),
+    name: z.string(),
+    accountId: z.string().nullable(),
+    campaignId: z.string().nullable(),
+    adsetId: z.string().nullable(),
+    effectiveStatus: z.string().nullable(),
+    thumbnailUrl: z.string().nullable().openapi({ description: "Meta's picture of the ad, while its signed link still works" }),
+    carriesAdId: z.boolean().nullable().openapi({ description: "Whether the ad's URL parameters tell Wocart which ad it is" }),
+    metrics: AdsReportMetricsSchema,
+    derived: AdsReportDerivedSchema,
+  })
+  .openapi("AdsReportRow");
+
+export const AdsReportSchema = z
+  .object({
+    period: z.object({ from: z.string(), to: z.string() }),
+    totals: PartSchema,
+    campaigns: z.array(AdsReportRowSchema),
+    adsets: z.array(AdsReportRowSchema),
+    ads: z.array(AdsReportRowSchema),
+    ordersFromUnknownAds: PartSchema,
+    spendWithoutOrders: PartSchema.extend({ ads: z.number().int(), adsWithoutTemplate: z.number().int() }),
+    accounts: z.array(z.object({ accountId: z.string(), name: z.string(), currency: z.string(), timezoneName: z.string(), followed: z.boolean() })),
+  })
+  .openapi("AdsReport");

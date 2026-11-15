@@ -99,7 +99,7 @@ export async function syncAccount(input: SyncInput): Promise<SyncResult> {
   const yesterday = addDays(today, -1);
   const oldest = oldestReadableDay(now, account.timezoneName, account.timezoneOffsetHours);
   const act = `act_${account.accountId}`;
-  let resume = parseResume(account.resumeJson);
+  const resume = parseResume(account.resumeJson);
 
   const result: SyncResult = { outcome: "done", steps: [], calls: 0, rowsWritten: 0, maxUsagePct: 0, errorKind: null, errorMessage: null };
   const progress: AccountProgress = {};
@@ -158,7 +158,6 @@ export async function syncAccount(input: SyncInput): Promise<SyncResult> {
       }
       throw error;
     }
-    if (resumed !== null) resume = null;
   }
 
   const LEVELS: { level: ObjectLevel; edge: string; fields: readonly string[] }[] = [
@@ -178,7 +177,6 @@ export async function syncAccount(input: SyncInput): Promise<SyncResult> {
         upsertObjects(db, rows.map((row) => objectOf(level, row)).filter((o): o is MarketingObject => o !== null && o.accountId === account.accountId), nowIso);
       await list(`${act}/${edge}`, { fields: fields.join(","), filtering: ALL_STATUSES_FILTER, limit: OBJECT_PAGE_LIMIT }, keep, from, (after) => ({ step: "entities", level, after }));
     }
-    if (resume?.step === "entities") resume = null;
   }
 
   const entitiesDue = resume?.step === "entities" || cause !== "schedule" || !account.entitiesSyncedAt || now.getTime() - Date.parse(account.entitiesSyncedAt) >= ENTITIES_EVERY_MS;

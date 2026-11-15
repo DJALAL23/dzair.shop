@@ -90,6 +90,11 @@ describe("checkToken", () => {
     expect(unknown).toMatchObject({ tokenType: null, expiryKnown: false, expiresAt: null });
   });
 
+  it("refuses a token Meta refuses when asked what it is", async () => {
+    const fake = fakeGraph({ token: TOKEN, fault: (call) => (call.path === "debug_token" ? { status: 400, headers: {}, body: { error: { message: "Error validating access token: Session has expired", code: 190, error_subcode: 463 } } } : null) });
+    await expect(checkToken(graphClient({ token: TOKEN, fetch: fake.fetch }), TOKEN)).rejects.toMatchObject({ kind: "token" });
+  });
+
   it("refuses a token Meta refuses, and sees one without the right to read ads", async () => {
     await expect(checkToken(graphClient({ token: "wrong", fetch: fakeGraph({ token: TOKEN }).fetch }), "wrong")).rejects.toMatchObject({ kind: "token" });
     const noAds = await checkToken(graphClient({ token: TOKEN, fetch: fakeGraph({ token: TOKEN, scopes: ["public_profile", "pages_show_list"] }).fetch }), TOKEN);
@@ -276,5 +281,85 @@ describe("syncAccount", () => {
     expect((await accountsDue(d1.db, USD_NOW.toISOString(), 1)).map((a) => a.account.accountId)).toEqual([USD]);
     await setFollowed(d1.db, USD, { followed: false, backfillFrom: null, now: "2026-10-24T00:00:00.000Z" });
     expect((await accountsDue(d1.db, USD_NOW.toISOString(), 10)).map((a) => a.account.accountId)).toEqual([DZD]);
+  });
+
+  it("reads the ads again after six hours, not before", async () => {
+    await connect("k1");
+    await setFollowed(d1.db, USD, { followed: true, backfillFrom: null, now: "2026-10-24T00:00:00.000Z" });
+    await syncUntilDone(USD, USD_NOW);
+    const at = (hours: number) => new Date(USD_NOW.getTime() + hours * 3_600_000);
+    expect((await syncUntilDone(USD, at(5))).runs[0].steps).not.toContain("entities");
+    expect((await syncUntilDone(USD, at(6))).runs[0].steps).toContain("entities");
+  });
+
+  it("keeps only the rows of the account it asked for", async () => {
+    await connect("k1");
+    await setFollowed(d1.db, USD, { followed: true, backfillFrom: null, now: "2026-10-24T00:00:00.000Z" });
+    const stray = { account_id: "123456", campaign_id: "1", adset_id: "2", ad_id: "3", date_start: "2026-10-23", date_stop: "2026-10-23", spend: "9", region: "Oran Province" };
+    const fake = fakeGraph({ token: TOKEN, fault: (call) => (call.path.endsWith("/insights") ? { status: 200, headers: {}, body: { data: [stray] } } : null) });
+    await syncUntilDone(USD, USD_NOW, { fake });
+    expect(await one("SELECT count(*) AS n FROM marketing_daily WHERE account_id = '123456'")).toEqual({ n: 0 });
+    expect(await one("SELECT count(*) AS n FROM marketing_daily_regions WHERE account_id = '123456'")).toEqual({ n: 0 });
+  });
+
+  it("reads the last 28 days again even without a history to fill, and says the history is done", async () => {
+    await connect("k1");
+    await setFollowed(d1.db, USD, { followed: true, backfillFrom: "2026-10-14", now: "2026-10-24T00:00:00.000Z" });
+    await syncUntilDone(USD, USD_NOW);
+    const recorded = recording("usd-sales-ad-days").pages.flatMap((p) => p.body.data).filter((r: { date_start: string }) => r.date_start >= "2026-09-26" && r.date_start <= "2026-10-24").length;
+    expect(recorded).toBeGreaterThan(0);
+    expect(await one("SELECT count(*) AS n FROM marketing_daily WHERE day BETWEEN '2026-09-26' AND '2026-10-24'")).toEqual({ n: recorded });
+    expect(await one("SELECT count(*) AS n FROM marketing_daily WHERE day < '2026-09-26'")).toEqual({ n: 0 });
+    // The days asked for were inside the window: the history counts as read.
+    expect((await getAccount(d1.db, USD))!.backfilledFrom).toBe("2026-09-26");
+  });
+
+  it("goes on through the ads from where the last run stopped, even when they are not due", async () => {
+    await connect("k1");
+    await setFollowed(d1.db, USD, { followed: true, backfillFrom: null, now: "2026-10-24T00:00:00.000Z" });
+    await syncUntilDone(USD, USD_NOW);
+    await d1.raw.prepare("UPDATE marketing_accounts SET resume_json = ? WHERE account_id = ?").bind(JSON.stringify({ step: "entities", level: "ad", after: "7" }), USD).run();
+    const fake = fakeGraph({ token: TOKEN, pageSize: 7 });
+    const { runs } = await syncUntilDone(USD, new Date(USD_NOW.getTime() + 3_600_000), { fake });
+    expect(runs[0].steps[0]).toBe("entities");
+    const lists = fake.calls.filter((c) => /\/(campaigns|adsets|ads)$/.test(c.path));
+    expect(lists[0]).toMatchObject({ path: `act_${USD}/ads` });
+    expect(lists[0].params.get("after")).toBe("7");
+    expect((await getAccount(d1.db, USD))!.resumeJson).toBeNull();
+  });
+
+  it("splits a range Meta finds too big in halves", async () => {
+    await connect("k1");
+    await setFollowed(d1.db, USD, { followed: true, backfillFrom: null, now: "2026-10-24T00:00:00.000Z" });
+    const asked: string[] = [];
+    const tooBig = fakeGraph({
+      token: TOKEN,
+      fault: (call) => {
+        const range = call.params.get("time_range");
+        if (!range || call.params.get("breakdowns")) return null;
+        asked.push(range);
+        const { since, until } = JSON.parse(range);
+        return since === "2026-09-26" && until === "2026-10-22" ? { status: 400, headers: {}, body: { error: { message: "too much", code: 100, error_subcode: 1487534 } } } : null;
+      },
+    });
+    await syncUntilDone(USD, USD_NOW, { fake: tooBig });
+    expect(asked).toContain(JSON.stringify({ since: "2026-09-26", until: "2026-10-09" }));
+    expect(asked).toContain(JSON.stringify({ since: "2026-10-10", until: "2026-10-22" }));
+  });
+
+  it("reads the ads again on the next run when an ad that spent is not known, and only for recent days", async () => {
+    await connect("k1");
+    await setFollowed(d1.db, USD, { followed: true, backfillFrom: "2026-08-01", now: "2026-10-24T00:00:00.000Z" });
+    await syncUntilDone(USD, USD_NOW);
+    const later = new Date(USD_NOW.getTime() + 3_600_000);
+    const old = (await one<{ ad_id: string }>("SELECT ad_id FROM marketing_daily WHERE account_id = ? GROUP BY ad_id HAVING max(day) < '2026-10-23' LIMIT 1", USD))!;
+    await d1.raw.prepare("DELETE FROM marketing_objects WHERE object_id = ?").bind(old.ad_id).run();
+    await syncUntilDone(USD, later);
+    expect((await getAccount(d1.db, USD))!.entitiesSyncedAt).not.toBeNull();
+    const recent = await one<{ ad_id: string }>("SELECT ad_id FROM marketing_daily WHERE account_id = ? AND day >= '2026-10-23' LIMIT 1", USD);
+    expect(recent).toBeTruthy();
+    await d1.raw.prepare("DELETE FROM marketing_objects WHERE object_id = ?").bind(recent!.ad_id).run();
+    await syncUntilDone(USD, new Date(later.getTime() + 60_000));
+    expect((await getAccount(d1.db, USD))!.entitiesSyncedAt).toBeNull();
   });
 });

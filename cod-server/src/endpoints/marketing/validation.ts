@@ -32,3 +32,11 @@ export const accountUpdateSchema = z.object({
     .optional()
     .openapi({ description: `Days back to read when following (default ${DEFAULT_BACKFILL_DAYS}); Meta keeps about 37 months. A deeper value later only reads further back` }),
 });
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+/** The report's period: store days, both included, a little over a year at most. */
+export const reportQuerySchema = z
+  .object({ from: day, to: day })
+  .refine((q) => q.from <= q.to, { message: "`from` must not be after `to`" })
+  .refine((q) => (Date.parse(q.to) - Date.parse(q.from)) / 86_400_000 <= 400, { message: "At most 400 days at once" });

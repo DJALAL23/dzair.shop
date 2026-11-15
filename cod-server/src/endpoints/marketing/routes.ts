@@ -9,7 +9,7 @@ import type { AppContext } from "@/types";
 import { defineRoute } from "@/lib/route-builder";
 import { SCOPES } from "../../../../cod-shared/rbac/scopes";
 import { MessageResponseSchema, SuccessResponseSchema } from "@/openapi/schemas";
-import { AdAccountSchema, AdsConnectionSchema } from "@/openapi/schemas/marketing";
+import { AdAccountSchema, AdsConnectionSchema, AdsReportSchema } from "@/openapi/schemas/marketing";
 import * as h from "./handlers";
 import * as v from "./validation";
 
@@ -115,6 +115,19 @@ const routes = [
     params: v.accountParams,
     responses: { 202: { description: "Started", content: json(MessageResponseSchema) } },
     handler: h.syncAccountNow,
+  }),
+  defineRoute({
+    method: "get",
+    path: "/report",
+    auth: { scope: SCOPES.FINANCE_READ },
+    tags: TAGS,
+    summary: "The ads report",
+    description:
+      "Each ad's spend (Meta, on the ad account's days, in dinars at the merchant's own rate) beside the orders placed in the period (Algeria store days) that its click brought, and what became of them: confirmed, delivered, returned, collected, goods, delivery costs and the contribution. \"Meta says\" counts are Meta's own and never added to Wocart's. Spend that cannot be counted in dinars is named in `unratedSpend`, never guessed.",
+    operationId: "getAdsReport",
+    query: v.reportQuerySchema,
+    responses: { 200: { description: "The report", content: json(SuccessResponseSchema(AdsReportSchema)) } },
+    handler: h.getReport,
   }),
 ];
 

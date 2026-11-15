@@ -1,0 +1,182 @@
+/**
+ * The ads report on real D1, through the API, against numbers worked out by
+ * hand: spend in USD at the day's rate and a currency without one; orders
+ * placed in the period by Algeria's clock, tied to their ad, followed to
+ * delivery, return or cancellation; what was collected, what the kept units
+ * cost, what delivery cost by carrier, driver or estimate; spend that
+ * brought nothing; and who may read it. Its reads go through indexes.
+ */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { OpenAPIHono } from "@hono/zod-openapi";
+import type { AppContext, AuthUser } from "@/types";
+import { createTestD1, type TestD1 } from "@/test-utils/d1";
+import { apiAs, staff } from "@/test-utils/api";
+import { SCOPES } from "../../../cod-shared/rbac/scopes";
+import marketingRouter from "@/endpoints/marketing/routes";
+
+let d1: TestD1;
+const T = "2026-11-01T08:00:00.000Z";
+const ROUTERS: Record<string, OpenAPIHono<AppContext>> = { "/api/marketing": marketingRouter };
+const finance = () => apiAs(d1, { ...staff([SCOPES.FINANCE_READ]), id: "u-fin", name: "Fin" } as AuthUser, ROUTERS);
+const metaOnly = () => apiAs(d1, { ...staff([SCOPES.META_READ, SCOPES.META_MANAGE]), id: "u-meta", name: "Meta" } as AuthUser, ROUTERS);
+const run = (statement: string, ...binds: unknown[]) => d1.raw.prepare(statement).bind(...binds).run();
+
+const day = (adId: string, adsetId: string, campaignId: string, accountId: string, currency: string, date: string, spendMicros: number, extra: Record<string, number> = {}) =>
+  run(
+    `INSERT INTO marketing_daily (platform, ad_id, day, account_id, campaign_id, adset_id, currency, spend_micros, impressions, reach, clicks, link_clicks, outbound_clicks, landing_page_views, video_plays, video_3s_views, video_thruplays, video_p25, video_p50, video_p75, video_p95, video_p100, purchases, purchase_value_micros, leads, checkouts, adds_to_cart, content_views, messaging_started, fetched_at)
+     VALUES ('meta', ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ?, 0, 0, 0, 0, 0, 0, ?)`,
+    adId, date, accountId, campaignId, adsetId, currency, spendMicros, extra.impressions ?? 0, extra.links ?? 0, extra.purchases ?? 0, T,
+  );
+
+const object = (id: string, level: string, accountId: string, campaignId: string, adsetId: string | null, name: string, carries: number | null) =>
+  run("INSERT INTO marketing_objects (platform, object_id, level, account_id, campaign_id, adset_id, name, carries_ad_id, first_seen_at, last_seen_at) VALUES ('meta', ?, ?, ?, ?, ?, ?, ?, ?, ?)", id, level, accountId, campaignId, adsetId, name, carries, T, T);
+
+const placed = (id: string, createdAt: string, over: { status?: string; deliveryFee?: number; confirmedAt?: string | null } = {}) =>
+  run(
+    "INSERT INTO orders (id, order_number, customer_id, customer_name, phone, wilaya_id, commune_id, price, status, delivery_type, delivery_fee, cod_amount, confirmed_at, created_at, updated_at) VALUES (?, ?, 'c1', 'Amel', '0551234567', 16, 'c-16-001', 4000, ?, 'home', ?, 4600, ?, ?, ?)",
+    id, `N-${id}`, over.status ?? "ready", over.deliveryFee ?? 600, over.confirmedAt ?? null, createdAt, createdAt,
+  );
+const tied = (orderId: string, adId: string | null, channel = "paid_social") =>
+  run("INSERT INTO order_attribution (order_id, method, channel, platform, ad_id, created_at, updated_at) VALUES (?, 'captured', ?, 'meta', ?, ?, ?)", orderId, channel, adId, T, T);
+const line = (id: string, orderId: string, quantity: number, unitCost: number | null, returned = 0) =>
+  run("INSERT INTO order_products (id, order_id, product_name, quantity, price_per_unit, line_total, unit_cost, returned_quantity, created_at) VALUES (?, ?, 'Robe', ?, 2000, ?, ?, ?, ?)", id, orderId, quantity, quantity * 2000, unitCost, returned, T);
+const carrier = (orderId: string, over: { cod: number; shipping: number | null; returnFee: number | null; delivered?: string; returned?: string }) =>
+  run(
+    "INSERT INTO shipments (id, order_id, kind, company_id, carrier_parcel_id, handoff_state, delivery_type, cod_amount, shipping_cost, return_fee, delivered_at, returned_at, revision, created_at, updated_at) VALUES (?, ?, 'carrier', 'zr', ?, 'accepted', 'home', ?, ?, ?, ?, ?, 'r', ?, ?)",
+    `s-${orderId}`, orderId, `ZR-${orderId}`, over.cod, over.shipping, over.returnFee, over.delivered ?? null, over.returned ?? null, T, T,
+  );
+
+beforeAll(async () => {
+  d1 = await createTestD1();
+  await run("INSERT INTO delivery_companies (id, name, name_ar, code, provider, created_at, updated_at) VALUES ('zr', 'ZR', 'ZR', 'zr_express', 'zr_express', ?, ?)", T, T);
+  await run("INSERT INTO customers (id, name, phone, wilaya, created_at) VALUES ('c1', 'Amel', '0551234567', 'Alger', ?)", T);
+  await run("INSERT INTO drivers (id, first_name, last_name, phone, created_at, updated_at) VALUES ('d1', 'Ali', 'B', '0661000000', ?, ?)", T, T);
+  await run("INSERT INTO exchange_rates (id, currency, centimes_per_unit, valid_from, created_at) VALUES ('r1', 'USD', 25000, '2026-11-01', ?)", T);
+  for (const [id, currency] of [["usd", "USD"], ["dzd", "DZD"], ["eur", "EUR"]]) {
+    await run("INSERT INTO marketing_accounts (platform, account_id, name, currency, timezone_name, followed, created_at, updated_at) VALUES ('meta', ?, ?, ?, 'Africa/Algiers', 1, ?, ?)", id, id, currency, T, T);
+  }
+  await object("A", "ad", "usd", "c1", "s1", "‎فيديو العباية‎", 1);
+  await object("s1", "adset", "usd", "c1", "s1", "Wilayas de l'ouest", null);
+  await object("c1", "campaign", "usd", "c1", null, "Abaya", null);
+  await object("B", "ad", "dzd", "c2", "s2", "Old post", 0);
+  await object("D", "ad", "eur", "c3", "s3", "Test EUR", 1);
+
+  // Ad A: 4 + 8 USD in November at 250 DA (3,000 DA); 100 USD in October, outside the period.
+  await day("A", "s1", "c1", "usd", "USD", "2026-11-10", 4_000_000, { impressions: 1_000, links: 40, purchases: 2 });
+  await day("A", "s1", "c1", "usd", "USD", "2026-11-20", 8_000_000, { impressions: 1_500, links: 60, purchases: 1 });
+  await day("A", "s1", "c1", "usd", "USD", "2026-10-31", 100_000_000, { impressions: 9_999 });
+  // Ad B: 2,000 DA, no order, no URL template. Ad D: 2 EUR, no EUR rate.
+  await day("B", "s2", "c2", "dzd", "DZD", "2026-11-05", 2_000_000_000, { impressions: 3_000 });
+  await day("D", "s3", "c3", "eur", "EUR", "2026-11-12", 2_000_000, { impressions: 100 });
+
+  // o1: delivered by the carrier at its own price.
+  await placed("o1", "2026-11-10T09:00:00.000Z");
+  await tied("o1", "A");
+  await line("l1", "o1", 1, 1_800);
+  await carrier("o1", { cod: 5_500, shipping: 550, returnFee: 250, delivered: "2026-11-12T10:00:00.000Z" });
+  // o2: placed at 00:30 on 1 November in Algeria; delivered, no carrier price (the profile's 600 as an estimate); one unit without a cost.
+  await placed("o2", "2026-10-31T23:30:00.000Z");
+  await tied("o2", "A");
+  await line("l2", "o2", 2, 900);
+  await line("l3", "o2", 1, null);
+  await carrier("o2", { cod: 4_200, shipping: null, returnFee: null, delivered: "2026-11-04T10:00:00.000Z" });
+  // o3: returned, the carrier's return fee.
+  await placed("o3", "2026-11-12T09:00:00.000Z");
+  await tied("o3", "A");
+  await line("l4", "o3", 1, 1_800, 1);
+  await carrier("o3", { cod: 4_600, shipping: 550, returnFee: 250, returned: "2026-11-18T10:00:00.000Z" });
+  // o4: confirmed, then cancelled.
+  await placed("o4", "2026-11-13T09:00:00.000Z", { status: "cancelled", confirmedAt: "2026-11-13T10:00:00.000Z" });
+  await tied("o4", "A");
+  // o6: delivered by the store's driver; one of two units refused at the door.
+  await placed("o6", "2026-11-14T09:00:00.000Z");
+  await tied("o6", "A");
+  await line("l6", "o6", 2, 1_000, 1);
+  await run("INSERT INTO shipments (id, order_id, kind, driver_id, handoff_state, delivery_type, cod_amount, driver_fee, delivered_at, revision, created_at, updated_at) VALUES ('s-o6', 'o6', 'driver', 'd1', 'accepted', 'home', 3000, 400, '2026-11-15T10:00:00.000Z', 'r', ?, ?)", T, T);
+  // o5: placed at 00:30 on 1 December in Algeria: outside November.
+  await placed("o5", "2026-11-30T23:30:00.000Z");
+  await tied("o5", "A");
+  // o7: from an ad no followed account knows. o8: no attribution. o9: social, not an ad.
+  await placed("o7", "2026-11-15T09:00:00.000Z", { status: "new" });
+  await tied("o7", "999");
+  await placed("o8", "2026-11-15T09:00:00.000Z", { status: "new" });
+  await placed("o9", "2026-11-15T09:00:00.000Z", { status: "new" });
+  await tied("o9", null, "social");
+}, 120_000);
+
+afterAll(async () => {
+  await d1?.dispose();
+});
+
+const november = async () => {
+  const answer = await finance().get("/api/marketing/report?from=2026-11-01&to=2026-11-30");
+  expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+  return answer.body.data;
+};
+
+describe("the ads report", () => {
+  it("sets an ad's spend in dinars beside its orders and what became of them", async () => {
+    const report = await november();
+    const a = report.ads.find((row: { id: string }) => row.id === "A");
+    expect(a).toMatchObject({ name: "فيديو العباية", campaignId: "c1", adsetId: "s1", carriesAdId: true });
+    expect(a.metrics).toMatchObject({
+      spendDzd: 3_000,
+      spendOwn: [{ currency: "USD", amount: 12 }],
+      unratedSpend: [],
+      impressions: 2_500,
+      linkClicks: 100,
+      metaPurchases: 3,
+      orders: 5,
+      confirmed: 5,
+      cancelled: 1,
+      shipped: 4,
+      delivered: 3,
+      returned: 1,
+      inProgress: 0,
+      collected: 12_700,
+      goodsCost: 1_800 + 1_800 + 1_000,
+      unknownCostUnits: 1,
+      deliveryCost: 550 + 600 + 250 + 400,
+      estimatedDeliveryCost: 600,
+      unknownDeliveryCost: 0,
+    });
+    // 12,700 − 4,600 − 1,800 − 3,000
+    expect(a.derived).toMatchObject({ spend: 3_000, contribution: 3_300, costPerOrder: 600, costPerDelivered: 1_000, confirmationRate: 1, deliveryRate: 0.75, maturity: 1 });
+    expect(report.campaigns.find((row: { id: string }) => row.id === "c1")).toMatchObject({ name: "Abaya", metrics: { orders: 5, spendDzd: 3_000 } });
+    expect(report.adsets.find((row: { id: string }) => row.id === "s1")).toMatchObject({ name: "Wilayas de l'ouest", campaignId: "c1" });
+  });
+
+  it("counts the store's days: an order at 00:30 on 1 December in Algeria is December's", async () => {
+    const december = (await finance().get("/api/marketing/report?from=2026-12-01&to=2026-12-31")).body.data;
+    expect(december.totals.metrics.orders).toBe(1);
+    expect(december.totals.metrics.spendDzd).toBe(0);
+  });
+
+  it("names the spend it cannot count in dinars, the spend that brought nothing, and the orders of unknown ads", async () => {
+    const report = await november();
+    expect(report.totals.metrics.spendDzd).toBe(5_000);
+    expect(report.totals.metrics.unratedSpend).toEqual([{ currency: "EUR", amount: 2 }]);
+    expect(report.totals.derived).toMatchObject({ spend: null, contribution: null });
+    expect(report.spendWithoutOrders).toMatchObject({ ads: 2, adsWithoutTemplate: 1, metrics: { spendDzd: 2_000, unratedSpend: [{ currency: "EUR", amount: 2 }] } });
+    expect(report.ordersFromUnknownAds.metrics).toMatchObject({ orders: 1, inProgress: 1 });
+    expect(report.totals.metrics.orders).toBe(6);
+    expect(report.ads.map((row: { id: string }) => row.id)).toEqual(["A", "B", "D"]);
+  });
+
+  it("is read with finance:read only, over a sane period", async () => {
+    expect((await metaOnly().get("/api/marketing/report?from=2026-11-01&to=2026-11-30")).status).toBe(403);
+    expect((await finance().get("/api/marketing/report?from=2026-11-30&to=2026-11-01")).status).toBe(400);
+    expect((await finance().get("/api/marketing/report?from=2025-01-01&to=2026-11-30")).status).toBe(400);
+    expect((await finance().get("/api/marketing/report?from=2026-11-01")).status).toBe(400);
+  });
+
+  it("reads the period's orders and lines through indexes, never every order the store had", async () => {
+    const plan = async (statement: string) => (await d1.raw.prepare(`EXPLAIN QUERY PLAN ${statement}`).all<{ detail: string }>()).results.map((r) => r.detail).join(" | ");
+    const orders = await plan("SELECT o.id FROM order_attribution oa JOIN orders o ON o.id = oa.order_id WHERE oa.ad_id IS NOT NULL AND o.created_at >= '2026-10-31T23:00:00.000Z' AND o.created_at < '2026-11-30T23:00:00.000Z'");
+    expect(orders).toMatch(/SEARCH o USING (COVERING )?INDEX idx_orders_created_id/);
+    const lines = await plan("SELECT op.order_id FROM order_products op JOIN orders po ON po.id = op.order_id WHERE po.created_at >= '2026-10-31T23:00:00.000Z' AND po.created_at < '2026-11-30T23:00:00.000Z' GROUP BY op.order_id");
+    expect(lines).toMatch(/SEARCH po USING (COVERING )?INDEX idx_orders_created_id/);
+    expect(lines).toMatch(/SEARCH op USING (COVERING )?INDEX/);
+    expect(await plan("SELECT * FROM marketing_daily WHERE platform = 'meta' AND day BETWEEN '2026-11-01' AND '2026-11-30'")).not.toMatch(/^SCAN marketing_daily$/);
+  });
+});

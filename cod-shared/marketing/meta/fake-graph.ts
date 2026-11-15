@@ -14,6 +14,9 @@
 import { addDays } from "../account-day";
 import { recording, rowsOf, type RecordedPage } from "./fixtures";
 
+/** The last day each recorded account spent on, as recorded. */
+export const FAKE_LAST_DAYS = { "9000000000000001": "2026-10-23", "90000000000000002": "2026-06-06" } as const;
+
 export const FAKE_ACCOUNTS = {
   /** USD, sales campaigns with video ads, Africa/Algiers in the recording's time zone list. */
   usdSales: "9000000000000001",
@@ -33,8 +36,8 @@ export interface FakeCall {
 export interface FakeGraphOptions {
   /** The token the fake accepts; any other is refused with Meta's code 190. */
   token: string;
-  /** Days added to every recorded day. */
-  shiftDays?: number;
+  /** Days added to every recorded day: one number for every account, or one per account id. */
+  shiftDays?: number | Record<string, number>;
   /** Rows per page when the request asks for more (to exercise paging). */
   pageSize?: number;
   /** A fault for a call, by its 0-based number and path; return null to answer normally. */
@@ -68,7 +71,7 @@ function pick(row: Record<string, unknown>, fields: string | null): Record<strin
 
 export function fakeGraph(options: FakeGraphOptions) {
   const calls: FakeCall[] = [];
-  const shift = options.shiftDays ?? 0;
+  const shiftOf = (accountId: string) => (typeof options.shiftDays === "number" ? options.shiftDays : options.shiftDays?.[accountId] ?? 0);
 
   function paged(rows: Record<string, unknown>[], params: URLSearchParams) {
     const limit = Math.min(Number(params.get("limit") ?? 25) || 25, options.pageSize ?? Number.POSITIVE_INFINITY);
@@ -122,7 +125,7 @@ export function fakeGraph(options: FakeGraphOptions) {
     const regions = params.get("breakdowns") === "region";
     const level = params.get("level");
     if (!regions && level !== "ad") return graphError(400, 100, "The fake answers ad-level days and campaign regions only");
-    const source = rowsOf(regions ? `${set}-regions` : `${set}-ad-days`).map((row) => shifted(row, shift));
+    const source = rowsOf(regions ? `${set}-regions` : `${set}-ad-days`).map((row) => shifted(row, shiftOf(accountId)));
     const rows = source.filter((row) => !range || ((row.date_start as string) >= range.since && (row.date_start as string) <= range.until));
     return json(200, paged(rows, params), usage);
   }) as typeof globalThis.fetch;

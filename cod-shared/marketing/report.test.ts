@@ -1,0 +1,211 @@
+import { describe, expect, it } from "vitest";
+import fc from "fast-check";
+import { addOrder, buildAdsReport, centimesPerUnit, deliveryCostOf, derive, emptyMetrics, mergeMetrics, outcomeOf, wasConfirmed, type OrderFact, type RateFact, type ReportFacts, type SpendFact } from "./report";
+
+const spend = (over: Partial<SpendFact> = {}): SpendFact => ({
+  adId: "a1", adsetId: "s1", campaignId: "c1", accountId: "acc", day: "2026-11-10", currency: "DZD", spendMicros: 0, impressions: 0, linkClicks: 0,
+  landingPageViews: 0, videoPlays: 0, video3sViews: 0, videoThruplays: 0, purchases: 0, purchaseValueMicros: 0, leads: 0, messagingStarted: 0, ...over,
+});
+
+const order = (over: Partial<OrderFact> = {}): OrderFact => ({
+  orderId: "o1", adId: "a1", status: "new", confirmedAt: null, deliveryFee: 600, shipmentKind: null, handoffState: null, deliveredAt: null, returnedAt: null,
+  cancelledAt: null, codAmount: null, shippingCost: null, returnFee: null, driverFee: null, goodsCost: 0, unknownCostUnits: 0, ...over,
+});
+
+const delivered = (over: Partial<OrderFact> = {}) =>
+  order({ status: "ready", confirmedAt: "2026-11-10T10:00:00Z", shipmentKind: "carrier", handoffState: "accepted", deliveredAt: "2026-11-13T10:00:00Z", codAmount: 5_500, shippingCost: 550, returnFee: 250, goodsCost: 1_800, ...over });
+const returned = (over: Partial<OrderFact> = {}) => delivered({ returnedAt: "2026-11-16T10:00:00Z", deliveredAt: null, ...over });
+
+const facts = (over: Partial<ReportFacts> = {}): ReportFacts => ({ spend: [], orders: [], rates: [], objects: new Map(), accounts: [], ...over });
+const PERIOD = { from: "2026-11-01", to: "2026-11-30" };
+
+describe("outcomeOf and wasConfirmed", () => {
+  it("follow the parcel once a carrier or driver took it, else the order", () => {
+    expect(outcomeOf(order())).toBe("in_progress");
+    expect(outcomeOf(order({ status: "cancelled" }))).toBe("cancelled");
+    expect(outcomeOf(delivered())).toBe("delivered");
+    expect(outcomeOf(returned())).toBe("returned");
+    // A parcel returned after it was marked delivered is a return.
+    expect(outcomeOf(delivered({ returnedAt: "2026-11-20T00:00:00Z" }))).toBe("returned");
+    expect(outcomeOf(delivered({ deliveredAt: null, cancelledAt: "2026-11-12T00:00:00Z" }))).toBe("delivery_cancelled");
+    expect(outcomeOf(delivered({ deliveredAt: null }))).toBe("in_progress");
+    // A handoff the carrier did not accept is not a parcel yet.
+    expect(outcomeOf(delivered({ handoffState: "pending" }))).toBe("in_progress");
+  });
+
+  it("count an order confirmed once, even cancelled since, and every order that went out", () => {
+    expect(wasConfirmed(order())).toBe(false);
+    expect(wasConfirmed(order({ status: "unreachable" }))).toBe(false);
+    expect(wasConfirmed(order({ status: "cancelled", confirmedAt: "2026-11-10T00:00:00Z" }))).toBe(true);
+    for (const status of ["confirmed", "preparing", "ready"]) expect(wasConfirmed(order({ status }))).toBe(true);
+    expect(wasConfirmed(order({ status: "cancelled", shipmentKind: "driver" }))).toBe(true);
+  });
+});
+
+describe("deliveryCostOf", () => {
+  it("takes the carrier's price on the parcel, the return fee for a return, a driver's fee for a driver", () => {
+    expect(deliveryCostOf(delivered())).toEqual({ amount: 550, source: "carrier" });
+    expect(deliveryCostOf(returned())).toEqual({ amount: 250, source: "carrier" });
+    expect(deliveryCostOf(delivered({ shipmentKind: "driver", driverFee: 400, shippingCost: null }))).toEqual({ amount: 400, source: "driver" });
+    expect(deliveryCostOf(returned({ shipmentKind: "driver", driverFee: 400 }))).toEqual({ amount: 400, source: "driver" });
+  });
+
+  it("falls back to the shipping profile's price only for a delivered parcel, as an estimate; never for free delivery or a return", () => {
+    expect(deliveryCostOf(delivered({ shippingCost: null }))).toEqual({ amount: 600, source: "estimate" });
+    expect(deliveryCostOf(delivered({ shippingCost: null, deliveryFee: 0 }))).toBeNull();
+    expect(deliveryCostOf(returned({ returnFee: null }))).toBeNull();
+    expect(deliveryCostOf(order())).toBeNull();
+    expect(deliveryCostOf(delivered({ shippingCost: 0 }))).toEqual({ amount: 0, source: "carrier" });
+  });
+});
+
+describe("centimesPerUnit", () => {
+  const rates: RateFact[] = [
+    { currency: "USD", centimesPerUnit: 25_000, validFrom: "2026-11-01" },
+    { currency: "USD", centimesPerUnit: 26_000, validFrom: "2026-11-15" },
+    { currency: "EUR", centimesPerUnit: 28_000, validFrom: "2026-11-20" },
+  ];
+  it("takes the rate in force that day, and none before the first", () => {
+    expect(centimesPerUnit(rates, "DZD", "2020-01-01")).toBe(100);
+    expect(centimesPerUnit(rates, "USD", "2026-10-31")).toBeNull();
+    expect(centimesPerUnit(rates, "USD", "2026-11-01")).toBe(25_000);
+    expect(centimesPerUnit(rates, "USD", "2026-11-14")).toBe(25_000);
+    expect(centimesPerUnit(rates, "USD", "2026-11-15")).toBe(26_000);
+    expect(centimesPerUnit(rates, "EUR", "2026-11-19")).toBeNull();
+    expect(centimesPerUnit(rates, "INR", "2026-11-25")).toBeNull();
+  });
+});
+
+describe("buildAdsReport, by hand", () => {
+  const rates: RateFact[] = [{ currency: "USD", centimesPerUnit: 25_000, validFrom: "2026-11-01" }];
+
+  it("sets spend beside the orders and what became of them, and counts the contribution", () => {
+    const report = buildAdsReport(
+      PERIOD,
+      facts({
+        rates,
+        // 12 USD over two days at 250 DA = 3,000 DA.
+        spend: [spend({ currency: "USD", spendMicros: 4_000_000, impressions: 1_000, linkClicks: 40, video3sViews: 300, videoThruplays: 60 }), spend({ currency: "USD", day: "2026-11-11", spendMicros: 8_000_000, impressions: 1_000, linkClicks: 60, video3sViews: 100, videoThruplays: 20 })],
+        orders: [
+          delivered({ orderId: "o1" }),
+          delivered({ orderId: "o2", shippingCost: null, goodsCost: 1_800, unknownCostUnits: 1 }),
+          returned({ orderId: "o3" }),
+          order({ orderId: "o4", status: "cancelled", confirmedAt: "2026-11-10T00:00:00Z" }),
+          order({ orderId: "o5", status: "new" }),
+        ],
+      }),
+    );
+    const m = report.totals.metrics;
+    expect(m).toMatchObject({ orders: 5, confirmed: 4, cancelled: 1, shipped: 3, delivered: 2, returned: 1, inProgress: 1, collected: 11_000, goodsCost: 3_600, unknownCostUnits: 1, deliveryCost: 550 + 600 + 250, estimatedDeliveryCost: 600, unknownDeliveryCost: 0 });
+    expect(m.spendDzd).toBe(3_000);
+    expect(m.spendOwn).toEqual([{ currency: "USD", amount: 12 }]);
+    // 11,000 − 3,600 − 1,400 − 3,000
+    expect(report.totals.derived).toMatchObject({ spend: 3_000, contribution: 3_000, costPerOrder: 600, costPerConfirmed: 750, costPerDelivered: 1_500, confirmationRate: 0.8, maturity: 0.8, hookRate: 0.2, holdRate: 0.2, clickToOrder: 0.05 });
+    expect(report.totals.derived.deliveryRate).toBeCloseTo(2 / 3, 10);
+    expect(report.ads).toHaveLength(1);
+    expect(report.campaigns.map((c) => c.id)).toEqual(["c1"]);
+    expect(report.adsets.map((s) => s.id)).toEqual(["s1"]);
+  });
+
+  it("leaves out spend it cannot count in dinars, names it, and then gives no contribution", () => {
+    const report = buildAdsReport(PERIOD, facts({ spend: [spend({ currency: "USD", spendMicros: 5_000_000 }), spend({ adId: "a2", currency: "DZD", spendMicros: 1_000_000_000 })] }));
+    expect(report.totals.metrics.unratedSpend).toEqual([{ currency: "USD", amount: 5 }]);
+    expect(report.totals.metrics.spendDzd).toBe(1_000);
+    expect(report.totals.derived).toMatchObject({ spend: null, contribution: null, costPerOrder: null });
+    const dzdAd = report.ads.find((a) => a.id === "a2")!;
+    expect(dzdAd.derived.spend).toBe(1_000);
+  });
+
+  it("keeps orders from an ad no followed account knows apart, but in the totals", () => {
+    const report = buildAdsReport(PERIOD, facts({ spend: [spend({ spendMicros: 2_000_000_000 })], orders: [delivered({ adId: "a1" }), delivered({ orderId: "o9", adId: "elsewhere" })] }));
+    expect(report.ordersFromUnknownAds.metrics.orders).toBe(1);
+    expect(report.ads.map((a) => a.id)).toEqual(["a1"]);
+    expect(report.totals.metrics.orders).toBe(2);
+  });
+
+  it("counts an ad's orders even on days it spent nothing, when the ad is known", () => {
+    const objects: ReportFacts["objects"] = new Map([["a7", { level: "ad", name: "‎فيديو 1", campaignId: "c7", adsetId: "s7", accountId: "acc", effectiveStatus: "PAUSED", thumbnailUrl: "https://x.example/t.jpg", thumbnailExpiresAt: "2026-11-01T00:00:00Z", carriesAdId: true }]]);
+    const report = buildAdsReport(PERIOD, facts({ objects, orders: [delivered({ adId: "a7" })] }), "2026-11-15T00:00:00Z");
+    expect(report.ads[0]).toMatchObject({ id: "a7", name: "فيديو 1", campaignId: "c7", adsetId: "s7", carriesAdId: true, thumbnailUrl: null });
+    expect(report.ordersFromUnknownAds.metrics.orders).toBe(0);
+  });
+
+  it("names the spend that brought no order, and how much of it had no URL template", () => {
+    const objects: ReportFacts["objects"] = new Map([
+      ["a1", { level: "ad", name: "A", campaignId: "c1", adsetId: "s1", accountId: "acc", effectiveStatus: "ACTIVE", thumbnailUrl: null, thumbnailExpiresAt: null, carriesAdId: false }],
+      ["a2", { level: "ad", name: "B", campaignId: "c1", adsetId: "s1", accountId: "acc", effectiveStatus: "ACTIVE", thumbnailUrl: null, thumbnailExpiresAt: null, carriesAdId: true }],
+    ]);
+    const report = buildAdsReport(PERIOD, facts({ objects, spend: [spend({ adId: "a1", spendMicros: 3_000_000_000 }), spend({ adId: "a2", spendMicros: 1_000_000_000 })], orders: [delivered({ adId: "a2" })] }));
+    expect(report.spendWithoutOrders).toMatchObject({ ads: 1, adsWithoutTemplate: 1 });
+    expect(report.spendWithoutOrders.metrics.spendDzd).toBe(3_000);
+  });
+});
+
+describe("buildAdsReport: sums always agree", () => {
+  const arbSpend = fc.record({
+    ad: fc.constantFrom("a1", "a2", "a3", "a4"),
+    day: fc.constantFrom("2026-11-01", "2026-11-02", "2026-11-03"),
+    currency: fc.constantFrom("DZD", "USD", "EUR"),
+    micros: fc.integer({ min: 0, max: 50_000_000_000 }),
+    impressions: fc.integer({ min: 0, max: 100_000 }),
+  });
+  const arbOrder = fc.record({
+    ad: fc.constantFrom("a1", "a2", "a3", "a4", "x9"),
+    kind: fc.constantFrom("open", "cancelled", "delivered", "returned", "lost"),
+    cod: fc.integer({ min: 0, max: 20_000 }),
+    goods: fc.integer({ min: 0, max: 10_000 }),
+    ship: fc.option(fc.integer({ min: 0, max: 1_500 })),
+  });
+  const parentOf = (ad: string) => ({ a1: ["s1", "c1"], a2: ["s1", "c1"], a3: ["s2", "c1"], a4: ["s3", "c2"] })[ad as "a1"];
+
+  it("campaigns, ad sets and ads each add up to the totals, and the contribution is its parts", () => {
+    fc.assert(
+      fc.property(fc.array(arbSpend, { maxLength: 30 }), fc.array(arbOrder, { maxLength: 30 }), fc.boolean(), (spends, orderList, withRates) => {
+        const rates: RateFact[] = withRates ? [{ currency: "USD", centimesPerUnit: 24_500, validFrom: "2026-11-02" }, { currency: "EUR", centimesPerUnit: 27_000, validFrom: "2026-10-01" }] : [];
+        const report = buildAdsReport(
+          PERIOD,
+          facts({
+            rates,
+            spend: spends.map((s) => { const [adsetId, campaignId] = parentOf(s.ad); return spend({ adId: s.ad, adsetId, campaignId, day: s.day, currency: s.currency, spendMicros: s.micros, impressions: s.impressions }); }),
+            orders: orderList.map((o, i) =>
+              o.kind === "open" ? order({ orderId: `o${i}`, adId: o.ad }) :
+              o.kind === "cancelled" ? order({ orderId: `o${i}`, adId: o.ad, status: "cancelled" }) :
+              o.kind === "lost" ? delivered({ orderId: `o${i}`, adId: o.ad, deliveredAt: null, cancelledAt: "2026-11-05T00:00:00Z" }) :
+              (o.kind === "delivered" ? delivered : returned)({ orderId: `o${i}`, adId: o.ad, codAmount: o.cod, goodsCost: o.goods, shippingCost: o.ship, returnFee: o.ship }),
+            ),
+          }),
+        );
+        const sum = (rows: { metrics: ReturnType<typeof emptyMetrics> }[]) => rows.reduce((acc, r) => mergeMetrics(acc, r.metrics), emptyMetrics());
+        const levels = [sum(report.ads), sum(report.adsets), sum(report.campaigns)];
+        for (const level of levels) {
+          expect(level.orders + report.ordersFromUnknownAds.metrics.orders).toBe(report.totals.metrics.orders);
+          expect(level.spendDzd).toBeCloseTo(report.totals.metrics.spendDzd, 6);
+          expect(level.collected + report.ordersFromUnknownAds.metrics.collected).toBe(report.totals.metrics.collected);
+          expect(level.impressions).toBe(report.totals.metrics.impressions);
+        }
+        const m = report.totals.metrics;
+        expect(m.orders).toBe(orderList.length);
+        expect(m.cancelled + m.delivered + m.returned + m.deliveryCancelled + m.inProgress).toBe(m.orders);
+        expect(m.delivered + m.returned).toBeLessThanOrEqual(m.shipped);
+        const d = report.totals.derived;
+        if (d.contribution !== null) expect(d.contribution).toBeCloseTo(m.collected - m.goodsCost - m.deliveryCost - m.spendDzd, 1);
+        else expect(m.unratedSpend.length).toBeGreaterThan(0);
+        const own = m.spendOwn.reduce((s, x) => s + x.amount, 0);
+        expect(own).toBeCloseTo(spends.reduce((s, x) => s + x.micros, 0) / 1_000_000, 4);
+      }),
+      { numRuns: 400 },
+    );
+  });
+
+  it("orders each list by spend, then orders", () => {
+    const report = buildAdsReport(PERIOD, facts({ spend: [spend({ adId: "a1", spendMicros: 1_000_000 }), spend({ adId: "a2", spendMicros: 9_000_000 })] }));
+    expect(report.ads.map((a) => a.id)).toEqual(["a2", "a1"]);
+  });
+
+  it("derives nothing it cannot", () => {
+    expect(derive(emptyMetrics())).toMatchObject({ spend: 0, contribution: 0, costPerOrder: null, confirmationRate: null, deliveryRate: null, maturity: null, hookRate: null });
+    const m = emptyMetrics();
+    addOrder(m, order());
+    expect(derive(m)).toMatchObject({ maturity: 0, deliveryRate: null, costPerOrder: 0 });
+  });
+});
