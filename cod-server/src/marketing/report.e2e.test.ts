@@ -69,6 +69,11 @@ beforeAll(async () => {
   await day("B", "s2", "c2", "dzd", "DZD", "2026-11-05", 2_000_000_000, { impressions: 3_000 });
   await day("D", "s3", "c3", "eur", "EUR", "2026-11-12", 2_000_000, { impressions: 100 });
 
+  // Regions: Meta spent 2,000 DA of ad A's 3,000 in Algiers and 1,000 in Oran (USD at 250); a little it could not place.
+  for (const [region, wilaya, micros] of [["Algiers Province", 16, 8_000_000], ["Oran Province", 31, 4_000_000], ["Unknown", null, 400_000]] as const) {
+    await run("INSERT INTO marketing_daily_regions (platform, campaign_id, day, region, account_id, currency, wilaya_id, spend_micros, impressions, link_clicks, fetched_at) VALUES ('meta', 'c1', '2026-11-10', ?, 'usd', 'USD', ?, ?, 0, 0, ?)", region, wilaya, micros, T);
+  }
+
   // o1: delivered by the carrier at its own price.
   await placed("o1", "2026-11-10T09:00:00.000Z");
   await tied("o1", "A");
@@ -144,6 +149,16 @@ describe("the ads report", () => {
     expect(a.derived).toMatchObject({ spend: 3_000, contribution: 3_300, costPerOrder: 600, costPerDelivered: 1_000, confirmationRate: 1, deliveryRate: 0.75, maturity: 1 });
     expect(report.campaigns.find((row: { id: string }) => row.id === "c1")).toMatchObject({ name: "Abaya", metrics: { orders: 5, spendDzd: 3_000 } });
     expect(report.adsets.find((row: { id: string }) => row.id === "s1")).toMatchObject({ name: "Wilayas de l'ouest", campaignId: "c1" });
+  });
+
+  it("sets the spend in each region beside the orders from that wilaya", async () => {
+    const report = await november();
+    const of = (id: number | null) => report.wilayas.find((w: { wilayaId: number | null }) => w.wilayaId === id);
+    // Every November order here was placed in Algiers (16).
+    expect(of(16).metrics).toMatchObject({ spendDzd: 2_000, orders: 6, delivered: 3 });
+    expect(of(16).derived.costPerDelivered).toBeCloseTo(2_000 / 3, 6);
+    expect(of(31).metrics).toMatchObject({ spendDzd: 1_000, orders: 0 });
+    expect(of(null).metrics).toMatchObject({ spendDzd: 100, orders: 0 });
   });
 
   it("counts the store's days: an order at 00:30 on 1 December in Algeria is December's", async () => {

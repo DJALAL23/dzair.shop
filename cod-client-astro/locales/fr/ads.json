@@ -143,7 +143,8 @@
     "levels": {
       "campaign": "Campagnes",
       "adset": "Ensembles de publicités",
-      "ad": "Publicités"
+      "ad": "Publicités",
+      "wilaya": "Wilayas"
     },
     "within": "Dans {name}",
     "clear_within": "Tout afficher",
@@ -178,7 +179,8 @@
       "delivery_rate": "Taux de livraison",
       "per_delivered": "Pub par livrée",
       "contribution": "Reste après pub",
-      "meta": "Selon Meta"
+      "meta": "Selon Meta",
+      "clicks": "Clics sur le lien"
     },
     "meta_purchases_one": "{count} achat",
     "meta_purchases_many": "{count} d'achats",
@@ -207,7 +209,9 @@
       "in_process": "En traitement",
       "other": "Autre"
     },
-    "footnote": "Reste après pub = argent encaissé sur les commandes livrées − coût des articles livrés − frais de livraison et de retour − dépenses publicitaires. Les autres dépenses de la boutique (loyer, paie de l'équipe…) n'y sont pas. Les chiffres de Meta sont montrés à part et jamais ajoutés à ceux de Wocart."
+    "footnote": "Reste après pub = argent encaissé sur les commandes livrées − coût des articles livrés − frais de livraison et de retour − dépenses publicitaires. Les autres dépenses de la boutique (loyer, paie de l'équipe…) n'y sont pas. Les chiffres de Meta sont montrés à part et jamais ajoutés à ceux de Wocart.",
+    "wilaya_unknown": "Non situé",
+    "wilayas_note": "La carte de Meta est celle des 48 wilayas de 1984 : une wilaya plus récente compte dans celle dont elle est issue. La dépense est celle de Meta dans la région ; les commandes sont celles de cette wilaya qu'une publicité a apportées."
   },
   "notice": {
     "unrated": "Les dépenses en {currencies} n'ont pas de taux de change certains jours : elles sont laissées hors des chiffres en dinars. Indiquez ce que vous les payez.",

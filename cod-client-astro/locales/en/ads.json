@@ -141,7 +141,8 @@
     "levels": {
       "campaign": "Campaigns",
       "adset": "Ad sets",
-      "ad": "Ads"
+      "ad": "Ads",
+      "wilaya": "Wilayas"
     },
     "within": "In {name}",
     "clear_within": "Show all",
@@ -173,7 +174,8 @@
       "delivery_rate": "Delivery rate",
       "per_delivered": "Ads per delivered",
       "contribution": "Left after ads",
-      "meta": "Meta says"
+      "meta": "Meta says",
+      "clicks": "Link clicks"
     },
     "meta_purchases_one": "{count} purchase",
     "meta_purchases_other": "{count} purchases",
@@ -199,7 +201,9 @@
       "in_process": "Processing",
       "other": "Other"
     },
-    "footnote": "Left after ads = cash collected on delivered orders − what the delivered units cost − delivery and return fees − ad spend. Your store's other costs (rent, team pay…) are not in it. Meta's own counts are shown apart and never added to Wocart's."
+    "footnote": "Left after ads = cash collected on delivered orders − what the delivered units cost − delivery and return fees − ad spend. Your store's other costs (rent, team pay…) are not in it. Meta's own counts are shown apart and never added to Wocart's.",
+    "wilaya_unknown": "Not placed",
+    "wilayas_note": "Meta's map is the 48 wilayas of 1984: a newer wilaya counts in the one it was cut from. Spend is Meta's in the region; orders are the ones from that wilaya an ad brought."
   },
   "notice": {
     "unrated": "Spend in {currencies} has no exchange rate on some days, so it is left out of the dinar figures. Set what you pay for it.",

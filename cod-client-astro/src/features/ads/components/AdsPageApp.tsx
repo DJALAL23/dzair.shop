@@ -6,6 +6,7 @@ import { DashboardPage } from "@/components/layout/page";
 import { useLocale, useT } from "@/i18n/react";
 import { formatDinars } from "@/features/finance/model";
 import { formatStoreDay, storeDay } from "@/lib/store-time";
+import { wilayaLabel } from "@/lib/places";
 import { getAdsReport } from "../api";
 import { metaSays, noticesOf, PERIODS, periodDays, rowsAt, spendParts, type Level, type Notice, type PeriodKey } from "../report-model";
 import type { AdsReport, ReportRow } from "../types";
@@ -23,7 +24,7 @@ function Gated() {
   const identity = useIdentity();
   const canRead = canScope(identity, "finance:read");
   const [period, setPeriod] = useState<PeriodKey>("30d");
-  const [level, setLevel] = useState<Level>("campaign");
+  const [level, setLevel] = useState<Level | "wilaya">("campaign");
   const [within, setWithin] = useState<{ campaignId?: string; adsetId?: string; label?: string }>({});
   const [report, setReport] = useState<AdsReport | null>(null);
   const [failed, setFailed] = useState(false);
@@ -100,7 +101,7 @@ function Gated() {
             <Summary report={report} />
             <Card flush className="overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
-                <Tabs<Level>
+                <Tabs<Level | "wilaya">
                   label={t("report.level")}
                   value={level}
                   onChange={(next) => {
@@ -111,9 +112,10 @@ function Gated() {
                     { key: "campaign", label: t("report.levels.campaign"), count: report.campaigns.length },
                     { key: "adset", label: t("report.levels.adset"), count: report.adsets.length },
                     { key: "ad", label: t("report.levels.ad"), count: report.ads.length },
+                    { key: "wilaya", label: t("report.levels.wilaya") },
                   ]}
                 />
-                {within.label && (
+                {within.label && level !== "wilaya" && (
                   <button type="button" onClick={() => setWithin({})} className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-xs font-medium text-foreground">
                     <span dir="auto">{t("report.within", { name: within.label })}</span>
                     <X size={12} aria-hidden="true" />
@@ -121,7 +123,7 @@ function Gated() {
                   </button>
                 )}
               </div>
-              <ReportTable rows={rowsAt(report, level, within)} level={level} onOpen={open} />
+              {level === "wilaya" ? <WilayaTable report={report} /> : <ReportTable rows={rowsAt(report, level, within)} level={level} onOpen={open} />}
             </Card>
             <p className="text-xs text-muted-foreground">{t("report.footnote")}</p>
           </>
@@ -294,6 +296,61 @@ function ReportTable({ rows, level, onOpen }: { rows: ReportRow[]; level: Level;
                 </TableRow>
               );
             })}
+          </TableBody>
+        </Table>
+      </div>
+    </>
+  );
+}
+
+/** Meta's spend in each region beside the orders from that wilaya: the cost per delivered order where it was spent. */
+function WilayaTable({ report }: { report: AdsReport }) {
+  const t = useT("ads");
+  const locale = useLocale();
+  const rate = (value: number | null) => (value === null ? <CellEmpty /> : percent(value, locale));
+  const name = (id: number | null) => (id === null ? t("report.wilaya_unknown") : wilayaLabel(id, String(id), locale) ?? String(id));
+  if (report.wilayas.length === 0) return <EmptyState compact icon={<Megaphone />} title={t("report.no_rows_title")} description={t("report.no_rows_body")} />;
+  return (
+    <>
+      <p className="border-b border-border px-4 py-2.5 text-xs text-muted-foreground">{t("report.wilayas_note")}</p>
+      <ul className="divide-y divide-border @3xl:hidden">
+        {report.wilayas.map((w) => (
+          <li key={w.wilayaId ?? "none"} className="flex items-start gap-3 px-4 py-3">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium text-foreground">{name(w.wilayaId)}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">{t("report.mobile_line", { spend: formatSpend(w.metrics, locale), orders: w.metrics.orders, delivered: w.metrics.delivered })}</span>
+            </span>
+            <span className="shrink-0 text-sm tabular-nums text-foreground">{w.derived.costPerDelivered === null ? "—" : formatDinars(w.derived.costPerDelivered, locale)}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="relative hidden overflow-x-auto @3xl:block">
+        <Table>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead>{t("report.levels.wilaya")}</TableHead>
+              <TableHead numeric>{t("report.col.spend")}</TableHead>
+              <TableHead numeric>{t("report.col.clicks")}</TableHead>
+              <TableHead numeric>{t("report.col.orders")}</TableHead>
+              <TableHead numeric>{t("report.col.delivered")}</TableHead>
+              <TableHead numeric>{t("report.col.delivery_rate")}</TableHead>
+              <TableHead numeric>{t("report.col.per_delivered")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {report.wilayas.map((w) => (
+              <TableRow key={w.wilayaId ?? "none"}>
+                <TableCell className="w-full max-w-80">
+                  <span className="block truncate font-medium text-foreground">{name(w.wilayaId)}</span>
+                </TableCell>
+                <TableCell numeric>{w.metrics.spendOwn.length === 0 ? <CellEmpty /> : formatSpend(w.metrics, locale)}</TableCell>
+                <TableCell numeric>{w.metrics.linkClicks}</TableCell>
+                <TableCell numeric>{w.metrics.orders}</TableCell>
+                <TableCell numeric>{w.metrics.delivered}</TableCell>
+                <TableCell numeric>{rate(w.derived.deliveryRate)}</TableCell>
+                <TableCell numeric>{w.derived.costPerDelivered === null ? <CellEmpty /> : formatDinars(w.derived.costPerDelivered, locale)}</TableCell>
+              </TableRow>
+            ))}
           </TableBody>
         </Table>
       </div>

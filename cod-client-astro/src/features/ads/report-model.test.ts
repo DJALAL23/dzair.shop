@@ -21,6 +21,7 @@ const report = (over: Partial<AdsReport> = {}): AdsReport => ({
   ordersFromUnknownAds: part(),
   spendWithoutOrders: { ...part(), ads: 0, adsWithoutTemplate: 0 },
   accounts: [],
+  wilayas: [],
   ...over,
 });
 

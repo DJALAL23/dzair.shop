@@ -134,5 +134,8 @@ export const AdsReportSchema = z
     ordersFromUnknownAds: PartSchema,
     spendWithoutOrders: PartSchema.extend({ ads: z.number().int(), adsWithoutTemplate: z.number().int() }),
     accounts: z.array(z.object({ accountId: z.string(), name: z.string(), currency: z.string(), timezoneName: z.string(), followed: z.boolean() })),
+    wilayas: z
+      .array(PartSchema.extend({ wilayaId: z.number().int().nullable() }))
+      .openapi({ description: "By wilaya as Meta draws Algeria (the 48 of 1984): Meta's spend in the region beside the orders from it. A newer wilaya counts in the one it was cut from; null is spend Meta could not place, or orders without a wilaya" }),
   })
   .openapi("AdsReport");

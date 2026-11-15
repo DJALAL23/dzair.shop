@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { addOrder, buildAdsReport, centimesPerUnit, deliveryCostOf, derive, emptyMetrics, mergeMetrics, outcomeOf, wasConfirmed, type OrderFact, type RateFact, type ReportFacts, type SpendFact } from "./report";
+import { addOrder, buildAdsReport, type RegionFact, centimesPerUnit, deliveryCostOf, derive, emptyMetrics, mergeMetrics, outcomeOf, wasConfirmed, type OrderFact, type RateFact, type ReportFacts, type SpendFact } from "./report";
 
 const spend = (over: Partial<SpendFact> = {}): SpendFact => ({
   adId: "a1", adsetId: "s1", campaignId: "c1", accountId: "acc", day: "2026-11-10", currency: "DZD", spendMicros: 0, impressions: 0, linkClicks: 0,
@@ -9,7 +9,7 @@ const spend = (over: Partial<SpendFact> = {}): SpendFact => ({
 
 const order = (over: Partial<OrderFact> = {}): OrderFact => ({
   orderId: "o1", adId: "a1", status: "new", confirmedAt: null, deliveryFee: 600, shipmentKind: null, handoffState: null, deliveredAt: null, returnedAt: null,
-  cancelledAt: null, codAmount: null, shippingCost: null, returnFee: null, driverFee: null, goodsCost: 0, unknownCostUnits: 0, ...over,
+  cancelledAt: null, codAmount: null, shippingCost: null, returnFee: null, driverFee: null, goodsCost: 0, unknownCostUnits: 0, wilayaId: 16, ...over,
 });
 
 const delivered = (over: Partial<OrderFact> = {}) =>
@@ -138,6 +138,45 @@ describe("buildAdsReport, by hand", () => {
     const report = buildAdsReport(PERIOD, facts({ objects, spend: [spend({ adId: "a1", spendMicros: 3_000_000_000 }), spend({ adId: "a2", spendMicros: 1_000_000_000 })], orders: [delivered({ adId: "a2" })] }));
     expect(report.spendWithoutOrders).toMatchObject({ ads: 1, adsWithoutTemplate: 1 });
     expect(report.spendWithoutOrders.metrics.spendDzd).toBe(3_000);
+  });
+});
+
+describe("buildAdsReport by wilaya", () => {
+  const region = (over: Partial<RegionFact>): RegionFact => ({ campaignId: "c1", accountId: "acc", day: "2026-11-10", currency: "DZD", wilayaId: 16, spendMicros: 0, impressions: 0, linkClicks: 0, ...over });
+
+  it("sets Meta's spend in a region beside the orders from it, counting a newer wilaya in the one it was cut from", () => {
+    const report = buildAdsReport(
+      PERIOD,
+      facts({
+        regions: [region({ wilayaId: 28, spendMicros: 1_500_000_000, linkClicks: 30 }), region({ wilayaId: 16, spendMicros: 500_000_000 }), region({ wilayaId: null, spendMicros: 20_000_000 })],
+        // Bou Saâda (68) was cut from M'Sila (28): Meta counts it as "M'Sila Province".
+        orders: [delivered({ orderId: "o1", wilayaId: 68 }), delivered({ orderId: "o2", wilayaId: 28 }), returned({ orderId: "o3", wilayaId: 28 }), order({ orderId: "o4", wilayaId: 16 }), order({ orderId: "o5", wilayaId: null })],
+      }),
+    );
+    const of = (id: number | null) => report.wilayas.find((w) => w.wilayaId === id)!;
+    expect(report.wilayas.map((w) => w.wilayaId)).toEqual([28, 16, null]);
+    expect(of(28).metrics).toMatchObject({ spendDzd: 1_500, linkClicks: 30, orders: 3, delivered: 2, returned: 1 });
+    expect(of(28).derived).toMatchObject({ costPerDelivered: 750 });
+    expect(of(28).derived.deliveryRate).toBeCloseTo(2 / 3, 10);
+    expect(of(16).metrics).toMatchObject({ spendDzd: 500, orders: 1, delivered: 0 });
+    expect(of(null).metrics).toMatchObject({ spendDzd: 20, orders: 1 });
+  });
+
+  it("adds up to the orders of the period, and to the region spend", () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.record({ w: fc.option(fc.integer({ min: 1, max: 69 })), micros: fc.integer({ min: 0, max: 9_000_000_000 }) }), { maxLength: 25 }),
+        fc.array(fc.option(fc.integer({ min: 1, max: 69 })), { maxLength: 25 }),
+        (regions, orderWilayas) => {
+          const report = buildAdsReport(PERIOD, facts({ regions: regions.map((r) => region({ wilayaId: r.w === null ? null : Math.min(r.w, 48), spendMicros: r.micros })), orders: orderWilayas.map((w, i) => delivered({ orderId: `o${i}`, wilayaId: w })) }));
+          const sum = report.wilayas.reduce((acc, w) => mergeMetrics(acc, w.metrics), emptyMetrics());
+          expect(sum.orders).toBe(orderWilayas.length);
+          expect(sum.spendDzd).toBeCloseTo(regions.reduce((t, r) => t + r.micros, 0) / 1_000_000, 4);
+          expect(report.wilayas.every((w) => w.wilayaId === null || (w.wilayaId >= 1 && w.wilayaId <= 48))).toBe(true);
+        },
+      ),
+      { numRuns: 300 },
+    );
   });
 });
 

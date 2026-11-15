@@ -244,7 +244,7 @@ export function CostSheet({ cost, preset, rates, canManage, onClose, onChanged }
           <Input value={name} onChange={(event) => setName(event.currentTarget.value)} maxLength={80} placeholder={t("sheet.name_placeholder")} />
         </Field>
 
-        <Field label={t("sheet.category")} as="div" hint={category === "salaries" ? t("category_help.salaries") : undefined}>
+        <Field label={t("sheet.category")} as="div" hint={category === "salaries" ? t("category_help.salaries") : category === "ads" ? t("category_help.ads") : undefined}>
           <Select value={category} onChange={(event) => setCategory(event.currentTarget.value as CostCategory)} aria-label={t("sheet.category")}>
             {COST_CATEGORIES.map((value) => (
               <option key={value} value={value}>
