@@ -13,6 +13,7 @@ import { createTestD1, type TestD1 } from "@/test-utils/d1";
 import { apiAs, staff } from "@/test-utils/api";
 import { SCOPES } from "../../../cod-shared/rbac/scopes";
 import marketingRouter from "@/endpoints/marketing/routes";
+import { getMarketingTools } from "@/endpoints/marketing/ai-tools";
 
 let d1: TestD1;
 const T = "2026-11-01T08:00:00.000Z";
@@ -176,6 +177,15 @@ describe("the ads report", () => {
     expect(report.ordersFromUnknownAds.metrics).toMatchObject({ orders: 1, inProgress: 1 });
     expect(report.totals.metrics.orders).toBe(6);
     expect(report.ads.map((row: { id: string }) => row.id)).toEqual(["A", "B", "D"]);
+  });
+
+  it("gives an AI agent the same numbers, read-only", async () => {
+    const report = getMarketingTools(d1.db).getAdsReport as unknown as { execute: (args: unknown) => Promise<any> };
+    const answer = await report.execute({ from: "2026-11-01", to: "2026-11-30", level: "ad", limit: 5 });
+    expect(answer).toMatchObject({ success: true, period: { from: "2026-11-01", to: "2026-11-30" }, unratedSpend: [{ currency: "EUR", amount: 2 }] });
+    expect(answer.rows[0]).toMatchObject({ level: "ad", id: "A", spendDzd: 3_000, orders: 5, delivered: 3, returned: 1, costPerDelivered: 1_000, leftAfterAds: 3_300, metaPurchases: 3 });
+    expect(answer.totals).toMatchObject({ spendDzd: null, orders: 6, leftAfterAds: null });
+    expect(await report.execute({ from: "2026-12-01", to: "2026-11-01" })).toMatchObject({ success: false });
   });
 
   it("is read with finance:read only, over a sane period", async () => {

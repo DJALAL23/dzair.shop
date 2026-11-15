@@ -54,6 +54,7 @@ import { getOrderTools }         from "@/endpoints/orders/ai-tools";
 import { getShipmentTools }      from "@/endpoints/shipments/ai-tools";
 import { getDeliveryCompanyTools } from "@/endpoints/delivery-companies/ai-tools";
 import { getEventTools }         from "@/endpoints/events/ai-tools";
+import { getMarketingTools }     from "@/endpoints/marketing/ai-tools";
 
 type ToolFactory = (
   db: ReturnType<typeof getDb>,
@@ -104,6 +105,11 @@ function pick<K extends string, T extends Record<string, Tool>>(
 
  */
 export const TOOL_REGISTRY: ToolRegistryEntry[] = [
+  // ─── Ads reporting (spend and profit: finance) ────────────────────────────
+  {
+    requires: [SCOPES.FINANCE_READ],
+    build: (db) => pick(getMarketingTools(db), ["getAdsReport"]),
+  },
   // ─── Customers ────────────────────────────────────────────────────────────
   {
     requires: [SCOPES.CUSTOMERS_READ],
