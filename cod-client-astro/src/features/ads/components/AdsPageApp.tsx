@@ -1,0 +1,303 @@
+import { useEffect, useState } from "react";
+import { AlertTriangle, BarChart3, ChevronRight, Megaphone, PackageCheck, ShoppingBag, Wallet, X } from "lucide-react";
+import { Alert, Badge, Card, CellEmpty, EmptyState, LinkButton, PageHeader, StatStrip, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSkeleton, Tabs } from "@/components/ui";
+import { canScope, RequireAuth, useIdentity } from "@/features/auth/components/RequireAuth";
+import { DashboardPage } from "@/components/layout/page";
+import { useLocale, useT } from "@/i18n/react";
+import { formatDinars } from "@/features/finance/model";
+import { formatStoreDay, storeDay } from "@/lib/store-time";
+import { getAdsReport } from "../api";
+import { metaSays, noticesOf, PERIODS, periodDays, rowsAt, type Level, type Notice, type PeriodKey } from "../report-model";
+import type { AdsReport, ReportRow } from "../types";
+
+/**
+ * The ads report: what the ads spent and what they really brought. The
+ * orders placed in the period, tied to their ad by its click and followed to
+ * delivery, beside the spend; Meta's own count apart. What is missing or not
+ * final is said first.
+ */
+function Gated() {
+  const t = useT("ads");
+  const common = useT("common");
+  const locale = useLocale();
+  const identity = useIdentity();
+  const canRead = canScope(identity, "finance:read");
+  const [period, setPeriod] = useState<PeriodKey>("30d");
+  const [level, setLevel] = useState<Level>("campaign");
+  const [within, setWithin] = useState<{ campaignId?: string; adsetId?: string; label?: string }>({});
+  const [report, setReport] = useState<AdsReport | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [version, setVersion] = useState(0);
+  const days = periodDays(period, storeDay());
+
+  useEffect(() => {
+    if (!canRead) return;
+    let current = true;
+    setReport(null);
+    setFailed(false);
+    getAdsReport(days.from, days.to)
+      .then((loaded) => current && setReport(loaded))
+      .catch(() => current && setFailed(true));
+    return () => {
+      current = false;
+    };
+  }, [canRead, period, version]);
+
+  if (!canRead) {
+    return (
+      <DashboardPage>
+        <Alert tone="critical">{t("report.no_access")}</Alert>
+      </DashboardPage>
+    );
+  }
+
+  const followed = report?.accounts.filter((a) => a.followed) ?? [];
+  const open = (row: ReportRow) => {
+    if (row.level === "campaign") {
+      setWithin({ campaignId: row.id, label: row.name });
+      setLevel("adset");
+    } else if (row.level === "adset") {
+      setWithin({ campaignId: row.campaignId ?? undefined, adsetId: row.id, label: row.name });
+      setLevel("ad");
+    }
+  };
+
+  return (
+    <DashboardPage>
+      <PageHeader title={t("report.title")} subtitle={t("report.subtitle")} className="mb-4" />
+      <div className="@container space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Tabs<PeriodKey> label={t("report.period")} value={period} onChange={setPeriod} items={PERIODS.map((key) => ({ key, label: t(`report.periods.${key}`) }))} />
+          <span className="text-xs text-muted-foreground">{t("report.dates", { from: formatStoreDay(days.from, locale), to: formatStoreDay(days.to, locale) })}</span>
+        </div>
+
+        {failed ? (
+          <Alert role="alert" tone="critical">
+            <p className="flex-1 font-semibold">{t("report.load_error")}</p>
+            <button type="button" onClick={() => setVersion((v) => v + 1)} className="text-xs font-semibold underline underline-offset-4">
+              {common("retry")}
+            </button>
+          </Alert>
+        ) : !report ? (
+          <div className="space-y-4" role="status" aria-busy="true">
+            <div className="h-24 shimmer rounded-xl" />
+            <Card flush className="overflow-hidden">
+              <TableSkeleton rows={5} columns={6} />
+            </Card>
+          </div>
+        ) : followed.length === 0 ? (
+          <Card>
+            <EmptyState icon={<Megaphone />} title={t("report.empty_title")} description={t("report.empty_body")} />
+            <div className="-mt-6 flex justify-center pb-8">
+              <LinkButton href="/apps/meta">{t("report.empty_action")}</LinkButton>
+            </div>
+          </Card>
+        ) : (
+          <>
+            {noticesOf(report).map((notice) => (
+              <NoticeLine key={notice.kind} notice={notice} />
+            ))}
+            <Summary report={report} />
+            <Card flush className="overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+                <Tabs<Level>
+                  label={t("report.level")}
+                  value={level}
+                  onChange={(next) => {
+                    setLevel(next);
+                    if (next === "campaign") setWithin({});
+                  }}
+                  items={[
+                    { key: "campaign", label: t("report.levels.campaign"), count: report.campaigns.length },
+                    { key: "adset", label: t("report.levels.adset"), count: report.adsets.length },
+                    { key: "ad", label: t("report.levels.ad"), count: report.ads.length },
+                  ]}
+                />
+                {within.label && (
+                  <button type="button" onClick={() => setWithin({})} className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-xs font-medium text-foreground">
+                    <span dir="auto">{t("report.within", { name: within.label })}</span>
+                    <X size={12} aria-hidden="true" />
+                    <span className="sr-only">{t("report.clear_within")}</span>
+                  </button>
+                )}
+              </div>
+              <ReportTable rows={rowsAt(report, level, within)} level={level} onOpen={open} />
+            </Card>
+            <p className="text-xs text-muted-foreground">{t("report.footnote")}</p>
+          </>
+        )}
+      </div>
+    </DashboardPage>
+  );
+}
+
+function NoticeLine({ notice }: { notice: Notice }) {
+  const t = useT("ads");
+  const locale = useLocale();
+  const tone = notice.kind === "unrated" || notice.kind === "without_orders" ? "warning" : "info";
+  const text =
+    notice.kind === "unrated"
+      ? t("notice.unrated", { currencies: notice.currencies.join(", ") })
+      : notice.kind === "without_orders"
+        ? `${t("notice.without_orders", { count: notice.ads, amount: formatDinars(notice.spend, locale) })}${notice.withoutTemplate > 0 ? ` ${t("notice.without_template", { count: notice.withoutTemplate })}` : ""}`
+        : notice.kind === "unknown_ads"
+          ? t("notice.unknown_ads", { count: notice.orders })
+          : notice.kind === "estimated_delivery"
+            ? t("notice.estimated_delivery", { amount: formatDinars(notice.amount, locale) })
+            : notice.kind === "unknown_delivery"
+              ? t("notice.unknown_delivery", { count: notice.parcels })
+              : notice.kind === "unknown_cost"
+                ? t("notice.unknown_cost", { count: notice.units })
+                : t("notice.maturing", { share: percent(notice.share, locale) });
+  const action = notice.kind === "unrated" ? { href: "/finance/costs", label: t("notice.set_rate") } : notice.kind === "without_orders" && notice.withoutTemplate > 0 ? { href: "/apps/meta", label: t("notice.copy_template") } : null;
+  return (
+    <Alert tone={tone} role="status">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <span>{text}</span>
+        {action && (
+          <LinkButton href={action.href} size="sm" variant="secondary">
+            {action.label}
+          </LinkButton>
+        )}
+      </div>
+    </Alert>
+  );
+}
+
+function Summary({ report }: { report: AdsReport }) {
+  const t = useT("ads");
+  const locale = useLocale();
+  const { metrics: m, derived: d } = report.totals;
+  const meta = metaSays(report.totals);
+  return (
+    <StatStrip
+      items={[
+        { label: t("report.stat.spend"), value: d.spend === null ? `${formatDinars(m.spendDzd, locale)}+` : formatDinars(d.spend, locale), hint: d.spend === null ? t("report.stat.spend_partial") : undefined, icon: Wallet, tone: d.spend === null ? "warning" : "neutral" },
+        { label: t("report.stat.orders"), value: m.orders.toLocaleString(locale), hint: meta ? t(`report.stat.meta_${meta.kind}`, { count: meta.count }) : t("report.stat.meta_none"), icon: ShoppingBag },
+        { label: t("report.stat.delivered"), value: m.delivered.toLocaleString(locale), hint: d.deliveryRate === null ? t("report.stat.no_rate_yet") : t("report.stat.delivery_rate", { rate: percent(d.deliveryRate, locale) }), icon: PackageCheck },
+        {
+          label: t("report.stat.contribution"),
+          value: d.contribution === null ? "—" : formatDinars(d.contribution, locale),
+          hint: d.costPerDelivered === null ? t("report.stat.contribution_hint") : t("report.stat.per_delivered", { amount: formatDinars(d.costPerDelivered, locale) }),
+          icon: BarChart3,
+          tone: d.contribution === null ? "neutral" : d.contribution >= 0 ? "success" : "critical",
+        },
+      ]}
+    />
+  );
+}
+
+const percent = (value: number, locale: string) => new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : locale, { style: "percent", maximumFractionDigits: 0 }).format(value);
+
+function ReportTable({ rows, level, onOpen }: { rows: ReportRow[]; level: Level; onOpen: (row: ReportRow) => void }) {
+  const t = useT("ads");
+  const locale = useLocale();
+  const money = (value: number | null) => (value === null ? <CellEmpty /> : formatDinars(value, locale));
+  const rate = (value: number | null) => (value === null ? <CellEmpty /> : percent(value, locale));
+  if (rows.length === 0) return <EmptyState compact icon={<Megaphone />} title={t("report.no_rows_title")} description={t("report.no_rows_body")} />;
+  const opens = level !== "ad";
+
+  return (
+    <>
+      <ul className="divide-y divide-border @3xl:hidden">
+        {rows.map((row) => (
+          <li key={row.id}>
+            <button type="button" disabled={!opens} onClick={() => onOpen(row)} className="flex w-full items-start gap-3 px-4 py-3 text-start transition-colors enabled:active:bg-subtle">
+              <Thumb row={row} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-foreground" dir="auto">{row.name}</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">
+                  {t("report.mobile_line", { spend: row.derived.spend === null ? "—" : formatDinars(row.derived.spend, locale), orders: row.metrics.orders, delivered: row.metrics.delivered })}
+                </span>
+              </span>
+              <span className={`shrink-0 text-sm tabular-nums ${row.derived.contribution !== null && row.derived.contribution < 0 ? "text-tone-critical-text" : "text-foreground"}`}>{row.derived.contribution === null ? "—" : formatDinars(row.derived.contribution, locale)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="relative hidden overflow-x-auto @3xl:block">
+        <Table>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead>{t(`report.levels.${level}`)}</TableHead>
+              <TableHead numeric>{t("report.col.spend")}</TableHead>
+              <TableHead numeric>{t("report.col.orders")}</TableHead>
+              <TableHead numeric>{t("report.col.confirmed")}</TableHead>
+              <TableHead numeric>{t("report.col.delivered")}</TableHead>
+              <TableHead numeric>{t("report.col.delivery_rate")}</TableHead>
+              <TableHead numeric>{t("report.col.per_delivered")}</TableHead>
+              <TableHead numeric>{t("report.col.contribution")}</TableHead>
+              <TableHead numeric>{t("report.col.meta")}</TableHead>
+              {opens && (
+                <TableHead className="w-px">
+                  <span className="sr-only">{t("report.open")}</span>
+                </TableHead>
+              )}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => {
+              const meta = metaSays(row);
+              return (
+                <TableRow key={row.id} onClick={opens ? () => onOpen(row) : undefined} className={opens ? "cursor-pointer" : undefined}>
+                  <TableCell className="w-full max-w-96">
+                    <div className="flex items-center gap-3">
+                      <Thumb row={row} />
+                      <div className="min-w-0">
+                        <span className="block truncate font-medium text-foreground" dir="auto">{row.name}</span>
+                        <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                          {row.effectiveStatus && <span>{t(`report.status.${statusKey(row.effectiveStatus)}`)}</span>}
+                          {row.level === "ad" && row.carriesAdId === false && (
+                            <Badge tone="warning" size="sm">
+                              <AlertTriangle size={11} aria-hidden="true" />
+                              {t("report.no_template")}
+                            </Badge>
+                          )}
+                        </span>
+                      </div>
+                    </div>
+                  </TableCell>
+                  <TableCell numeric>{row.derived.spend === null ? <span title={t("report.stat.spend_partial")}>{formatDinars(row.metrics.spendDzd, locale)}+</span> : money(row.derived.spend)}</TableCell>
+                  <TableCell numeric>{row.metrics.orders}</TableCell>
+                  <TableCell numeric>{rate(row.derived.confirmationRate)}</TableCell>
+                  <TableCell numeric>{row.metrics.delivered}</TableCell>
+                  <TableCell numeric>{rate(row.derived.deliveryRate)}</TableCell>
+                  <TableCell numeric>{money(row.derived.costPerDelivered)}</TableCell>
+                  <TableCell numeric className={row.derived.contribution !== null && row.derived.contribution < 0 ? "text-tone-critical-text" : undefined}>{money(row.derived.contribution)}</TableCell>
+                  <TableCell numeric>{meta ? <span className="text-muted-foreground">{t(`report.meta_${meta.kind}`, { count: meta.count })}</span> : <CellEmpty />}</TableCell>
+                  {opens && (
+                    <TableCell className="w-px">
+                      <ChevronRight size={15} aria-hidden="true" className="text-muted-foreground rtl:rotate-180" />
+                    </TableCell>
+                  )}
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+    </>
+  );
+}
+
+const STATUSES = new Set(["ACTIVE", "PAUSED", "ARCHIVED", "DELETED", "CAMPAIGN_PAUSED", "ADSET_PAUSED", "WITH_ISSUES", "DISAPPROVED", "PENDING_REVIEW", "IN_PROCESS"]);
+const statusKey = (status: string) => (STATUSES.has(status) ? status.toLowerCase() : "other");
+
+function Thumb({ row }: { row: ReportRow }) {
+  if (row.level !== "ad") return null;
+  return row.thumbnailUrl ? (
+    <img src={row.thumbnailUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-10 shrink-0 rounded-md border border-border object-cover" />
+  ) : (
+    <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-md border border-border bg-muted text-muted-foreground">
+      <Megaphone size={15} />
+    </span>
+  );
+}
+
+export default function AdsPageApp() {
+  return (
+    <RequireAuth>
+      <Gated />
+    </RequireAuth>
+  );
+}

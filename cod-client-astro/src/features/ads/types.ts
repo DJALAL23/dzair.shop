@@ -1,0 +1,128 @@
+/** One Meta token pasted for ads reporting. The token itself never reaches the dashboard. */
+export interface AdsConnection {
+  id: string;
+  platform: "meta";
+  label: string;
+  subjectId: string | null;
+  subjectName: string | null;
+  /** `SYSTEM_USER` never expires; `USER` usually does. Null when Meta would not say. */
+  tokenType: string | null;
+  scopes: string[];
+  /** Null when it never expires (a system user) or Meta would not say (see tokenType). */
+  expiresAt: string | null;
+  dataAccessExpiresAt: string | null;
+  status: "ok" | "broken";
+  errorKind: string | null;
+  errorMessage: string | null;
+  checkedAt: string | null;
+  createdAt: string;
+}
+
+export interface AdsSyncRun {
+  startedAt: string;
+  finishedAt: string | null;
+  cause: "schedule" | "manual" | "follow";
+  outcome: "done" | "partial" | "failed" | null;
+  steps: string[];
+  calls: number;
+  rowsWritten: number;
+  errorKind: string | null;
+  errorMessage: string | null;
+}
+
+export interface AdAccount {
+  accountId: string;
+  connectionId: string | null;
+  name: string;
+  currency: string;
+  timezoneName: string;
+  timezoneOffsetHours: number | null;
+  accountStatus: number | null;
+  followed: boolean;
+  followedAt: string | null;
+  backfillFrom: string | null;
+  backfilledFrom: string | null;
+  entitiesSyncedAt: string | null;
+  recentSyncedAt: string | null;
+  retryAfter: string | null;
+  errorKind: string | null;
+  errorMessage: string | null;
+  errorAt: string | null;
+  lastRun: AdsSyncRun | null;
+}
+
+export interface MoneyIn {
+  currency: string;
+  amount: number;
+}
+
+export interface ReportMetrics {
+  spendDzd: number;
+  unratedSpend: MoneyIn[];
+  spendOwn: MoneyIn[];
+  impressions: number;
+  linkClicks: number;
+  landingPageViews: number;
+  videoPlays: number;
+  video3sViews: number;
+  videoThruplays: number;
+  metaPurchases: number;
+  metaLeads: number;
+  metaMessaging: number;
+  orders: number;
+  confirmed: number;
+  cancelled: number;
+  shipped: number;
+  delivered: number;
+  returned: number;
+  deliveryCancelled: number;
+  inProgress: number;
+  collected: number;
+  goodsCost: number;
+  unknownCostUnits: number;
+  deliveryCost: number;
+  estimatedDeliveryCost: number;
+  unknownDeliveryCost: number;
+}
+
+export interface ReportDerived {
+  spend: number | null;
+  contribution: number | null;
+  costPerOrder: number | null;
+  costPerConfirmed: number | null;
+  costPerDelivered: number | null;
+  confirmationRate: number | null;
+  deliveryRate: number | null;
+  maturity: number | null;
+  hookRate: number | null;
+  holdRate: number | null;
+  clickToOrder: number | null;
+}
+
+export interface ReportPart {
+  metrics: ReportMetrics;
+  derived: ReportDerived;
+}
+
+export interface ReportRow extends ReportPart {
+  level: "campaign" | "adset" | "ad";
+  id: string;
+  name: string;
+  accountId: string | null;
+  campaignId: string | null;
+  adsetId: string | null;
+  effectiveStatus: string | null;
+  thumbnailUrl: string | null;
+  carriesAdId: boolean | null;
+}
+
+export interface AdsReport {
+  period: { from: string; to: string };
+  totals: ReportPart;
+  campaigns: ReportRow[];
+  adsets: ReportRow[];
+  ads: ReportRow[];
+  ordersFromUnknownAds: ReportPart;
+  spendWithoutOrders: ReportPart & { ads: number; adsWithoutTemplate: number };
+  accounts: { accountId: string; name: string; currency: string; timezoneName: string; followed: boolean }[];
+}

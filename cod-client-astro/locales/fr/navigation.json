@@ -31,7 +31,8 @@
     "apps": "Applications",
     "orders_spam": "Spam",
     "orders_team": "Équipe de confirmation",
-    "costs": "Dépenses"
+    "costs": "Dépenses",
+    "ads": "Publicités"
   },
   "navbar": {
     "search_placeholder": "Rechercher commandes, clients, suivi…"

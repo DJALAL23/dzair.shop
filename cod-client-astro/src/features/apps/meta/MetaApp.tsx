@@ -5,15 +5,17 @@ import { listEventConsumers } from "@/features/events/api";
 import { ConsumerRow } from "@/features/events/components/ConsumerRow";
 import type { EventConsumer } from "@/features/events/types";
 import { MetaSetupSection } from "@/features/apps/meta/MetaSetupSection";
+import { AdsReportingSection } from "@/features/ads/components/AdsReportingSection";
 import type { AppBodyProps } from "@/features/apps/types";
 import { consumerOwner } from "../../../../../cod-shared/apps/catalog";
 
-/** The Meta App: its setup, then its conversions — the Built-in Consumer it keeps — and how each was delivered. */
+/** The Meta App: its setup, its conversions — the Built-in Consumer it keeps — and how each was delivered, then ads reporting. */
 export default function MetaApp({ canManage, onSaved }: AppBodyProps) {
   return (
     <div className="space-y-6">
       <MetaSetupSection canManage={canManage} onSaved={onSaved} />
       <MetaConversions canManage={canManage} onChanged={onSaved} />
+      <AdsReportingSection canManage={canManage} />
     </div>
   );
 }

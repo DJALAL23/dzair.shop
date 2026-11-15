@@ -20,6 +20,7 @@ import {
   Star,
   Printer,
   Receipt,
+  BarChart3,
   Tag,
   Ticket,
   Truck,
@@ -212,6 +213,13 @@ export function useNavSections(): NavSection[] {
           href: "/finance/costs",
           label: tN("sidebar.costs"),
           icon: Receipt,
+          scope: "finance:read",
+        },
+        {
+          kind: "leaf",
+          href: "/marketing/ads",
+          label: tN("sidebar.ads"),
+          icon: BarChart3,
           scope: "finance:read",
         },
         {
