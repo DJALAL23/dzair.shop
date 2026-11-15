@@ -1,0 +1,229 @@
+{
+ "recorded": "2026-11-15",
+ "graphVersion": "v27.0",
+ "pages": [
+  {
+   "status": 200,
+   "headers": {
+    "x-business-use-case-usage": "{\"9000000000000001\":[{\"type\":\"ads_management\",\"call_count\":7,\"total_cputime\":3,\"total_time\":3,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}],\"90000000000000002\":[{\"type\":\"ads_management\",\"call_count\":4,\"total_cputime\":2,\"total_time\":2,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}],\"900000000000003\":[{\"type\":\"ads_management\",\"call_count\":2,\"total_cputime\":1,\"total_time\":2,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}],\"9000000000000004\":[{\"type\":\"ads_management\",\"call_count\":1,\"total_cputime\":1,\"total_time\":1,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}],\"900000000000005\":[{\"type\":\"ads_management\",\"call_count\":1,\"total_cputime\":1,\"total_time\":1,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}],\"9000000000000006\":[{\"type\":\"ads_management\",\"call_count\":1,\"total_cputime\":1,\"total_time\":1,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}],\"900000000000007\":[{\"type\":\"ads_management\",\"call_count\":1,\"total_cputime\":1,\"total_time\":1,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}],\"900000000000008\":[{\"type\":\"ads_management\",\"call_count\":1,\"total_cputime\":1,\"total_time\":1,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}],\"900000000000009\":[{\"type\":\"ads_management\",\"call_count\":1,\"total_cputime\":1,\"total_time\":1,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}],\"900000000000010\":[{\"type\":\"ads_management\",\"call_count\":1,\"total_cputime\":1,\"total_time\":1,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}],\"9000000000000011\":[{\"type\":\"ads_management\",\"call_count\":1,\"total_cputime\":1,\"total_time\":1,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}],\"9000000000000012\":[{\"type\":\"ads_management\",\"call_count\":1,\"total_cputime\":1,\"total_time\":1,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}],\"90000000000000013\":[{\"type\":\"ads_management\",\"call_count\":1,\"total_cputime\":1,\"total_time\":1,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}],\"9000000000000014\":[{\"type\":\"ads_management\",\"call_count\":1,\"total_cputime\":1,\"total_time\":1,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}],\"9000000000000015\":[{\"type\":\"ads_management\",\"call_count\":1,\"total_cputime\":1,\"total_time\":1,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}],\"9000000000000016\":[{\"type\":\"ads_management\",\"call_count\":1,\"total_cputime\":1,\"total_time\":1,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}],\"900000000000017\":[{\"type\":\"ads_management\",\"call_count\":1,\"total_cputime\":1,\"total_time\":1,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}],\"9000000000000018\":[{\"type\":\"ads_management\",\"call_count\":1,\"total_cputime\":1,\"total_time\":1,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}],\"9000000000000019\":[{\"type\":\"ads_management\",\"call_count\":1,\"total_cputime\":1,\"total_time\":1,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}],\"900000000000020\":[{\"type\":\"ads_management\",\"call_count\":1,\"total_cputime\":1,\"total_time\":1,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}],\"9000000000000021\":[{\"type\":\"ads_management\",\"call_count\":1,\"total_cputime\":1,\"total_time\":1,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}],\"9000000000000022\":[{\"type\":\"ads_management\",\"call_count\":1,\"total_cputime\":1,\"total_time\":1,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}],\"9000000000000023\":[{\"type\":\"ads_management\",\"call_count\":1,\"total_cputime\":1,\"total_time\":1,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}]}"
+   },
+   "body": {
+    "data": [
+     {
+      "id": "act_900000000000009",
+      "account_id": "900000000000009",
+      "name": "Name 1",
+      "currency": "EUR",
+      "timezone_name": "America/Los_Angeles",
+      "timezone_offset_hours_utc": -8,
+      "account_status": 3
+     },
+     {
+      "id": "act_900000000000005",
+      "account_id": "900000000000005",
+      "name": "Name 2",
+      "currency": "USD",
+      "timezone_name": "Africa/Lagos",
+      "timezone_offset_hours_utc": 1,
+      "account_status": 1
+     },
+     {
+      "id": "act_900000000000020",
+      "account_id": "900000000000020",
+      "name": "Name 3",
+      "currency": "USD",
+      "timezone_name": "America/Belem",
+      "timezone_offset_hours_utc": -3,
+      "account_status": 3
+     },
+     {
+      "id": "act_900000000000003",
+      "account_id": "900000000000003",
+      "name": "Name 4",
+      "currency": "USD",
+      "timezone_name": "EST",
+      "timezone_offset_hours_utc": -5,
+      "account_status": 3
+     },
+     {
+      "id": "act_9000000000000006",
+      "account_id": "9000000000000006",
+      "name": "Name 5",
+      "currency": "USD",
+      "timezone_name": "America/Los_Angeles",
+      "timezone_offset_hours_utc": -8,
+      "account_status": 2
+     },
+     {
+      "id": "act_900000000000008",
+      "account_id": "900000000000008",
+      "name": "Name 6",
+      "currency": "USD",
+      "timezone_name": "America/Los_Angeles",
+      "timezone_offset_hours_utc": -8,
+      "account_status": 1
+     },
+     {
+      "id": "act_900000000000007",
+      "account_id": "900000000000007",
+      "name": "Name 7",
+      "currency": "USD",
+      "timezone_name": "Africa/Algiers",
+      "timezone_offset_hours_utc": 1,
+      "account_status": 1
+     },
+     {
+      "id": "act_9000000000000023",
+      "account_id": "9000000000000023",
+      "name": "Name 8",
+      "currency": "INR",
+      "timezone_name": "Africa/Lagos",
+      "timezone_offset_hours_utc": 1,
+      "account_status": 2
+     },
+     {
+      "id": "act_900000000000017",
+      "account_id": "900000000000017",
+      "name": "Name 9",
+      "currency": "USD",
+      "timezone_name": "America/Los_Angeles",
+      "timezone_offset_hours_utc": -8,
+      "account_status": 2
+     },
+     {
+      "id": "act_9000000000000011",
+      "account_id": "9000000000000011",
+      "name": "Name 10",
+      "currency": "USD",
+      "timezone_name": "Africa/Lagos",
+      "timezone_offset_hours_utc": 1,
+      "account_status": 1
+     },
+     {
+      "id": "act_900000000000010",
+      "account_id": "900000000000010",
+      "name": "Name 10",
+      "currency": "USD",
+      "timezone_name": "Africa/Lagos",
+      "timezone_offset_hours_utc": 1,
+      "account_status": 2
+     },
+     {
+      "id": "act_90000000000000013",
+      "account_id": "90000000000000013",
+      "name": "Name 11",
+      "currency": "USD",
+      "timezone_name": "Africa/Algiers",
+      "timezone_offset_hours_utc": 1,
+      "account_status": 2
+     },
+     {
+      "id": "act_9000000000000022",
+      "account_id": "9000000000000022",
+      "name": "Name 11",
+      "currency": "USD",
+      "timezone_name": "Africa/Algiers",
+      "timezone_offset_hours_utc": 1,
+      "account_status": 1
+     },
+     {
+      "id": "act_9000000000000016",
+      "account_id": "9000000000000016",
+      "name": "Name 12",
+      "currency": "USD",
+      "timezone_name": "Africa/Algiers",
+      "timezone_offset_hours_utc": 1,
+      "account_status": 1
+     },
+     {
+      "id": "act_90000000000000002",
+      "account_id": "90000000000000002",
+      "name": "Name 13",
+      "currency": "DZD",
+      "timezone_name": "Africa/Algiers",
+      "timezone_offset_hours_utc": 1,
+      "account_status": 1
+     },
+     {
+      "id": "act_9000000000000021",
+      "account_id": "9000000000000021",
+      "name": "Name 12",
+      "currency": "USD",
+      "timezone_name": "Africa/Algiers",
+      "timezone_offset_hours_utc": 1,
+      "account_status": 1
+     },
+     {
+      "id": "act_9000000000000012",
+      "account_id": "9000000000000012",
+      "name": "Name 12",
+      "currency": "USD",
+      "timezone_name": "Africa/Algiers",
+      "timezone_offset_hours_utc": 1,
+      "account_status": 1
+     },
+     {
+      "id": "act_9000000000000014",
+      "account_id": "9000000000000014",
+      "name": "Name 14",
+      "currency": "USD",
+      "timezone_name": "Africa/Lagos",
+      "timezone_offset_hours_utc": 1,
+      "account_status": 1
+     },
+     {
+      "id": "act_9000000000000015",
+      "account_id": "9000000000000015",
+      "name": "Name 15",
+      "currency": "USD",
+      "timezone_name": "Africa/Lagos",
+      "timezone_offset_hours_utc": 1,
+      "account_status": 1
+     },
+     {
+      "id": "act_9000000000000004",
+      "account_id": "9000000000000004",
+      "name": "Name 15",
+      "currency": "USD",
+      "timezone_name": "Africa/Lagos",
+      "timezone_offset_hours_utc": 1,
+      "account_status": 1
+     },
+     {
+      "id": "act_9000000000000019",
+      "account_id": "9000000000000019",
+      "name": "Name 16",
+      "currency": "USD",
+      "timezone_name": "Africa/Lagos",
+      "timezone_offset_hours_utc": 1,
+      "account_status": 1
+     },
+     {
+      "id": "act_9000000000000018",
+      "account_id": "9000000000000018",
+      "name": "Name 17",
+      "currency": "USD",
+      "timezone_name": "Africa/Lagos",
+      "timezone_offset_hours_utc": 1,
+      "account_status": 1
+     },
+     {
+      "id": "act_9000000000000001",
+      "account_id": "9000000000000001",
+      "name": "Name 18",
+      "currency": "USD",
+      "timezone_name": "GB",
+      "timezone_offset_hours_utc": 0,
+      "account_status": 1
+     }
+    ],
+    "paging": {
+     "cursors": {
+      "before": "MjM4NDI1OTQwODE3NDA3NzIZD",
+      "after": "MTIwMjUxNDcyNTUyNTIwNjk1"
+     }
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,192 @@
+{
+ "recorded": "2026-11-15",
+ "graphVersion": "v27.0",
+ "pages": [
+  {
+   "status": 200,
+   "headers": {
+    "x-ad-account-usage": "{\"acc_id_util_pct\":0,\"reset_time_duration\":0,\"ads_api_access_tier\":\"development_access\"}",
+    "x-app-usage": "{\"call_count\":3,\"total_cputime\":0,\"total_time\":1}"
+   },
+   "body": {
+    "data": [
+     {
+      "id": "900000000000000144",
+      "account_id": "90000000000000002",
+      "campaign_id": "900000000000000136",
+      "name": "Name 68",
+      "effective_status": "PAUSED",
+      "configured_status": "PAUSED",
+      "created_time": "2026-06-02T14:02:24+0000",
+      "updated_time": "2026-11-11T11:12:03+0000",
+      "optimization_goal": "OFFSITE_CONVERSIONS",
+      "promoted_object": {
+       "pixel_id": "9000000000000145",
+       "custom_event_type": "LEAD",
+       "smart_pse_enabled": false
+      },
+      "attribution_spec": [
+       {
+        "event_type": "CLICK_THROUGH",
+        "window_days": 7
+       },
+       {
+        "event_type": "VIEW_THROUGH",
+        "window_days": 1
+       },
+       {
+        "event_type": "ENGAGED_VIDEO_VIEW",
+        "window_days": 1
+       }
+      ],
+      "destination_type": "UNDEFINED"
+     },
+     {
+      "id": "900000000000000146",
+      "account_id": "90000000000000002",
+      "campaign_id": "900000000000000138",
+      "name": "Name 69",
+      "effective_status": "PAUSED",
+      "configured_status": "PAUSED",
+      "created_time": "2026-05-01T23:28:43+0000",
+      "updated_time": "2026-11-11T11:12:05+0000",
+      "optimization_goal": "OFFSITE_CONVERSIONS",
+      "promoted_object": {
+       "pixel_id": "900000000000147",
+       "custom_event_type": "LEAD",
+       "smart_pse_enabled": false
+      },
+      "attribution_spec": [
+       {
+        "event_type": "CLICK_THROUGH",
+        "window_days": 7
+       },
+       {
+        "event_type": "VIEW_THROUGH",
+        "window_days": 1
+       },
+       {
+        "event_type": "ENGAGED_VIDEO_VIEW",
+        "window_days": 1
+       }
+      ],
+      "destination_type": "UNDEFINED"
+     },
+     {
+      "id": "900000000000000148",
+      "account_id": "90000000000000002",
+      "campaign_id": "900000000000000139",
+      "name": "Name 70",
+      "effective_status": "ARCHIVED",
+      "configured_status": "ARCHIVED",
+      "created_time": "2026-05-01T00:24:32+0000",
+      "updated_time": "2026-05-01T21:55:32+0000",
+      "optimization_goal": "OFFSITE_CONVERSIONS",
+      "promoted_object": {
+       "pixel_id": "900000000000147",
+       "custom_event_type": "LEAD",
+       "smart_pse_enabled": false
+      },
+      "attribution_spec": [
+       {
+        "event_type": "CLICK_THROUGH",
+        "window_days": 7
+       },
+       {
+        "event_type": "VIEW_THROUGH",
+        "window_days": 1
+       },
+       {
+        "event_type": "ENGAGED_VIDEO_VIEW",
+        "window_days": 1
+       }
+      ],
+      "destination_type": "UNDEFINED"
+     },
+     {
+      "id": "900000000000000149",
+      "account_id": "90000000000000002",
+      "campaign_id": "900000000000000140",
+      "name": "Name 71",
+      "effective_status": "ARCHIVED",
+      "configured_status": "ARCHIVED",
+      "created_time": "2025-11-03T20:41:54+0000",
+      "updated_time": "2026-05-01T21:59:12+0000",
+      "optimization_goal": "LEAD_GENERATION",
+      "promoted_object": {
+       "page_id": "900000000000150",
+       "smart_pse_enabled": false
+      },
+      "attribution_spec": [
+       {
+        "event_type": "CLICK_THROUGH",
+        "window_days": 7
+       },
+       {
+        "event_type": "VIEW_THROUGH",
+        "window_days": 1
+       }
+      ],
+      "daily_budget": "30000",
+      "lifetime_budget": "0",
+      "destination_type": "MESSENGER"
+     },
+     {
+      "id": "900000000000000151",
+      "account_id": "90000000000000002",
+      "campaign_id": "900000000000000141",
+      "name": "Name 72",
+      "effective_status": "PAUSED",
+      "configured_status": "PAUSED",
+      "created_time": "2025-10-31T03:06:28+0000",
+      "updated_time": "2026-05-01T00:25:28+0000",
+      "optimization_goal": "PAGE_LIKES",
+      "promoted_object": {
+       "page_id": "900000000000152",
+       "smart_pse_enabled": false
+      },
+      "destination_type": "UNDEFINED"
+     },
+     {
+      "id": "900000000000000153",
+      "account_id": "90000000000000002",
+      "campaign_id": "900000000000000142",
+      "name": "Name 73",
+      "effective_status": "ARCHIVED",
+      "configured_status": "ARCHIVED",
+      "created_time": "2025-10-31T02:53:42+0000",
+      "updated_time": "2025-10-31T03:00:12+0000",
+      "optimization_goal": "LINK_CLICKS",
+      "promoted_object": {
+       "page_id": "900000000000152",
+       "smart_pse_enabled": false
+      },
+      "destination_type": "UNDEFINED"
+     },
+     {
+      "id": "900000000000000154",
+      "account_id": "90000000000000002",
+      "campaign_id": "900000000000000143",
+      "name": "Name 74",
+      "effective_status": "ARCHIVED",
+      "configured_status": "ARCHIVED",
+      "created_time": "2025-10-19T18:48:34+0000",
+      "updated_time": "2026-05-01T21:59:16+0000",
+      "optimization_goal": "PAGE_LIKES",
+      "promoted_object": {
+       "page_id": "900000000000150",
+       "smart_pse_enabled": false
+      },
+      "destination_type": "UNDEFINED"
+     }
+    ],
+    "paging": {
+     "cursors": {
+      "before": "QVFIVFdWaTJZAUFF1MmxHanF1ZA3NNQi1HcXN2Ync4emQwc202M0UwY2VwbkNFZAkpvbGp6b01hWGVxM1Y2cmxFSFF3U2w3LVdOVV8wTllIb01nZA0pNNTBJLWhn",
+      "after": "QVFIVG4tdTg1VWwxVS1fTGZALWmFLT2p2aGhxNmdtNXdINHBuQnZA0by0wYmtxa3BxclVxVC1wMzRQSTlYck1MLVFRcDZAOQTFBLUdGNEJMMkZAmZAkh5LVRsQWh3"
+     }
+    }
+   }
+  }
+ ]
+}

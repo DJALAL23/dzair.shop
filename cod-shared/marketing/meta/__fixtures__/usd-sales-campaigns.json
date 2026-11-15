@@ -1,0 +1,84 @@
+{
+ "recorded": "2026-11-15",
+ "graphVersion": "v27.0",
+ "pages": [
+  {
+   "status": 200,
+   "headers": {
+    "x-business-use-case-usage": "{\"9000000000000001\":[{\"type\":\"ads_management\",\"call_count\":6,\"total_cputime\":2,\"total_time\":3,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}]}"
+   },
+   "body": {
+    "data": [
+     {
+      "id": "900000000000000024",
+      "account_id": "9000000000000001",
+      "name": "Name 19",
+      "objective": "OUTCOME_SALES",
+      "effective_status": "PAUSED",
+      "configured_status": "PAUSED",
+      "created_time": "2026-10-17T21:50:05+0000",
+      "updated_time": "2026-10-18T14:58:51+0000",
+      "daily_budget": "1500"
+     },
+     {
+      "id": "900000000000000025",
+      "account_id": "9000000000000001",
+      "name": "Name 20",
+      "objective": "OUTCOME_SALES",
+      "effective_status": "PAUSED",
+      "configured_status": "PAUSED",
+      "created_time": "2026-09-16T01:56:42+0000",
+      "updated_time": "2026-09-16T20:30:33+0000",
+      "daily_budget": "1400"
+     },
+     {
+      "id": "900000000000000026",
+      "account_id": "9000000000000001",
+      "name": "إعلان تجريبي 21",
+      "objective": "OUTCOME_SALES",
+      "effective_status": "PAUSED",
+      "configured_status": "PAUSED",
+      "created_time": "2026-09-13T21:50:20+0000",
+      "updated_time": "2026-09-14T19:48:12+0000"
+     },
+     {
+      "id": "900000000000000027",
+      "account_id": "9000000000000001",
+      "name": "إعلان تجريبي 22",
+      "objective": "OUTCOME_SALES",
+      "effective_status": "ARCHIVED",
+      "configured_status": "ARCHIVED",
+      "created_time": "2026-09-11T17:08:03+0000",
+      "updated_time": "2026-09-11T18:51:07+0000"
+     },
+     {
+      "id": "900000000000000028",
+      "account_id": "9000000000000001",
+      "name": "‎إعلان تجريبي 23‎",
+      "objective": "OUTCOME_SALES",
+      "effective_status": "PAUSED",
+      "configured_status": "PAUSED",
+      "created_time": "2026-08-18T16:54:07+0000",
+      "updated_time": "2026-09-14T09:20:48+0000"
+     },
+     {
+      "id": "900000000000000029",
+      "account_id": "9000000000000001",
+      "name": "إعلان تجريبي 24",
+      "objective": "OUTCOME_SALES",
+      "effective_status": "ARCHIVED",
+      "configured_status": "ARCHIVED",
+      "created_time": "2026-08-18T00:44:09+0000",
+      "updated_time": "2026-08-18T16:54:30+0000"
+     }
+    ],
+    "paging": {
+     "cursors": {
+      "before": "QVFIVF94dkhkSkhpcUZASaVlqVi1nSV9ST20xdG1YVlFla1R2cE9kRmRfMTJyZAnZAxTjJGVHg2ZAjJqclF6OGhvVGlYeklFTm03S1o1Nk8taWtrZAjhWZAl9mcTBR",
+      "after": "QVFIVDVIWDM4NmlzZAjZA6bWhfeVFPLTRueXoweW9vdnFsRFlOdnVjRGlRcFZAvOHRPZAnBjQkxWTW1TNkdXaUVSa2JDUVMyV3N3RFpQZAGZA3M01vZAF9IZA2I5ZAkZAn"
+     }
+    }
+   }
+  }
+ ]
+}

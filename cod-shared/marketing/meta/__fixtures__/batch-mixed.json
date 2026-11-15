@@ -1,0 +1,24 @@
+{
+ "recorded": "2026-11-15",
+ "graphVersion": "v27.0",
+ "pages": [
+  {
+   "status": 200,
+   "headers": {},
+   "body": [
+    {
+     "code": 200,
+     "body": "{\"id\":\"900000000000000024\",\"name\":\"Name 19\",\"effective_status\":\"PAUSED\"}"
+    },
+    {
+     "code": 200,
+     "body": "{\"id\":\"900000000000000090\",\"name\":\"‎إعلان تجريبي 53‎\",\"creative\":{\"id\":\"9000000000000091\",\"thumbnail_url\":\"https://scontent.example.fbcdn.net/v/thumb-44.jpg?stp=c0.5000x0.5000f_dst-emg0_p64x64_q75_tt6&oe=6AFFEE69\"}}"
+    },
+    {
+     "code": 400,
+     "body": "{\"error\":{\"message\":\"Unsupported get request. Object with ID '999' does not exist, cannot be loaded due to missing permissions, or does not support this operation. Please read the Graph API documentation at https://developers.facebook.com/docs/graph-api\",\"code\":100,\"type\":\"GraphMethodException\",\"error_subcode\":33}}"
+    }
+   ]
+  }
+ ]
+}
