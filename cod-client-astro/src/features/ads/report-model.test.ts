@@ -30,6 +30,8 @@ describe("periodDays", () => {
   it("counts today in, and gives last month whole", () => {
     expect(periodDays("7d", "2026-11-15")).toEqual({ from: "2026-11-09", to: "2026-11-15" });
     expect(periodDays("30d", "2026-11-15")).toEqual({ from: "2026-10-17", to: "2026-11-15" });
+    expect(periodDays("90d", "2026-11-15")).toEqual({ from: "2026-08-18", to: "2026-11-15" });
+    expect(periodDays("12m", "2026-11-15")).toEqual({ from: "2025-11-16", to: "2026-11-15" });
     expect(periodDays("this_month", "2026-11-15")).toEqual({ from: "2026-11-01", to: "2026-11-15" });
     expect(periodDays("last_month", "2026-11-15")).toEqual({ from: "2026-10-01", to: "2026-10-31" });
     expect(periodDays("last_month", "2026-03-01")).toEqual({ from: "2026-02-01", to: "2026-02-28" });

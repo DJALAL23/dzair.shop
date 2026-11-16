@@ -145,8 +145,10 @@
     "periods": {
       "7d": "7 jours",
       "30d": "30 jours",
+      "90d": "90 jours",
       "this_month": "Ce mois-ci",
-      "last_month": "Le mois dernier"
+      "last_month": "Le mois dernier",
+      "12m": "12 mois"
     },
     "dates": "Commandes passées du {from} au {to}",
     "no_access": "Il faut la permission de voir les finances pour voir le rapport publicitaire.",

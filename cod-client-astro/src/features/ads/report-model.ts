@@ -7,13 +7,15 @@ import { addDays } from "../../../../cod-shared/time/store-day";
 import { derive, emptyMetrics, mergeMetrics, type ReportMetrics as SharedMetrics } from "../../../../cod-shared/marketing/metrics";
 import type { AdsReport, ProductRow, ReportPart, ReportRow } from "./types";
 
-export const PERIODS = ["7d", "30d", "this_month", "last_month"] as const;
+export const PERIODS = ["7d", "30d", "90d", "this_month", "last_month", "12m"] as const;
 export type PeriodKey = (typeof PERIODS)[number];
 
 /** A period's first and last store day, today counting. */
 export function periodDays(key: PeriodKey, today: string): { from: string; to: string } {
   if (key === "7d") return { from: addDays(today, -6), to: today };
   if (key === "30d") return { from: addDays(today, -29), to: today };
+  if (key === "90d") return { from: addDays(today, -89), to: today };
+  if (key === "12m") return { from: addDays(today, -364), to: today };
   const monthStart = `${today.slice(0, 7)}-01`;
   if (key === "this_month") return { from: monthStart, to: today };
   const lastEnd = addDays(monthStart, -1);

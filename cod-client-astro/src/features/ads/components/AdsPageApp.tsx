@@ -330,9 +330,9 @@ function Breadcrumb({ within, onAll, onCampaign }: { within: Within; onAll: () =
 /** A column's header: its name, and what it means behind an ⓘ. */
 function Head({ label, tip, numeric = true }: { label: string; tip: string; numeric?: boolean }) {
   return (
-    <TableHead numeric={numeric}>
-      <span className="inline-flex items-center gap-1">
-        <span>{label}</span>
+    <TableHead numeric={numeric} wrap className={numeric ? "min-w-24 max-w-32" : undefined}>
+      <span className={`inline-flex items-end gap-1 ${numeric ? "justify-end" : ""}`}>
+        <span className="leading-tight">{label}</span>
         <InfoTip label={label}>{tip}</InfoTip>
       </span>
     </TableHead>
@@ -424,8 +424,8 @@ function LevelTable({ rows, level, columns, onOpen }: { rows: ReportRow[]; level
                 <TableCell className="w-full max-w-96">
                   <div className="flex items-center gap-3">
                     <Thumb row={row} />
-                    <div className="min-w-0">
-                      <span className="block truncate font-medium text-foreground">
+                    <div className="min-w-0 max-w-56 @5xl:max-w-72">
+                      <span className="block truncate font-medium text-foreground" title={row.name}>
                         <bdi>{row.name}</bdi>
                       </span>
                       <RowStatus row={row} />
@@ -489,7 +489,8 @@ const STATUS_DOT: Record<string, string> = {
 function RowStatus({ row, withTip = true }: { row: ReportRow; withTip?: boolean }) {
   const t = useT("ads");
   const key = row.effectiveStatus ? statusKey(row.effectiveStatus) : null;
-  const untemplated = row.level === "ad" && row.carriesAdId === false;
+  // Only a running ad can still be fixed; on a paused or archived one the warning is noise (Data health counts active ads too).
+  const untemplated = row.level === "ad" && row.carriesAdId === false && key === "active";
   if (!key && !untemplated) return null;
   return (
     <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
