@@ -124,7 +124,7 @@ export interface AdsReport {
   ads: ReportRow[];
   ordersFromUnknownAds: ReportPart;
   spendWithoutOrders: ReportPart & { ads: number; adsWithoutTemplate: number };
-  accounts: { accountId: string; name: string; currency: string; timezoneName: string; followed: boolean }[];
+  accounts: { accountId: string; name: string; currency: string; timezoneName: string; followed: boolean; errorKind?: string | null; recentSyncedAt?: string | null }[];
   tracking: { activeAdsWithoutTemplate: { count: number; names: string[] }; adOrdersWithoutAdId: number; accountsWithErrors: number };
   /** By wilaya as Meta draws Algeria (1984); null: spend Meta could not place, or orders without a wilaya. */
   wilayas: (ReportPart & { wilayaId: number | null })[];

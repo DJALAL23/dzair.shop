@@ -4,7 +4,8 @@
  */
 
 import { addDays } from "../../../../cod-shared/time/store-day";
-import type { AdsReport, ProductRow, ReportRow } from "./types";
+import { derive, emptyMetrics, mergeMetrics, type ReportMetrics as SharedMetrics } from "../../../../cod-shared/marketing/metrics";
+import type { AdsReport, ProductRow, ReportPart, ReportRow } from "./types";
 
 export const PERIODS = ["7d", "30d", "this_month", "last_month"] as const;
 export type PeriodKey = (typeof PERIODS)[number];
@@ -30,30 +31,77 @@ export function rowsAt(report: AdsReport, level: Level, within: { campaignId?: s
 /** Below this share of finished orders, the period's results are still maturing. */
 export const MATURE_SHARE = 0.8;
 
-export type Notice =
+export type HealthItem =
   | { kind: "unrated"; currencies: string[] }
-  | { kind: "without_orders"; ads: number; withoutTemplate: number; spend: { spendDzd: number; unratedSpend: { currency: string; amount: number }[] } }
+  | { kind: "untemplated"; count: number; names: string[] }
+  | { kind: "ad_orders_without_ad"; count: number }
+  | { kind: "sync_errors"; count: number }
+  | { kind: "unknown_cost"; units: number }
+  | { kind: "without_orders"; ads: number; spend: { spendDzd: number; unratedSpend: { currency: string; amount: number }[] } }
   | { kind: "unknown_ads"; orders: number }
   | { kind: "estimated_delivery"; amount: number }
   | { kind: "unknown_delivery"; parcels: number }
-  | { kind: "unknown_cost"; units: number }
   | { kind: "maturing"; share: number };
 
-/** What the merchant is told before the numbers: each thing missing or not final, with its size. */
-export function noticesOf(report: AdsReport): Notice[] {
+export type HealthCheck = "rates" | "templates" | "ad_orders" | "sync";
+
+/**
+ * What keeps the report from being whole: what to fix (it changes the
+ * numbers), what is good to know, and the checks that passed.
+ */
+export function healthOf(report: AdsReport): { fix: HealthItem[]; know: HealthItem[]; ok: HealthCheck[] } {
   const m = report.totals.metrics;
-  const notices: Notice[] = [];
-  if (m.unratedSpend.length > 0) notices.push({ kind: "unrated", currencies: m.unratedSpend.map((x) => x.currency) });
+  const { activeAdsWithoutTemplate: untemplated, adOrdersWithoutAdId, accountsWithErrors } = report.tracking;
+  const fix: HealthItem[] = [];
+  const know: HealthItem[] = [];
+  const ok: HealthCheck[] = [];
+  if (m.unratedSpend.length > 0) fix.push({ kind: "unrated", currencies: m.unratedSpend.map((x) => x.currency) });
+  else ok.push("rates");
+  if (untemplated.count > 0) fix.push({ kind: "untemplated", count: untemplated.count, names: untemplated.names });
+  else ok.push("templates");
+  if (adOrdersWithoutAdId > 0) fix.push({ kind: "ad_orders_without_ad", count: adOrdersWithoutAdId });
+  else ok.push("ad_orders");
+  if (accountsWithErrors > 0) fix.push({ kind: "sync_errors", count: accountsWithErrors });
+  else ok.push("sync");
+  if (m.unknownCostUnits > 0) fix.push({ kind: "unknown_cost", units: m.unknownCostUnits });
   const without = report.spendWithoutOrders;
-  if (without.ads > 0) notices.push({ kind: "without_orders", ads: without.ads, withoutTemplate: without.adsWithoutTemplate, spend: { spendDzd: without.metrics.spendDzd, unratedSpend: without.metrics.unratedSpend } });
-  if (report.ordersFromUnknownAds.metrics.orders > 0) notices.push({ kind: "unknown_ads", orders: report.ordersFromUnknownAds.metrics.orders });
-  if (m.estimatedDeliveryCost > 0) notices.push({ kind: "estimated_delivery", amount: m.estimatedDeliveryCost });
-  if (m.unknownDeliveryCost > 0) notices.push({ kind: "unknown_delivery", parcels: m.unknownDeliveryCost });
-  if (m.unknownCostUnits > 0) notices.push({ kind: "unknown_cost", units: m.unknownCostUnits });
+  if (without.ads > 0) know.push({ kind: "without_orders", ads: without.ads, spend: { spendDzd: without.metrics.spendDzd, unratedSpend: without.metrics.unratedSpend } });
+  if (report.ordersFromUnknownAds.metrics.orders > 0) know.push({ kind: "unknown_ads", orders: report.ordersFromUnknownAds.metrics.orders });
+  if (m.estimatedDeliveryCost > 0) know.push({ kind: "estimated_delivery", amount: m.estimatedDeliveryCost });
+  if (m.unknownDeliveryCost > 0) know.push({ kind: "unknown_delivery", parcels: m.unknownDeliveryCost });
   const maturity = report.totals.derived.maturity;
-  if (maturity !== null && maturity < MATURE_SHARE) notices.push({ kind: "maturing", share: maturity });
-  return notices;
+  if (maturity !== null && maturity < MATURE_SHARE) know.push({ kind: "maturing", share: maturity });
+  return { fix, know, ok };
 }
+
+/** The rows shown, added up as the server adds them: the table's total line. */
+export function totalsOf(rows: ReportPart[]): ReportPart {
+  const metrics = rows.reduce((sum, row) => mergeMetrics(sum, row.metrics as SharedMetrics), emptyMetrics()) as ReportPart["metrics"];
+  return { metrics, derived: derive(metrics as SharedMetrics) };
+}
+
+/** When the followed accounts were last brought up to date: the oldest of their latest syncs, so "updated" is true of all. */
+export function lastSyncedAt(report: Pick<AdsReport, "accounts">): string | null {
+  const followed = report.accounts.filter((a) => a.followed);
+  if (followed.length === 0) return null;
+  let oldest: string | null = null;
+  for (const account of followed) {
+    if (!account.recentSyncedAt) return null;
+    if (oldest === null || account.recentSyncedAt < oldest) oldest = account.recentSyncedAt;
+  }
+  return oldest;
+}
+
+/** A cost per unit (spend ÷ clicks, spend ÷ results); null without spend in dinars or without units. */
+export const perUnit = (spend: number | null, units: number): number | null => (spend === null || units <= 0 ? null : spend / units);
+
+export const COLUMN_SETS = {
+  profit: ["spend", "orders", "cost_per_order", "delivered", "delivery_rate", "cost_per_delivered", "contribution"],
+  funnel: ["spend", "impressions", "link_clicks", "cost_per_click", "click_to_order", "orders", "confirmation_rate"],
+  meta: ["spend", "meta_results", "meta_cost_per_result", "orders", "delivered"],
+} as const;
+export type ColumnSet = keyof typeof COLUMN_SETS;
+export type ColumnKey = (typeof COLUMN_SETS)[ColumnSet][number];
 
 /** Meta's own count for a row: purchases when it has any, else leads, else conversations started. */
 export function metaSays(row: { metrics: { metaPurchases: number; metaLeads: number; metaMessaging: number } }): { kind: "purchases" | "leads" | "messaging"; count: number } | null {

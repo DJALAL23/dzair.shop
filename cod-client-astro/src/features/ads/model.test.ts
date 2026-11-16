@@ -59,8 +59,9 @@ describe("syncState", () => {
     expect(syncState(account({ retryAfter: later, errorKind: null }), NOW)).toBe("waiting");
     expect(syncState(account({ retryAfter: later, errorKind: "permission" }), NOW)).toBe("refused");
     expect(syncState(account({ errorKind: "invalid_request" }), NOW)).toBe("refused");
-    // Past the wait, an account whose last try failed on a passing trouble still says it stopped until a run succeeds.
-    expect(syncState(account({ retryAfter: new Date(NOW - 1).toISOString(), errorKind: "transient" }), NOW)).toBe("refused");
+    // Past the wait, a passing trouble is retried on the next run: never shown as stopped.
+    expect(syncState(account({ retryAfter: new Date(NOW - 1).toISOString(), errorKind: "transient" }), NOW)).toBe("retrying");
+    expect(syncState(account({ errorKind: "throttled" }), NOW)).toBe("retrying");
   });
 });
 

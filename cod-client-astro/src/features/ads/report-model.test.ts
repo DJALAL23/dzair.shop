@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MATURE_SHARE, metaSays, noticesOf, periodDays, rowsAt, spendParts, verdictOf } from "./report-model";
+import { healthOf, lastSyncedAt, MATURE_SHARE, metaSays, perUnit, periodDays, rowsAt, spendParts, totalsOf, verdictOf } from "./report-model";
 import type { AdsReport, ReportMetrics, ReportPart, ReportRow } from "./types";
 
 const metrics = (over: Partial<ReportMetrics> = {}): ReportMetrics => ({
@@ -46,34 +46,70 @@ describe("rowsAt", () => {
   });
 });
 
-describe("noticesOf", () => {
-  it("says nothing when nothing is missing", () => {
-    expect(noticesOf(report())).toEqual([]);
+describe("healthOf", () => {
+  it("passes every check when nothing is missing", () => {
+    expect(healthOf(report())).toEqual({ fix: [], know: [], ok: ["rates", "templates", "ad_orders", "sync"] });
   });
 
-  it("names every gap, in the order the merchant should fix them", () => {
-    const notices = noticesOf(
+  it("puts what changes the numbers to fix, and the rest to know, in the order to act on them", () => {
+    const health = healthOf(
       report({
         totals: part({ unratedSpend: [{ currency: "USD", amount: 3 }], estimatedDeliveryCost: 600, unknownDeliveryCost: 2, unknownCostUnits: 1 }, 0.5),
         spendWithoutOrders: { ...part({ spendDzd: 2_000 }), ads: 3, adsWithoutTemplate: 1 },
         ordersFromUnknownAds: part({ orders: 4 }),
+        tracking: { activeAdsWithoutTemplate: { count: 2, names: ["Robe", "Sac"] }, adOrdersWithoutAdId: 5, accountsWithErrors: 1 },
       }),
     );
-    expect(notices).toEqual([
+    expect(health.fix).toEqual([
       { kind: "unrated", currencies: ["USD"] },
-      { kind: "without_orders", ads: 3, withoutTemplate: 1, spend: { spendDzd: 2_000, unratedSpend: [] } },
+      { kind: "untemplated", count: 2, names: ["Robe", "Sac"] },
+      { kind: "ad_orders_without_ad", count: 5 },
+      { kind: "sync_errors", count: 1 },
+      { kind: "unknown_cost", units: 1 },
+    ]);
+    expect(health.know).toEqual([
+      { kind: "without_orders", ads: 3, spend: { spendDzd: 2_000, unratedSpend: [] } },
       { kind: "unknown_ads", orders: 4 },
       { kind: "estimated_delivery", amount: 600 },
       { kind: "unknown_delivery", parcels: 2 },
-      { kind: "unknown_cost", units: 1 },
       { kind: "maturing", share: 0.5 },
     ]);
+    expect(health.ok).toEqual([]);
   });
 
   it("calls a period mature from 80 % of its orders finished", () => {
-    expect(noticesOf(report({ totals: part({}, MATURE_SHARE) }))).toEqual([]);
-    expect(noticesOf(report({ totals: part({}, MATURE_SHARE - 0.01) }))).toEqual([{ kind: "maturing", share: MATURE_SHARE - 0.01 }]);
-    expect(noticesOf(report({ totals: part({}, null) }))).toEqual([]);
+    expect(healthOf(report({ totals: part({}, MATURE_SHARE) })).know).toEqual([]);
+    expect(healthOf(report({ totals: part({}, MATURE_SHARE - 0.01) })).know).toEqual([{ kind: "maturing", share: MATURE_SHARE - 0.01 }]);
+    expect(healthOf(report({ totals: part({}, null) })).know).toEqual([]);
+  });
+});
+
+describe("totalsOf", () => {
+  it("adds the rows shown, and reads the figures from the sums", () => {
+    const total = totalsOf([part({ spendDzd: 1_000, orders: 4, delivered: 2, returned: 0, collected: 9_000, goodsCost: 3_000, deliveryCost: 1_000 }), part({ spendDzd: 500, orders: 1, delivered: 0, returned: 1, deliveryCost: 300 })]);
+    expect(total.metrics).toMatchObject({ spendDzd: 1_500, orders: 5, delivered: 2, returned: 1, collected: 9_000, deliveryCost: 1_300 });
+    expect(total.derived).toMatchObject({ spend: 1_500, costPerOrder: 300, costPerDelivered: 750, contribution: 9_000 - 3_000 - 1_300 - 1_500 });
+    expect(totalsOf([part({ unratedSpend: [{ currency: "USD", amount: 2 }] }), part({ unratedSpend: [{ currency: "USD", amount: 3 }] })]).metrics.unratedSpend).toEqual([{ currency: "USD", amount: 5 }]);
+    expect(totalsOf([]).derived.spend).toBe(0);
+  });
+});
+
+describe("lastSyncedAt", () => {
+  const account = (followed: boolean, recentSyncedAt: string | null) => ({ accountId: "a", name: "a", currency: "USD", timezoneName: "Africa/Algiers", followed, recentSyncedAt });
+  it("is the oldest latest sync of the followed accounts", () => {
+    expect(lastSyncedAt({ accounts: [account(true, "2026-11-16T10:00:00Z"), account(true, "2026-11-16T09:00:00Z"), account(false, null)] })).toBe("2026-11-16T09:00:00Z");
+  });
+  it("says nothing while a followed account was never synced, or none is followed", () => {
+    expect(lastSyncedAt({ accounts: [account(true, "2026-11-16T10:00:00Z"), account(true, null)] })).toBeNull();
+    expect(lastSyncedAt({ accounts: [account(false, "2026-11-16T10:00:00Z")] })).toBeNull();
+  });
+});
+
+describe("perUnit", () => {
+  it("divides spend by units, never by zero, never without dinars", () => {
+    expect(perUnit(1_000, 40)).toBe(25);
+    expect(perUnit(1_000, 0)).toBeNull();
+    expect(perUnit(null, 40)).toBeNull();
   });
 });
 

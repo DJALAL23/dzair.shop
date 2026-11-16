@@ -19,12 +19,13 @@ export function expiryState(connection: Pick<AdsConnection, "expiresAt" | "token
   return left <= EXPIRY_WARNING_DAYS * 86_400_000 ? "soon" : "later";
 }
 
-export type SyncState = "not_followed" | "first_sync" | "reading_history" | "up_to_date" | "waiting" | "refused" | "no_token";
+export type SyncState = "not_followed" | "first_sync" | "reading_history" | "up_to_date" | "waiting" | "retrying" | "refused" | "no_token";
 
 /** Where an ad account's sync stands, in one word. */
 export function syncState(account: AdAccount, now: number = Date.now()): SyncState {
   if (!account.followed) return account.connectionId ? "not_followed" : "no_token";
   if (account.retryAfter && Date.parse(account.retryAfter) > now) return account.errorKind && account.errorKind !== "throttled" && account.errorKind !== "transient" ? "refused" : "waiting";
+  if (account.errorKind === "throttled" || account.errorKind === "transient") return "retrying";
   if (account.errorKind) return "refused";
   if (!account.recentSyncedAt) return "first_sync";
   if (account.backfillFrom && (!account.backfilledFrom || account.backfilledFrom > account.backfillFrom)) return "reading_history";

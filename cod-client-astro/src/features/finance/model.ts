@@ -26,7 +26,6 @@ export interface CostPreset {
 
 /** What an Algerian store usually pays for: picking one fills the form, and everything stays editable. */
 export const PRESETS: readonly CostPreset[] = [
-  { key: "facebook_ads", category: "ads", charge: "daily", currency: "USD" },
   { key: "tiktok_ads", category: "ads", charge: "daily", currency: "USD" },
   { key: "packaging", category: "packaging", charge: "per_shipped", currency: "DZD" },
   { key: "call_center", category: "calls", charge: "per_delivered", currency: "DZD" },

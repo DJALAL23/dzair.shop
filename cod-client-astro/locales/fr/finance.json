@@ -108,7 +108,6 @@
     "EUR": "€"
   },
   "presets": {
-    "facebook_ads": "Publicité Facebook",
     "tiktok_ads": "Publicité TikTok",
     "packaging": "Emballage",
     "call_center": "Centre d'appel",
@@ -125,7 +124,7 @@
     "view_title": "Dépense",
     "start_from": "Partir de",
     "name": "Nom",
-    "name_placeholder": "Publicité Facebook pour la robe d'été",
+    "name_placeholder": "Publicité TikTok pour la robe d'été",
     "category": "Catégorie",
     "charged": "Quand est-elle comptée ?",
     "every": "Fréquence",

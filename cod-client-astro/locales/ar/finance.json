@@ -117,7 +117,6 @@
     "EUR": "€"
   },
   "presets": {
-    "facebook_ads": "إعلانات فيسبوك",
     "tiktok_ads": "إعلانات تيك توك",
     "packaging": "التغليف",
     "call_center": "مركز الاتصال",
@@ -134,7 +133,7 @@
     "view_title": "مصروف",
     "start_from": "ابدأ من",
     "name": "الاسم",
-    "name_placeholder": "إعلانات فيسبوك لفستان الصيف",
+    "name_placeholder": "إعلانات تيك توك لفستان الصيف",
     "category": "الفئة",
     "charged": "متى يُحسب؟",
     "every": "كم مرة",

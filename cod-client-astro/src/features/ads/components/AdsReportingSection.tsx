@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Check, Copy, KeyRound, Link2, MoreHorizontal, Plus, RefreshCw } from "lucide-react";
-import { Alert, Badge, Button, Card, Dialog, DropdownItem, DropdownMenu, DropdownSeparator, Field, Input, Switch, useConfirmDialog } from "@/components/ui";
+import { AlertTriangle, Check, Copy, KeyRound, Link2, MoreHorizontal, Plus, RefreshCw } from "lucide-react";
+import { Alert, Badge, Button, Card, Dialog, DropdownItem, DropdownMenu, DropdownSeparator, Field, IconButton, Input, SearchInput, useConfirmDialog } from "@/components/ui";
 import { canScope, useIdentity } from "@/features/auth/components/RequireAuth";
 import { useLocale, useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
@@ -10,15 +10,18 @@ import { listRates } from "@/features/finance/api";
 import { META_URL_TEMPLATE } from "../../../../../cod-shared/marketing/meta/url-template";
 import { DEFAULT_BACKFILL_DAYS } from "../../../../../cod-shared/marketing/model";
 import { checkAdsConnection, connectAdsToken, followAdAccount, listAdAccounts, listAdsConnections, removeAdsConnection, syncAdAccount, updateAdsConnection } from "../api";
-import { accountStatusKey, adsError, expiryState, rateNeed, refusalKey, syncState } from "../model";
+import { accountStatusKey, adsError, expiryState, rateNeed, refusalKey, syncState, type SyncState } from "../model";
 import type { AdAccount, AdsConnection } from "../types";
 
 type Sheet = { mode: "new" } | { mode: "replace" | "rename"; connection: AdsConnection };
 
+const OTHERS_PREVIEW = 5;
+
 /**
- * Ads reporting, inside the Meta App: the Meta tokens the merchant pasted,
- * the ad accounts they open, which ones are followed, and the URL
- * parameters every ad needs so its orders can be tied to it.
+ * Ads reporting, the Meta App's second tab: a three-step guide until it is
+ * set up, then the followed ad accounts and how current each is, the other
+ * accounts the tokens open, the URL parameters every ad needs, and the
+ * tokens themselves.
  */
 export function AdsReportingSection({ canManage }: { canManage: boolean }) {
   const t = useT("ads");
@@ -50,16 +53,57 @@ export function AdsReportingSection({ canManage }: { canManage: boolean }) {
     void load();
   }, []);
 
+  if (failed) return <Alert tone="critical" role="alert">{t("errors.generic")}</Alert>;
+  if (connections === null) {
+    return (
+      <div role="status" aria-busy="true" className="space-y-4">
+        <div className="h-24 shimmer rounded-xl" />
+        <div className="h-40 shimmer rounded-xl" />
+      </div>
+    );
+  }
+
+  const followed = accounts.filter((a) => a.followed);
+  const others = accounts.filter((a) => !a.followed);
+  const hasToken = connections.length > 0;
+  const setUp = hasToken && followed.length > 0;
+  const connect = () => setSheet({ mode: "new" });
+
   return (
-    <div className="space-y-6">
-      <Card title={t("section.title")} subtitle={t("section.subtitle")} flush action={canManage && connections !== null ? <Button type="button" size="sm" onClick={() => setSheet({ mode: "new" })}><Plus size={15} aria-hidden="true" />{t("connections.connect")}</Button> : undefined}>
-        {failed ? (
-          <p role="alert" className="border-t border-border px-4 py-4 text-sm text-destructive">{t("errors.generic")}</p>
-        ) : connections === null ? (
-          <div role="status" aria-busy="true" className="border-t border-border p-4">
-            <div className="h-12 shimmer rounded-lg" />
-          </div>
-        ) : connections.length === 0 ? (
+    <div className="space-y-4">
+      {!setUp && <SetupSteps hasToken={hasToken} hasFollowed={followed.length > 0} canManage={canManage} onConnect={connect} />}
+
+      {hasToken && (
+        <Card title={t("accounts.followed_title")} subtitle={t("accounts.followed_subtitle", { days: DEFAULT_BACKFILL_DAYS })} flush>
+          {followed.length === 0 ? (
+            <p className="border-t border-border px-4 py-4 text-sm text-muted-foreground">{t("accounts.followed_empty")}</p>
+          ) : (
+            <ul className="divide-y divide-border border-t border-border">
+              {followed.map((account) => (
+                <FollowedRow key={account.accountId} account={account} rated={rated} canManage={canManage} onChanged={() => void load()} />
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+
+      {hasToken && others.length > 0 && <OtherAccounts accounts={others} canManage={canManage} onChanged={() => void load()} />}
+
+      {setUp && <TemplateCard />}
+
+      <Card
+        title={t("connections.title")}
+        flush
+        action={
+          canManage ? (
+            <Button type="button" size="sm" variant={hasToken ? "secondary" : "primary"} onClick={connect}>
+              <Plus size={15} aria-hidden="true" />
+              {t("connections.connect")}
+            </Button>
+          ) : undefined
+        }
+      >
+        {connections.length === 0 ? (
           <p className="border-t border-border px-4 py-4 text-sm text-muted-foreground">{t("connections.empty")}</p>
         ) : (
           <ul className="divide-y divide-border border-t border-border">
@@ -70,24 +114,40 @@ export function AdsReportingSection({ canManage }: { canManage: boolean }) {
         )}
       </Card>
 
-      {connections !== null && (
-        <Card title={t("accounts.title")} subtitle={t("accounts.subtitle", { days: DEFAULT_BACKFILL_DAYS })} flush>
-          {accounts.length === 0 ? (
-            <p className="border-t border-border px-4 py-4 text-sm text-muted-foreground">{t("accounts.empty")}</p>
-          ) : (
-            <ul className="divide-y divide-border border-t border-border">
-              {accounts.map((account) => (
-                <AccountRow key={account.accountId} account={account} rated={rated} canManage={canManage} onChanged={() => void load()} />
-              ))}
-            </ul>
-          )}
-        </Card>
-      )}
-
-      <TemplateCard />
-
       {sheet && <TokenSheet sheet={sheet} onClose={() => setSheet(null)} onDone={() => void load()} />}
     </div>
+  );
+}
+
+/** The three steps to a working report, each ticked when done. */
+function SetupSteps({ hasToken, hasFollowed, canManage, onConnect }: { hasToken: boolean; hasFollowed: boolean; canManage: boolean; onConnect: () => void }) {
+  const t = useT("ads");
+  const steps = [
+    { key: "token", done: hasToken, action: !hasToken && canManage ? <Button type="button" size="sm" onClick={onConnect}><Plus size={15} aria-hidden="true" />{t("connections.connect")}</Button> : null },
+    { key: "follow", done: hasFollowed, action: null },
+    { key: "template", done: false, action: hasToken ? <CopyButton /> : null },
+  ];
+  const current = steps.findIndex((step) => !step.done);
+  return (
+    <Card title={t("setup.title")} subtitle={t("setup.subtitle")}>
+      <ol className="space-y-1">
+        {steps.map((step, index) => (
+          <li key={step.key} className={`flex flex-wrap items-start gap-3 rounded-lg p-3 sm:flex-nowrap ${index === current ? "bg-subtle" : ""}`}>
+            <span
+              aria-hidden="true"
+              className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold ${step.done ? "bg-[var(--tone-success-text)] text-background" : index === current ? "bg-foreground text-background" : "border border-border text-muted-foreground"}`}
+            >
+              {step.done ? <Check size={13} /> : index + 1}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className={`block text-sm font-medium ${step.done ? "text-muted-foreground line-through decoration-muted-foreground/40" : "text-foreground"}`}>{t(`setup.step_${step.key}`)}</span>
+              <span className="mt-0.5 block text-sm text-muted-foreground">{t(`setup.step_${step.key}_body`)}</span>
+            </span>
+            {step.done ? <span className="ms-9 text-xs font-medium text-tone-success-text sm:ms-0">{t("setup.done")}</span> : step.action && <span className="ms-9 sm:ms-0">{step.action}</span>}
+          </li>
+        ))}
+      </ol>
+    </Card>
   );
 }
 
@@ -123,19 +183,22 @@ function ConnectionRow({ connection, accounts, canManage, onSheet, onChanged }: 
   }
 
   return (
-    <li className="flex items-start justify-between gap-3 px-4 py-3">
-      <div className="min-w-0 flex-1 space-y-1">
+    <li className="flex items-start gap-3 px-4 py-3.5">
+      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+        <KeyRound size={16} />
+      </span>
+      <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <KeyRound size={15} aria-hidden="true" className="text-muted-foreground" />
-          <span className="font-medium text-foreground">{connection.label}</span>
+          <span className="font-medium text-foreground">
+            <bdi>{connection.label}</bdi>
+          </span>
           <Badge tone={connection.status === "ok" ? "success" : "critical"} size="sm">{t(`connections.status_${connection.status}`)}</Badge>
-          <Badge tone="neutral" size="sm">{t(`connections.type_${type}`)}</Badge>
         </div>
-        <p className="text-sm text-muted-foreground">
-          {[connection.subjectName ? t("connections.for", { name: connection.subjectName }) : null, t("accounts.count", { count: accounts }), t(`connections.expiry_${expiry}`, { date })].filter(Boolean).join(" · ")}
+        <p className="mt-0.5 text-sm text-muted-foreground">
+          {[t(`connections.type_${type}`), t("accounts.count", { count: accounts }), t(`connections.expiry_${expiry}`, { date })].join(" · ")}
         </p>
-        {connection.status === "broken" && connection.errorMessage && <p className="text-sm text-destructive" dir="auto">{connection.errorMessage}</p>}
-        {(expiry === "soon" || expiry === "later") && connection.tokenType === "USER" && <p className="text-xs text-muted-foreground">{t("connections.personal_hint")}</p>}
+        {connection.status === "broken" && connection.errorMessage && <p className="mt-1 text-sm text-destructive" dir="auto">{connection.errorMessage}</p>}
+        {(expiry === "soon" || expiry === "later") && connection.tokenType === "USER" && <p className="mt-1 text-xs text-muted-foreground">{t("connections.personal_hint")}</p>}
       </div>
       {canManage && (
         <DropdownMenu trigger={<MoreHorizontal size={16} aria-hidden="true" />} triggerLabel={`${common("table.actions")}: ${connection.label}`} align="end">
@@ -150,39 +213,47 @@ function ConnectionRow({ connection, accounts, canManage, onSheet, onChanged }: 
   );
 }
 
-function AccountRow({ account, rated, canManage, onChanged }: { account: AdAccount; rated: string[] | null; canManage: boolean; onChanged: () => void }) {
+const STATE_DOT: Record<SyncState, string> = {
+  up_to_date: "bg-[var(--tone-success-text)]",
+  first_sync: "bg-[var(--tone-warning-text)]",
+  reading_history: "bg-[var(--tone-warning-text)]",
+  waiting: "bg-[var(--tone-warning-text)]",
+  retrying: "bg-[var(--tone-warning-text)]",
+  refused: "bg-[var(--tone-critical-text)]",
+  no_token: "bg-[var(--tone-critical-text)]",
+  not_followed: "bg-muted-foreground/50",
+};
+
+/** Follows or stops following an account, then reloads. */
+function useFollow(account: AdAccount, onChanged: () => void) {
   const t = useT("ads");
-  const locale = useLocale();
   const [busy, setBusy] = useState(false);
+  async function run(task: () => Promise<unknown>, success: string) {
+    setBusy(true);
+    try {
+      await task();
+      notify.success(success);
+    } catch (cause) {
+      notify.error(adsError(cause, t));
+    } finally {
+      setBusy(false);
+    }
+    onChanged();
+  }
+  return {
+    busy,
+    follow: (next: boolean) => run(() => followAdAccount(account.accountId, next), t(next ? "feedback.followed" : "feedback.unfollowed", { name: account.name })),
+    sync: () => run(() => syncAdAccount(account.accountId), t("feedback.sync_started")),
+  };
+}
+
+function FollowedRow({ account, rated, canManage, onChanged }: { account: AdAccount; rated: string[] | null; canManage: boolean; onChanged: () => void }) {
+  const t = useT("ads");
+  const common = useT("common");
+  const locale = useLocale();
+  const { busy, follow, sync } = useFollow(account, onChanged);
   const state = syncState(account);
-  const need = account.followed ? rateNeed(account.currency, rated) : "none";
-
-  async function follow(next: boolean) {
-    setBusy(true);
-    try {
-      await followAdAccount(account.accountId, next);
-      notify.success(t(next ? "feedback.followed" : "feedback.unfollowed", { name: account.name }));
-    } catch (cause) {
-      notify.error(adsError(cause, t));
-    } finally {
-      setBusy(false);
-    }
-    onChanged();
-  }
-
-  async function sync() {
-    setBusy(true);
-    try {
-      await syncAdAccount(account.accountId);
-      notify.success(t("feedback.sync_started"));
-    } catch (cause) {
-      notify.error(adsError(cause, t));
-    } finally {
-      setBusy(false);
-    }
-    onChanged();
-  }
-
+  const need = rateNeed(account.currency, rated);
   const stateText =
     state === "up_to_date"
       ? t("state.up_to_date", { time: relativeTime(account.recentSyncedAt!, locale) })
@@ -193,38 +264,112 @@ function AccountRow({ account, rated, canManage, onChanged }: { account: AdAccou
           : t(`state.${state}`);
 
   return (
-    <li className="flex items-start justify-between gap-3 px-4 py-3">
-      <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium text-foreground" dir="auto">{account.name}</span>
-          <span className="text-xs tabular-nums text-muted-foreground" dir="ltr">{account.accountId}</span>
+    <li className="flex items-start gap-3 px-4 py-3.5">
+      <span aria-hidden="true" className={`mt-1.5 size-2 shrink-0 rounded-full ${STATE_DOT[state]}`} />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="font-medium text-foreground">
+            <bdi>{account.name}</bdi>
+          </span>
           <Badge tone="neutral" size="sm">{account.currency}</Badge>
           {account.accountStatus !== 1 && account.accountStatus !== null && <Badge tone="warning" size="sm">{t(accountStatusKey(account.accountStatus))}</Badge>}
         </div>
-        <p className="text-sm text-muted-foreground">
-          {stateText} · {t("accounts.time_zone", { zone: account.timezoneName })}
+        <p className="mt-0.5 text-sm text-muted-foreground">{stateText}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          <span dir="ltr">{account.accountId}</span>
+          {account.timezoneName !== "Africa/Algiers" && ` · ${t("accounts.time_zone", { zone: account.timezoneName })}`}
         </p>
         {state === "refused" && (
-          <p className="text-sm text-destructive" dir="auto">
+          <p className="mt-1.5 text-sm text-destructive" dir="auto">
             {t(refusalKey(account.errorKind), { message: account.errorMessage ?? "" })}
           </p>
         )}
         {need !== "none" && (
-          <p className="text-sm text-amber-700 dark:text-amber-400">
-            {t(`rate.${need}`, { currency: account.currency })} {need === "set_rate" && <a className="font-medium underline underline-offset-2" href="/finance/costs">{t("rate.open")}</a>}
+          <p className="mt-1.5 flex items-start gap-2 text-sm text-tone-warning-text">
+            <AlertTriangle size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
+            <span>
+              {t(`rate.${need}`, { currency: account.currency })}
+              {need === "set_rate" && (
+                <a className="ms-2 font-medium underline underline-offset-2" href="/finance/costs">
+                  {t("rate.open")}
+                </a>
+              )}
+            </span>
           </p>
         )}
       </div>
       {canManage && (
-        <div className="flex shrink-0 flex-col-reverse items-end gap-2 sm:flex-row sm:items-center">
-          {account.followed && (
-            <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => void sync()}>
-              <RefreshCw size={14} aria-hidden="true" />
-              {t("accounts.sync_now")}
-            </Button>
-          )}
-          <Switch checked={account.followed} disabled={busy || (!account.followed && !account.connectionId)} onChange={(next) => void follow(next)} aria-label={t("accounts.follow", { name: account.name })} />
+        <div className="flex shrink-0 items-center gap-1">
+          <IconButton type="button" disabled={busy} onClick={() => void sync()} aria-label={`${t("accounts.sync_now")}: ${account.name}`} title={t("accounts.sync_now")}>
+            <RefreshCw size={15} aria-hidden="true" className={busy ? "animate-spin" : undefined} />
+          </IconButton>
+          <DropdownMenu trigger={<MoreHorizontal size={16} aria-hidden="true" />} triggerLabel={`${common("table.actions")}: ${account.name}`} align="end">
+            <DropdownItem onClick={() => void sync()}>{t("accounts.sync_now")}</DropdownItem>
+            <DropdownSeparator />
+            <DropdownItem onClick={() => void follow(false)}>{t("accounts.unfollow")}</DropdownItem>
+          </DropdownMenu>
         </div>
+      )}
+    </li>
+  );
+}
+
+/** The accounts the tokens open that Wocart does not read: a few, then all, with a search when there are many. */
+function OtherAccounts({ accounts, canManage, onChanged }: { accounts: AdAccount[]; canManage: boolean; onChanged: () => void }) {
+  const t = useT("ads");
+  const [query, setQuery] = useState("");
+  const [all, setAll] = useState(false);
+  const needle = query.trim().toLowerCase();
+  const matching = needle ? accounts.filter((a) => a.name.toLowerCase().includes(needle) || a.accountId.includes(needle)) : accounts;
+  const shown = all || needle ? matching : matching.slice(0, OTHERS_PREVIEW);
+  return (
+    <Card title={`${t("accounts.others")} · ${accounts.length}`} subtitle={t("accounts.others_subtitle")} flush>
+      {accounts.length > OTHERS_PREVIEW && (
+        <div className="border-t border-border px-4 py-2.5">
+          <SearchInput value={query} onChange={setQuery} placeholder={t("accounts.search")} />
+        </div>
+      )}
+      {shown.length === 0 ? (
+        <p className="border-t border-border px-4 py-4 text-sm text-muted-foreground">{t("accounts.no_match")}</p>
+      ) : (
+        <ul className="divide-y divide-border border-t border-border">
+          {shown.map((account) => (
+            <OtherRow key={account.accountId} account={account} canManage={canManage} onChanged={onChanged} />
+          ))}
+        </ul>
+      )}
+      {!needle && matching.length > OTHERS_PREVIEW && (
+        <div className="border-t border-border px-4 py-2">
+          <button type="button" onClick={() => setAll((v) => !v)} className="text-sm font-medium text-foreground underline-offset-4 hover:underline">
+            {all ? t("accounts.show_less") : `${t("accounts.show_all")} (${matching.length})`}
+          </button>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function OtherRow({ account, canManage, onChanged }: { account: AdAccount; canManage: boolean; onChanged: () => void }) {
+  const t = useT("ads");
+  const { busy, follow } = useFollow(account, onChanged);
+  return (
+    <li className="flex items-center gap-3 px-4 py-3">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="truncate text-sm font-medium text-foreground">
+            <bdi>{account.name}</bdi>
+          </span>
+          <Badge tone="neutral" size="sm">{account.currency}</Badge>
+          {account.accountStatus !== 1 && account.accountStatus !== null && <Badge tone="warning" size="sm">{t(accountStatusKey(account.accountStatus))}</Badge>}
+        </div>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {account.connectionId ? <span dir="ltr">{account.accountId}</span> : t("state.no_token")}
+        </p>
+      </div>
+      {canManage && (
+        <Button type="button" size="sm" variant="secondary" disabled={busy || !account.connectionId} onClick={() => void follow(true)} aria-label={t("accounts.follow", { name: account.name })}>
+          {t("accounts.follow_button")}
+        </Button>
       )}
     </li>
   );
@@ -315,7 +460,7 @@ function TokenSheet({ sheet, onClose, onDone }: { sheet: Sheet; onClose: () => v
   );
 }
 
-function TemplateCard() {
+function CopyButton() {
   const t = useT("ads");
   const [copied, setCopied] = useState(false);
 
@@ -330,16 +475,23 @@ function TemplateCard() {
   }
 
   return (
+    <Button type="button" variant="secondary" size="sm" onClick={() => void copy()}>
+      {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+      {copied ? t("template.copied") : t("template.copy")}
+    </Button>
+  );
+}
+
+function TemplateCard() {
+  const t = useT("ads");
+  return (
     <Card title={t("template.title")} subtitle={t("template.body")}>
-      <div className="flex flex-wrap items-start gap-2">
-        <code className="min-w-0 flex-1 break-all rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-foreground" dir="ltr">
-          <Link2 size={13} aria-hidden="true" className="me-1 inline text-muted-foreground" />
+      <div className="flex items-center gap-2">
+        <code className="min-w-0 flex-1 truncate rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground" dir="ltr" title={META_URL_TEMPLATE}>
+          <Link2 size={13} aria-hidden="true" className="me-1.5 inline text-muted-foreground" />
           {META_URL_TEMPLATE}
         </code>
-        <Button type="button" variant="secondary" size="sm" onClick={() => void copy()}>
-          {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-          {copied ? t("template.copied") : t("template.copy")}
-        </Button>
+        <CopyButton />
       </div>
     </Card>
   );

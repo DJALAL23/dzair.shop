@@ -105,7 +105,6 @@
     "EUR": "€"
   },
   "presets": {
-    "facebook_ads": "Facebook ads",
     "tiktok_ads": "TikTok ads",
     "packaging": "Packaging",
     "call_center": "Call center",
@@ -122,7 +121,7 @@
     "view_title": "Cost",
     "start_from": "Start from",
     "name": "Name",
-    "name_placeholder": "Facebook ads for the summer dress",
+    "name_placeholder": "TikTok ads for the summer dress",
     "category": "Category",
     "charged": "When is it charged?",
     "every": "How often",
