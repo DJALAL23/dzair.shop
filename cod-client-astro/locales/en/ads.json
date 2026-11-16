@@ -142,7 +142,8 @@
       "campaign": "Campaigns",
       "adset": "Ad sets",
       "ad": "Ads",
-      "wilaya": "Wilayas"
+      "wilaya": "Wilayas",
+      "product": "Products"
     },
     "within": "In {name}",
     "clear_within": "Show all",
@@ -236,5 +237,29 @@
     "sync_errors_one": "{count} followed ad account stopped syncing.",
     "sync_errors_other": "{count} followed ad accounts stopped syncing.",
     "open_accounts": "See the accounts"
+  },
+  "products": {
+    "note": "Orders placed in the period, from every channel, beside the spend of the ads whose link opens the product's page or its landing page. Break-even is the most an order can cost in ads before the product loses money on it: share shipped × (delivery rate × margin per delivered − return rate × cost per return).",
+    "too_long": "This period has too many order lines to show by product. Choose a shorter period.",
+    "deleted": "Deleted product",
+    "mobile_line": "Ads per order {cost} · break-even {breakEven}",
+    "col": {
+      "product": "Product",
+      "orders": "Orders",
+      "ad_orders": "From ads",
+      "spend": "Ad spend",
+      "per_ad_order": "Ads per order",
+      "break_even": "Break-even",
+      "margin": "Margin per delivered",
+      "delivery_rate": "Delivery rate",
+      "verdict": "Verdict"
+    },
+    "verdict": {
+      "under": "Under break-even",
+      "over": "Over break-even",
+      "no_orders": "Spent, no order",
+      "too_early": "Too early",
+      "unrated": "No exchange rate"
+    }
   }
 }

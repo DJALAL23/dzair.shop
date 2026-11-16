@@ -35,6 +35,10 @@ _Avoid_: Dashboard, analytics
 Cash collected on delivered orders, minus what the delivered units cost (frozen on the lines), minus delivery and return fees, minus ad spend. Store costs (rent, team pay) are not in it. Blank when part of the spend has no exchange rate.
 _Avoid_: Profit, net, ROI
 
+**Break-even per Order**:
+The most an order of a product can cost in ads before the product loses money on it (`cod-shared/marketing/products.ts`), from the product's own orders placed in the period, all channels: share shipped × (delivery rate × margin per delivered − return rate × cost per return). A product's ad spend is that of the ads whose link opens its page or one of its landing pages; an order of several products shares its delivery and return costs by line value. Blank until one of its parcels has ended.
+_Avoid_: Target CPA, max CPA
+
 **Delivery Cost of a Parcel**:
 The carrier's price frozen on the shipment (`shipping_cost` when delivered, `return_fee` when returned), a driver's fee for a driver parcel; without a carrier price, the order's delivery fee (the shipping profile's price) as an **estimate**, labelled; free delivery is unknown and counted as such.
 

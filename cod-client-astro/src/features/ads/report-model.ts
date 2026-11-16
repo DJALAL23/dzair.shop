@@ -4,7 +4,7 @@
  */
 
 import { addDays } from "../../../../cod-shared/time/store-day";
-import type { AdsReport, ReportRow } from "./types";
+import type { AdsReport, ProductRow, ReportRow } from "./types";
 
 export const PERIODS = ["7d", "30d", "this_month", "last_month"] as const;
 export type PeriodKey = (typeof PERIODS)[number];
@@ -68,4 +68,15 @@ export function metaSays(row: { metrics: { metaPurchases: number; metaLeads: num
 export function spendParts(metrics: { spendDzd: number; unratedSpend: { currency: string; amount: number }[] }): { dinars: number | null; foreign: { currency: string; amount: number }[] } {
   const foreign = metrics.unratedSpend.filter((m) => m.amount > 0);
   return { dinars: metrics.spendDzd > 0 || foreign.length === 0 ? metrics.spendDzd : null, foreign };
+}
+
+export type Verdict = "under" | "over" | "no_orders" | "too_early" | "unrated" | "no_spend";
+
+/** Whether a product's ads pay less per order than the product can afford. */
+export function verdictOf(row: Pick<ProductRow, "spend" | "adOrders" | "costPerAdOrder" | "breakEven">): Verdict {
+  if (row.spend === null) return "unrated";
+  if (row.spend === 0) return "no_spend";
+  if (row.adOrders === 0) return "no_orders";
+  if (row.breakEven === null || row.costPerAdOrder === null) return "too_early";
+  return row.costPerAdOrder <= row.breakEven ? "under" : "over";
 }

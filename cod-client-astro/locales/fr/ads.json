@@ -144,7 +144,8 @@
       "campaign": "Campagnes",
       "adset": "Ensembles de publicités",
       "ad": "Publicités",
-      "wilaya": "Wilayas"
+      "wilaya": "Wilayas",
+      "product": "Produits"
     },
     "within": "Dans {name}",
     "clear_within": "Tout afficher",
@@ -252,5 +253,29 @@
     "sync_errors_many": "{count} de comptes publicitaires suivis ne se synchronisent plus.",
     "sync_errors_other": "{count} comptes publicitaires suivis ne se synchronisent plus.",
     "open_accounts": "Voir les comptes"
+  },
+  "products": {
+    "note": "Les commandes passées sur la période, tous canaux confondus, à côté de la dépense des publicités dont le lien ouvre la page du produit ou sa page de destination. Le seuil de rentabilité est le plus qu'une commande peut coûter en publicité avant que le produit n'y perde : part expédiée × (taux de livraison × marge par livrée − taux de retour × coût par retour).",
+    "too_long": "Cette période compte trop de lignes de commande pour être affichée par produit. Choisissez une période plus courte.",
+    "deleted": "Produit supprimé",
+    "mobile_line": "Pub par commande {cost} · seuil {breakEven}",
+    "col": {
+      "product": "Produit",
+      "orders": "Commandes",
+      "ad_orders": "Via la pub",
+      "spend": "Dépense pub",
+      "per_ad_order": "Pub par commande",
+      "break_even": "Seuil de rentabilité",
+      "margin": "Marge par livrée",
+      "delivery_rate": "Taux de livraison",
+      "verdict": "Verdict"
+    },
+    "verdict": {
+      "under": "Sous le seuil",
+      "over": "Au-dessus du seuil",
+      "no_orders": "Dépense sans commande",
+      "too_early": "Trop tôt",
+      "unrated": "Sans taux de change"
+    }
   }
 }

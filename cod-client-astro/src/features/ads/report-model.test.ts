@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MATURE_SHARE, metaSays, noticesOf, periodDays, rowsAt, spendParts } from "./report-model";
+import { MATURE_SHARE, metaSays, noticesOf, periodDays, rowsAt, spendParts, verdictOf } from "./report-model";
 import type { AdsReport, ReportMetrics, ReportPart, ReportRow } from "./types";
 
 const metrics = (over: Partial<ReportMetrics> = {}): ReportMetrics => ({
@@ -92,5 +92,22 @@ describe("spendParts", () => {
     expect(spendParts({ spendDzd: 1_784, unratedSpend: [{ currency: "USD", amount: 12.4 }] })).toEqual({ dinars: 1_784, foreign: [{ currency: "USD", amount: 12.4 }] });
     expect(spendParts({ spendDzd: 0, unratedSpend: [{ currency: "USD", amount: 12.4 }] })).toEqual({ dinars: null, foreign: [{ currency: "USD", amount: 12.4 }] });
     expect(spendParts({ spendDzd: 0, unratedSpend: [] })).toEqual({ dinars: 0, foreign: [] });
+  });
+});
+
+describe("verdictOf", () => {
+  const v = (spend: number | null, adOrders: number, costPerAdOrder: number | null, breakEven: number | null) => verdictOf({ spend, adOrders, costPerAdOrder, breakEven });
+  it("compares the ads' cost per order with what the product can afford", () => {
+    expect(v(23_100, 20, 1_155, 1_155)).toBe("under");
+    expect(v(23_100, 20, 1_155, 1_154.99)).toBe("over");
+    expect(v(1_000, 2, 500, -900)).toBe("over");
+  });
+
+  it("says why there is no comparison", () => {
+    expect(v(null, 3, null, 900)).toBe("unrated");
+    expect(v(0, 0, null, 900)).toBe("no_spend");
+    expect(v(2_000, 0, null, 900)).toBe("no_orders");
+    expect(v(2_000, 0, null, null)).toBe("no_orders");
+    expect(v(2_000, 4, 500, null)).toBe("too_early");
   });
 });

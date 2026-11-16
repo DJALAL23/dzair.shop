@@ -8,8 +8,8 @@ import { formatDinars } from "@/features/finance/model";
 import { formatStoreDay, storeDay } from "@/lib/store-time";
 import { wilayaLabel } from "@/lib/places";
 import { getAdsReport } from "../api";
-import { metaSays, noticesOf, PERIODS, periodDays, rowsAt, spendParts, type Level, type Notice, type PeriodKey } from "../report-model";
-import type { AdsReport, ReportRow } from "../types";
+import { metaSays, noticesOf, PERIODS, periodDays, rowsAt, spendParts, verdictOf, type Level, type Notice, type PeriodKey, type Verdict } from "../report-model";
+import type { AdsReport, ProductRow, ReportRow } from "../types";
 
 /**
  * The ads report: what the ads spent and what they really brought. The
@@ -24,7 +24,7 @@ function Gated() {
   const identity = useIdentity();
   const canRead = canScope(identity, "finance:read");
   const [period, setPeriod] = useState<PeriodKey>("30d");
-  const [level, setLevel] = useState<Level | "wilaya">("campaign");
+  const [level, setLevel] = useState<Level | "wilaya" | "product">("campaign");
   const [within, setWithin] = useState<{ campaignId?: string; adsetId?: string; label?: string }>({});
   const [report, setReport] = useState<AdsReport | null>(null);
   const [failed, setFailed] = useState(false);
@@ -101,7 +101,7 @@ function Gated() {
             <Summary report={report} />
             <Card flush className="overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
-                <Tabs<Level | "wilaya">
+                <Tabs<Level | "wilaya" | "product">
                   label={t("report.level")}
                   value={level}
                   onChange={(next) => {
@@ -113,9 +113,10 @@ function Gated() {
                     { key: "adset", label: t("report.levels.adset"), count: report.adsets.length },
                     { key: "ad", label: t("report.levels.ad"), count: report.ads.length },
                     { key: "wilaya", label: t("report.levels.wilaya") },
+                    { key: "product", label: t("report.levels.product"), count: report.products?.length },
                   ]}
                 />
-                {within.label && level !== "wilaya" && (
+                {within.label && (level === "adset" || level === "ad") && (
                   <button type="button" onClick={() => setWithin({})} className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-xs font-medium text-foreground">
                     <span dir="auto">{t("report.within", { name: within.label })}</span>
                     <X size={12} aria-hidden="true" />
@@ -123,7 +124,7 @@ function Gated() {
                   </button>
                 )}
               </div>
-              {level === "wilaya" ? <WilayaTable report={report} /> : <ReportTable rows={rowsAt(report, level, within)} level={level} onOpen={open} />}
+              {level === "wilaya" ? <WilayaTable report={report} /> : level === "product" ? <ProductTable products={report.products} /> : <ReportTable rows={rowsAt(report, level, within)} level={level} onOpen={open} />}
             </Card>
             <TrackingCard report={report} />
             <p className="text-xs text-muted-foreground">{t("report.footnote")}</p>
@@ -229,7 +230,7 @@ function ReportTable({ rows, level, onOpen }: { rows: ReportRow[]; level: Level;
             <button type="button" disabled={!opens} onClick={() => onOpen(row)} className="flex w-full items-start gap-3 px-4 py-3 text-start transition-colors enabled:active:bg-subtle">
               <Thumb row={row} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-foreground" dir="auto">{row.name}</span>
+                <span className="block truncate text-sm font-medium text-foreground"><bdi>{row.name}</bdi></span>
                 <span className="mt-0.5 block text-xs text-muted-foreground">
                   {t("report.mobile_line", { spend: formatSpend(row.metrics, locale), orders: row.metrics.orders, delivered: row.metrics.delivered })}
                 </span>
@@ -268,7 +269,7 @@ function ReportTable({ rows, level, onOpen }: { rows: ReportRow[]; level: Level;
                     <div className="flex items-center gap-3">
                       <Thumb row={row} />
                       <div className="min-w-0">
-                        <span className="block truncate font-medium text-foreground" dir="auto">{row.name}</span>
+                        <span className="block truncate font-medium text-foreground"><bdi>{row.name}</bdi></span>
                         <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                           {row.effectiveStatus && <span>{t(`report.status.${statusKey(row.effectiveStatus)}`)}</span>}
                           {row.level === "ad" && row.carriesAdId === false && (
@@ -382,6 +383,82 @@ function WilayaTable({ report }: { report: AdsReport }) {
                 <TableCell numeric>{w.metrics.delivered}</TableCell>
                 <TableCell numeric>{rate(w.derived.deliveryRate)}</TableCell>
                 <TableCell numeric>{w.derived.costPerDelivered === null ? <CellEmpty /> : formatDinars(w.derived.costPerDelivered, locale)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </>
+  );
+}
+
+const VERDICT_TONES: Record<Exclude<Verdict, "no_spend">, "success" | "critical" | "warning" | "neutral"> = { under: "success", over: "critical", no_orders: "critical", too_early: "neutral", unrated: "warning" };
+
+/** Each product's ads cost per order beside its break-even: the most an order of it can cost in ads without losing money. */
+function ProductTable({ products }: { products: ProductRow[] | null | undefined }) {
+  const t = useT("ads");
+  const locale = useLocale();
+  const money = (value: number | null) => (value === null ? <CellEmpty /> : formatDinars(value, locale));
+  const rate = (value: number | null) => (value === null ? <CellEmpty /> : percent(value, locale));
+  if (products === null) return <EmptyState compact icon={<ShoppingBag />} title={t("products.too_long")} />;
+  if (!products || products.length === 0) return <EmptyState compact icon={<ShoppingBag />} title={t("report.no_rows_title")} description={t("report.no_rows_body")} />;
+  const name = (row: ProductRow) => (
+    <>
+      <span className="block truncate font-medium text-foreground"><bdi>{row.name}</bdi></span>
+      {row.productId === null && <span className="block text-xs text-muted-foreground">{t("products.deleted")}</span>}
+    </>
+  );
+  const verdict = (row: ProductRow) => {
+    const v = verdictOf(row);
+    return v === "no_spend" ? null : (
+      <Badge tone={VERDICT_TONES[v]} size="sm">
+        {t(`products.verdict.${v}`)}
+      </Badge>
+    );
+  };
+  return (
+    <>
+      <p className="border-b border-border px-4 py-2.5 text-xs text-muted-foreground">{t("products.note")}</p>
+      <ul className="divide-y divide-border @3xl:hidden">
+        {products.map((row) => (
+          <li key={row.productId ?? `name:${row.name}`} className="flex items-start gap-3 px-4 py-3">
+            <span className="min-w-0 flex-1 text-sm">
+              {name(row)}
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                {t("products.mobile_line", { cost: row.costPerAdOrder === null ? "—" : formatDinars(row.costPerAdOrder, locale), breakEven: row.breakEven === null ? "—" : formatDinars(row.breakEven, locale) })}
+              </span>
+            </span>
+            <span className="shrink-0">{verdict(row)}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="relative hidden overflow-x-auto @3xl:block">
+        <Table>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead>{t("products.col.product")}</TableHead>
+              <TableHead numeric>{t("products.col.orders")}</TableHead>
+              <TableHead numeric>{t("products.col.ad_orders")}</TableHead>
+              <TableHead numeric>{t("products.col.spend")}</TableHead>
+              <TableHead numeric>{t("products.col.per_ad_order")}</TableHead>
+              <TableHead numeric>{t("products.col.break_even")}</TableHead>
+              <TableHead>{t("products.col.verdict")}</TableHead>
+              <TableHead numeric>{t("products.col.margin")}</TableHead>
+              <TableHead numeric>{t("products.col.delivery_rate")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {products.map((row) => (
+              <TableRow key={row.productId ?? `name:${row.name}`}>
+                <TableCell className="w-full max-w-80">{name(row)}</TableCell>
+                <TableCell numeric>{row.orders}</TableCell>
+                <TableCell numeric>{row.adOrders}</TableCell>
+                <TableCell numeric>{row.spend === null ? <span className="text-tone-warning-text">—</span> : money(row.spend)}</TableCell>
+                <TableCell numeric>{money(row.costPerAdOrder)}</TableCell>
+                <TableCell numeric className={row.breakEven !== null && row.breakEven < 0 ? "text-tone-critical-text" : undefined}>{money(row.breakEven)}</TableCell>
+                <TableCell>{verdict(row) ?? <CellEmpty />}</TableCell>
+                <TableCell numeric>{money(row.marginPerDelivered)}</TableCell>
+                <TableCell numeric>{rate(row.deliveryRate)}</TableCell>
               </TableRow>
             ))}
           </TableBody>

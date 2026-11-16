@@ -119,6 +119,7 @@ export const AdsReportRowSchema = z
     effectiveStatus: z.string().nullable(),
     thumbnailUrl: z.string().nullable().openapi({ description: "Meta's picture of the ad, while its signed link still works" }),
     carriesAdId: z.boolean().nullable().openapi({ description: "Whether the ad's URL parameters tell Wocart which ad it is" }),
+    link: z.string().nullable().optional().openapi({ description: "The page the ad sends people to, when Meta gives it" }),
     metrics: AdsReportMetricsSchema,
     derived: AdsReportDerivedSchema,
   })
@@ -134,6 +135,32 @@ export const AdsReportSchema = z
     ordersFromUnknownAds: PartSchema,
     spendWithoutOrders: PartSchema.extend({ ads: z.number().int(), adsWithoutTemplate: z.number().int() }),
     accounts: z.array(z.object({ accountId: z.string(), name: z.string(), currency: z.string(), timezoneName: z.string(), followed: z.boolean(), errorKind: z.string().nullable().optional(), recentSyncedAt: z.string().nullable().optional() })),
+    products: z
+      .array(
+        z.object({
+          productId: z.string().nullable(),
+          name: z.string(),
+          orders: z.number().int().openapi({ description: "Orders placed in the period with this product, all channels" }),
+          adOrders: z.number().int().openapi({ description: "Of them, those an ad's click brought" }),
+          shipped: z.number().int(),
+          delivered: z.number().int(),
+          returned: z.number().int(),
+          revenue: z.number(),
+          goodsCost: z.number(),
+          unknownCostUnits: z.number().int(),
+          deliveryCost: z.number(),
+          returnCost: z.number(),
+          unknownDeliveryCost: z.number().int(),
+          spend: z.number().nullable().openapi({ description: "Ad spend of the ads whose link is this product's landing page or page, DZD; null when part of it has no rate" }),
+          costPerAdOrder: z.number().nullable(),
+          breakEven: z.number().nullable().openapi({ description: "The most an order may cost in ads before the product loses money on it: c × (d × M − (1 − d) × R)" }),
+          marginPerDelivered: z.number().nullable(),
+          deliveryRate: z.number().nullable(),
+        }),
+      )
+      .nullable()
+      .optional()
+      .openapi({ description: "By product; null when the period has too many order lines to read whole (choose a shorter one)" }),
     tracking: z
       .object({
         activeAdsWithoutTemplate: z.object({ count: z.number().int(), names: z.array(z.string()) }).openapi({ description: "Active ads whose URL parameters do not name the ad: their orders can never be tied" }),

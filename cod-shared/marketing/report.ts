@@ -339,6 +339,8 @@ export interface ReportRow {
   effectiveStatus: string | null;
   thumbnailUrl: string | null;
   carriesAdId: boolean | null;
+  /** The page an ad sends people to, when Meta gives it. */
+  link?: string | null;
   metrics: ReportMetrics;
   derived: Derived;
 }
@@ -354,6 +356,8 @@ export interface AdsReport {
   /** Spend on ads that brought no order Wocart could tie to them in the period. */
   spendWithoutOrders: { metrics: ReportMetrics; derived: Derived; ads: number; adsWithoutTemplate: number };
   accounts: { accountId: string; name: string; currency: string; timezoneName: string; followed: boolean; errorKind?: string | null; recentSyncedAt?: string | null }[];
+  /** By product, with its break-even cost per order (products.ts); null when the period has too many lines to read whole. */
+  products?: import("./products").ProductRow[] | null;
   /** What keeps the numbers from being whole, each with its size. */
   tracking: {
     /** Active ads of followed accounts whose URL parameters do not name the ad: their orders can never be tied. */
@@ -380,7 +384,7 @@ export interface ReportFacts {
   regions?: RegionFact[];
   orders: OrderFact[];
   rates: RateFact[];
-  objects: Map<string, { level: string; name: string; campaignId: string | null; adsetId: string | null; accountId: string; effectiveStatus: string | null; thumbnailUrl: string | null; thumbnailExpiresAt: string | null; carriesAdId: boolean | null }>;
+  objects: Map<string, { level: string; name: string; campaignId: string | null; adsetId: string | null; accountId: string; effectiveStatus: string | null; thumbnailUrl: string | null; thumbnailExpiresAt: string | null; carriesAdId: boolean | null; link?: string | null }>;
   accounts: AdsReport["accounts"];
 }
 
@@ -421,6 +425,7 @@ export function buildAdsReport(period: Period, facts: ReportFacts, now: string =
       effectiveStatus: object?.effectiveStatus ?? null,
       thumbnailUrl: object ? visible(object.thumbnailUrl, object.thumbnailExpiresAt) : null,
       carriesAdId: object?.carriesAdId ?? null,
+      link: object?.link ?? null,
       metrics,
       derived: derive(metrics),
     });
@@ -584,6 +589,7 @@ export async function loadReportFacts(db: AppDb, period: Period): Promise<Report
         thumbnailUrl: marketingObjects.thumbnailUrl,
         thumbnailExpiresAt: marketingObjects.thumbnailExpiresAt,
         carriesAdId: marketingObjects.carriesAdId,
+        link: marketingObjects.link,
       })
       .from(marketingObjects)
       .where(and(eq(marketingObjects.platform, "meta"), inArray(marketingObjects.accountId, db.select({ id: marketingAccounts.accountId }).from(marketingAccounts).where(eq(marketingAccounts.platform, "meta"))))),

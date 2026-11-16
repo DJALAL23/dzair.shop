@@ -17,7 +17,7 @@ import { checkToken, type TokenCheck } from "../../../../cod-shared/marketing/me
 import { GraphError, graphClient } from "../../../../cod-shared/marketing/meta/graph";
 import { DEFAULT_BACKFILL_DAYS } from "../../../../cod-shared/marketing/model";
 import * as ads from "../../../../cod-shared/marketing/queries";
-import { buildAdsReport, loadReportFacts } from "../../../../cod-shared/marketing/report";
+import { adsReportWithProducts } from "../../../../cod-shared/marketing/products";
 import type * as v from "./validation";
 
 const valid = <T>(c: Context<AppContext>, target: "json" | "param" | "query") => (c.req as unknown as { valid: (t: string) => T }).valid(target);
@@ -198,6 +198,6 @@ export async function syncAccountNow(c: Context<AppContext>) {
 /** GET /marketing/report: each ad's spend beside the orders it brought, for the orders placed in the period. */
 export async function getReport(c: Context<AppContext>) {
   const period = valid<z.infer<typeof v.reportQuerySchema>>(c, "query");
-  const report = buildAdsReport(period, await loadReportFacts(getDb(c.env.DB), period));
+  const report = await adsReportWithProducts(getDb(c.env.DB), period);
   return c.json({ success: true, data: report }, 200);
 }

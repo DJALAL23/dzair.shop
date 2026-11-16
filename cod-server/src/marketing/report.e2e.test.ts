@@ -182,6 +182,14 @@ describe("the ads report", () => {
     expect(report.ads.map((row: { id: string }) => row.id)).toEqual(["A", "B", "D"]);
   });
 
+  it("gives each product its break-even cost per order, from its own orders", async () => {
+    const report = await november();
+    expect(report.products).toHaveLength(1);
+    // Robe: 4 orders (o1, o2, o3, o6), all shipped; 3 delivered, 1 returned. Kept revenue 2,000 + 6,000 + 2,000;
+    // goods 4,600; delivery 550 + 600 + 400; return 250. M = (10,000 − 4,600 − 1,550) ÷ 3; break-even = 1 × (0.75 × M − 0.25 × 250) = 900.
+    expect(report.products[0]).toMatchObject({ name: "Robe", orders: 4, adOrders: 4, shipped: 4, delivered: 3, returned: 1, revenue: 10_000, goodsCost: 4_600, unknownCostUnits: 1, deliveryCost: 1_550, returnCost: 250, breakEven: 900, deliveryRate: 0.75 });
+  });
+
   it("gives an AI agent the same numbers, read-only", async () => {
     const report = getMarketingTools(d1.db).getAdsReport as unknown as { execute: (args: unknown) => Promise<any> };
     const answer = await report.execute({ from: "2026-11-01", to: "2026-11-30", level: "ad", limit: 5 });

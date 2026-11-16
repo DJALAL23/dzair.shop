@@ -128,4 +128,30 @@ export interface AdsReport {
   tracking: { activeAdsWithoutTemplate: { count: number; names: string[] }; adOrdersWithoutAdId: number; accountsWithErrors: number };
   /** By wilaya as Meta draws Algeria (1984); null: spend Meta could not place, or orders without a wilaya. */
   wilayas: (ReportPart & { wilayaId: number | null })[];
+  /** By product; null when the period has too many order lines to read at once. */
+  products?: ProductRow[] | null;
+}
+
+/** A product's orders placed in the period, all channels, and the ad spend its ads' links set against it. */
+export interface ProductRow {
+  productId: string | null;
+  name: string;
+  orders: number;
+  adOrders: number;
+  shipped: number;
+  delivered: number;
+  returned: number;
+  revenue: number;
+  goodsCost: number;
+  unknownCostUnits: number;
+  deliveryCost: number;
+  returnCost: number;
+  unknownDeliveryCost: number;
+  /** DZD; null when part of it has no exchange rate. */
+  spend: number | null;
+  costPerAdOrder: number | null;
+  /** The most an order may cost in ads before the product loses money on it. */
+  breakEven: number | null;
+  marginPerDelivered: number | null;
+  deliveryRate: number | null;
 }
