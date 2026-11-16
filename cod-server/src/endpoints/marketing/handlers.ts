@@ -178,6 +178,48 @@ export async function updateAccount(c: Context<AppContext>) {
   return c.json({ success: true, data: (await accountsView(c)).find((a) => a.accountId === accountId)! }, 200);
 }
 
+const accountRateView = (row: ads.AccountRateRow) => ({
+  id: row.id,
+  accountId: row.accountId,
+  validFrom: row.validFrom,
+  charged: row.chargedMicros / 1_000_000,
+  paidDzd: row.paidCentimes / 100,
+  dinarsPerUnit: row.paidCentimes / 100 / (row.chargedMicros / 1_000_000),
+  createdAt: row.createdAt,
+});
+
+/** GET /marketing/meta/real-costs: every ad account's Real Cost, each account's newest first. */
+export async function listAccountRates(c: Context<AppContext>) {
+  return c.json({ success: true, data: (await ads.listAccountRates(getDb(c.env.DB))).map(accountRateView) }, 200);
+}
+
+/** POST /marketing/meta/accounts/{accountId}/real-costs: what the account's spend really costs, from one of its days. */
+export async function setAccountRate(c: Context<AppContext>) {
+  const db = getDb(c.env.DB);
+  const { accountId } = valid<z.infer<typeof v.accountParams>>(c, "param");
+  const { validFrom, charged, paidDzd } = valid<z.infer<typeof v.accountRateSchema>>(c, "json");
+  const account = await ads.getAccount(db, accountId);
+  if (!account) throw new NotFoundError("Ad account", accountId);
+  const chargedMicros = Math.round(charged * 1_000_000);
+  const paidCentimes = Math.round(paidDzd * 100);
+  if (chargedMicros < 1 || paidCentimes < 1) throw new BusinessLogicError("Both amounts must be above zero", ERROR_CODES.VALIDATION_FAILED, { charged, paidDzd });
+  const user = c.get("user");
+  const row = await ads.setAccountRate(db, { accountId, validFrom, chargedMicros, paidCentimes, createdBy: user?.id ?? null, now: new Date().toISOString() });
+  await logActivity(db, user, ACTIONS.ADS_REAL_COST_SET, { type: "ad_account", id: accountId, label: account.name }, { validFrom, charged, currency: account.currency, paidDzd });
+  return c.json({ success: true, data: accountRateView(row) }, 200);
+}
+
+/** DELETE /marketing/meta/accounts/{accountId}/real-costs/{id}: a Real Cost entered by mistake. */
+export async function removeAccountRate(c: Context<AppContext>) {
+  const db = getDb(c.env.DB);
+  const { accountId, id } = valid<z.infer<typeof v.accountRateParams>>(c, "param");
+  const removed = await ads.removeAccountRate(db, accountId, id);
+  if (!removed) throw new NotFoundError("Real cost", id);
+  const account = await ads.getAccount(db, accountId);
+  await logActivity(db, c.get("user"), ACTIONS.ADS_REAL_COST_REMOVED, { type: "ad_account", id: accountId, label: account?.name ?? accountId }, { validFrom: removed.validFrom });
+  return c.json({ success: true, message: "Removed" }, 200);
+}
+
 /** POST /marketing/meta/accounts/{accountId}/sync: read it now, within one request's budget; the schedule finishes the rest. */
 export async function syncAccountNow(c: Context<AppContext>) {
   const db = getDb(c.env.DB);

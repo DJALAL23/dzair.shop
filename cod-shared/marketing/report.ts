@@ -18,9 +18,11 @@
  * (`tracking.ordersFromUnfollowedAccounts` counts those orders).
  *
  * **Money, one source each** (docs: 05 "one picture"):
- * - spend: Meta's, in the account's currency, at the merchant's own rate on
- *   that day for USD and EUR; a day without a rate is left out and named,
- *   never guessed;
+ * - spend: Meta's, in the account's currency, at what it really cost the
+ *   merchant that day: the account's own Real Cost when one was entered (a
+ *   top-up: what Meta charged, what the card statement says it cost), else
+ *   the store's exchange rate for USD and EUR, else dinars at face value; a
+ *   day without a rate is left out and named, never guessed;
  * - collected: the shipment's `cod_amount` on delivered parcels;
  * - goods: `order_products.unit_cost` × units kept, on delivered parcels;
  *   a unit without a cost is counted, never priced at zero;
@@ -35,7 +37,7 @@
 
 import { and, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import type { AppDb } from "../db/client";
-import { exchangeRates, marketingAccounts, marketingDaily, marketingDailyRegions, marketingObjects, orderAttribution, orders, shipments } from "../db/schema";
+import { exchangeRates, marketingAccountRates, marketingAccounts, marketingDaily, marketingDailyRegions, marketingObjects, orderAttribution, orders, shipments } from "../db/schema";
 import { addMoney, derive, emptyMetrics, mergeMetrics, type Derived, type Money, type ReportMetrics } from "./metrics";
 export { derive, emptyMetrics, mergeMetrics, type Derived, type Money, type ReportMetrics } from "./metrics";
 import { nextStoreDay, storeDayStart } from "../time/store-day";
@@ -112,6 +114,14 @@ export interface RateFact {
   validFrom: string;
 }
 
+/** An ad account's Real Cost from an account day on: Meta charged `chargedMicros` of the account's currency, and that cost `paidCentimes` dinar centimes. */
+export interface AccountRateFact {
+  accountId: string;
+  validFrom: string;
+  chargedMicros: number;
+  paidCentimes: number;
+}
+
 export type Outcome = "cancelled" | "delivered" | "returned" | "delivery_cancelled" | "in_progress";
 
 /** Where an order stands, in the words the report counts. */
@@ -149,13 +159,28 @@ export function centimesPerUnit(rates: readonly RateFact[], currency: string, da
   return best?.centimesPerUnit ?? null;
 }
 
-/** Adds one day of spend to the metrics, converted at the day's rate. */
-export function addSpend(metrics: ReportMetrics, fact: SpendFact, rates: readonly RateFact[]): void {
+/** The account's own Real Cost in force on one of its days; null before its first. */
+export function accountRateOn(accountRates: readonly AccountRateFact[], accountId: string, day: string): AccountRateFact | null {
+  let best: AccountRateFact | null = null;
+  for (const rate of accountRates) if (rate.accountId === accountId && rate.validFrom <= day && (!best || rate.validFrom > best.validFrom)) best = rate;
+  return best;
+}
+
+/** What a day's spend really cost, in dinars: at the account's own Real Cost, else the store's rate for its currency; null when neither says. */
+export function spendInDinars(fact: Pick<SpendFact, "accountId" | "currency" | "day" | "spendMicros">, rates: readonly RateFact[], accountRates: readonly AccountRateFact[] = []): number | null {
+  const own = accountRateOn(accountRates, fact.accountId, fact.day);
+  if (own) return ((fact.spendMicros / own.chargedMicros) * own.paidCentimes) / 100;
+  const rate = centimesPerUnit(rates, fact.currency, fact.day);
+  return rate === null ? null : (fact.spendMicros * rate) / 100_000_000;
+}
+
+/** Adds one day of spend to the metrics, at what it really cost that day. */
+export function addSpend(metrics: ReportMetrics, fact: SpendFact, rates: readonly RateFact[], accountRates: readonly AccountRateFact[] = []): void {
   const own = fact.spendMicros / 1_000_000;
   addMoney(metrics.spendOwn, fact.currency, own);
-  const rate = centimesPerUnit(rates, fact.currency, fact.day);
-  if (rate === null) addMoney(metrics.unratedSpend, fact.currency, own);
-  else metrics.spendDzd += (fact.spendMicros * rate) / 100_000_000;
+  const dinars = spendInDinars(fact, rates, accountRates);
+  if (dinars === null) addMoney(metrics.unratedSpend, fact.currency, own);
+  else metrics.spendDzd += dinars;
   metrics.impressions += fact.impressions;
   metrics.linkClicks += fact.linkClicks;
   metrics.landingPageViews += fact.landingPageViews;
@@ -245,6 +270,8 @@ export interface AdsReport {
     accountsWithErrors: number;
     /** Orders in the period from ads of accounts no longer followed: left out of every number. */
     ordersFromUnfollowedAccounts: number;
+    /** Followed dinar accounts whose spend in the period is counted at face value: no Real Cost was entered for those days. */
+    accountsAtMetaPrice: string[];
   };
   /**
    * By wilaya, as Meta draws Algeria (the 48 of 1984): Meta's spend in the
@@ -263,6 +290,8 @@ export interface ReportFacts {
   regions?: RegionFact[];
   orders: OrderFact[];
   rates: RateFact[];
+  /** Each ad account's Real Cost; absent before the report read them. */
+  accountRates?: AccountRateFact[];
   objects: Map<string, { level: string; name: string; campaignId: string | null; adsetId: string | null; accountId: string; effectiveStatus: string | null; thumbnailUrl: string | null; thumbnailExpiresAt: string | null; carriesAdId: boolean | null; link?: string | null }>;
   accounts: AdsReport["accounts"];
 }
@@ -288,9 +317,12 @@ export function buildAdsReport(period: Period, facts: ReportFacts, now: string =
     if (!m) byAd.set(adId, (m = emptyMetrics()));
     return m;
   };
+  const accountRates = facts.accountRates ?? [];
+  const atMetaPrice = new Set<string>();
   for (const fact of facts.spend) {
     if (!followedAccounts.has(fact.accountId)) continue;
-    addSpend(metricsOf(fact.adId), fact, facts.rates);
+    if (fact.currency === "DZD" && fact.spendMicros > 0 && !accountRateOn(accountRates, fact.accountId, fact.day)) atMetaPrice.add(fact.accountId);
+    addSpend(metricsOf(fact.adId), fact, facts.rates, accountRates);
     parents.set(fact.adId, { adsetId: fact.adsetId, campaignId: fact.campaignId, accountId: fact.accountId });
   }
   const unknown = emptyMetrics();
@@ -375,7 +407,7 @@ export function buildAdsReport(period: Period, facts: ReportFacts, now: string =
   };
   for (const region of facts.regions ?? []) {
     if (!followedAccounts.has(region.accountId)) continue;
-    addSpend(wilayaMetrics(region.wilayaId), { ...region, adId: "", adsetId: "", landingPageViews: 0, videoPlays: 0, video3sViews: 0, videoThruplays: 0, purchases: 0, purchaseValueMicros: 0, leads: 0, messagingStarted: 0 }, facts.rates);
+    addSpend(wilayaMetrics(region.wilayaId), { ...region, adId: "", adsetId: "", landingPageViews: 0, videoPlays: 0, video3sViews: 0, videoThruplays: 0, purchases: 0, purchaseValueMicros: 0, leads: 0, messagingStarted: 0 }, facts.rates, accountRates);
   }
   for (const order of orders) addOrder(wilayaMetrics(order.wilayaId === null ? null : historicWilaya(order.wilayaId)), order);
   const wilayas = [...byWilaya]
@@ -389,6 +421,7 @@ export function buildAdsReport(period: Period, facts: ReportFacts, now: string =
     adOrdersWithoutAdId: facts.adOrdersWithoutAdId ?? 0,
     accountsWithErrors: facts.accounts.filter((a) => a.followed && a.errorKind).length,
     ordersFromUnfollowedAccounts: facts.orders.length - orders.length,
+    accountsAtMetaPrice: facts.accounts.filter((a) => atMetaPrice.has(a.accountId)).map((a) => a.name).sort((a, b) => a.localeCompare(b)),
   };
 
   const bySpend = (a: ReportRow, b: ReportRow) => b.metrics.spendDzd - a.metrics.spendDzd || b.metrics.orders - a.metrics.orders || a.id.localeCompare(b.id);
@@ -421,7 +454,7 @@ export async function loadReportFacts(db: AppDb, period: Period): Promise<Report
     .where(sql`po.created_at >= ${start} AND po.created_at < ${end}`)
     .groupBy(sql`op.order_id`)
     .as("goods");
-  const [spend, tied, rates, objects, accounts, regions, untied] = await db.batch([
+  const [spend, tied, rates, objects, accounts, regions, untied, accountRates] = await db.batch([
     db
       .select({
         adId: marketingDaily.adId,
@@ -505,6 +538,10 @@ export async function loadReportFacts(db: AppDb, period: Period): Promise<Report
       .from(orderAttribution)
       .innerJoin(orders, eq(orders.id, orderAttribution.orderId))
       .where(and(eq(orderAttribution.platform, "meta"), eq(orderAttribution.channel, "paid_social"), sql`${orderAttribution.adId} IS NULL`, gte(orders.createdAt, start), lt(orders.createdAt, end))),
+    db
+      .select({ accountId: marketingAccountRates.accountId, validFrom: marketingAccountRates.validFrom, chargedMicros: marketingAccountRates.chargedMicros, paidCentimes: marketingAccountRates.paidCentimes })
+      .from(marketingAccountRates)
+      .where(and(eq(marketingAccountRates.platform, "meta"), sql`${marketingAccountRates.validFrom} <= ${period.to}`)),
   ]);
   return {
     spend: spend as SpendFact[],
@@ -514,5 +551,6 @@ export async function loadReportFacts(db: AppDb, period: Period): Promise<Report
     accounts: accounts as AdsReport["accounts"],
     regions: regions as RegionFact[],
     adOrdersWithoutAdId: Number((untied as { n: number }[])[0]?.n ?? 0),
+    accountRates: accountRates as AccountRateFact[],
   };
 }

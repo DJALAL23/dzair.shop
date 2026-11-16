@@ -1,17 +1,18 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Check, Copy, KeyRound, Link2, MoreHorizontal, Plus, RefreshCw } from "lucide-react";
+import { AlertTriangle, Check, Coins, Copy, KeyRound, Link2, MoreHorizontal, Plus, RefreshCw } from "lucide-react";
 import { Alert, Badge, Button, Card, Dialog, DropdownItem, DropdownMenu, DropdownSeparator, Field, IconButton, Input, SearchInput, useConfirmDialog } from "@/components/ui";
 import { canScope, useIdentity } from "@/features/auth/components/RequireAuth";
 import { useLocale, useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
 import { relativeTime } from "@/lib/relative-time";
-import { formatStoreDay } from "@/lib/store-time";
+import { formatStoreDay, storeDay } from "@/lib/store-time";
 import { listRates } from "@/features/finance/api";
 import { META_URL_TEMPLATE } from "../../../../../cod-shared/marketing/meta/url-template";
 import { DEFAULT_BACKFILL_DAYS } from "../../../../../cod-shared/marketing/model";
-import { checkAdsConnection, connectAdsToken, followAdAccount, listAdAccounts, listAdsConnections, removeAdsConnection, syncAdAccount, updateAdsConnection } from "../api";
-import { accountStatusKey, adsError, expiryState, rateNeed, refusalKey, syncState, type SyncState } from "../model";
-import type { AdAccount, AdsConnection } from "../types";
+import { checkAdsConnection, connectAdsToken, followAdAccount, listAdAccounts, listAdsConnections, listRealCosts, removeAdsConnection, syncAdAccount, updateAdsConnection } from "../api";
+import { accountStatusKey, adsError, expiryState, rateNeed, realCostOn, refusalKey, syncState, type SyncState } from "../model";
+import type { AdAccount, AdAccountRealCost, AdsConnection } from "../types";
+import { formatIn, RealCostSheet, signOf } from "./RealCostSheet";
 
 type Sheet = { mode: "new" } | { mode: "replace" | "rename"; connection: AdsConnection };
 
@@ -27,6 +28,9 @@ export function AdsReportingSection({ canManage }: { canManage: boolean }) {
   const t = useT("ads");
   const identity = useIdentity();
   const mayReadRates = canScope(identity, "finance:read");
+  const mayManageMoney = canScope(identity, "finance:manage");
+  const [costs, setCosts] = useState<AdAccountRealCost[] | null>(null);
+  const [costSheet, setCostSheet] = useState<AdAccount | null>(null);
   const [connections, setConnections] = useState<AdsConnection[] | null>(null);
   const [accounts, setAccounts] = useState<AdAccount[]>([]);
   const [rated, setRated] = useState<string[] | null>(null);
@@ -46,6 +50,9 @@ export function AdsReportingSection({ canManage }: { canManage: boolean }) {
       listRates()
         .then((rates) => setRated([...new Set(rates.map((rate) => rate.currency))]))
         .catch(() => setRated(null));
+      listRealCosts()
+        .then(setCosts)
+        .catch(() => setCosts(null));
     }
   }
 
@@ -80,7 +87,7 @@ export function AdsReportingSection({ canManage }: { canManage: boolean }) {
           ) : (
             <ul className="divide-y divide-border border-t border-border">
               {followed.map((account) => (
-                <FollowedRow key={account.accountId} account={account} rated={rated} canManage={canManage} onChanged={() => void load()} />
+                <FollowedRow key={account.accountId} account={account} rated={rated} costs={costs} canManage={canManage} onRealCost={() => setCostSheet(account)} onChanged={() => void load()} />
               ))}
             </ul>
           )}
@@ -115,6 +122,7 @@ export function AdsReportingSection({ canManage }: { canManage: boolean }) {
       </Card>
 
       {sheet && <TokenSheet sheet={sheet} onClose={() => setSheet(null)} onDone={() => void load()} />}
+      {costSheet && costs !== null && <RealCostSheet account={costSheet} costs={costs} canManage={mayManageMoney} onClose={() => setCostSheet(null)} onChanged={() => void load()} />}
     </div>
   );
 }
@@ -247,13 +255,14 @@ function useFollow(account: AdAccount, onChanged: () => void) {
   };
 }
 
-function FollowedRow({ account, rated, canManage, onChanged }: { account: AdAccount; rated: string[] | null; canManage: boolean; onChanged: () => void }) {
+function FollowedRow({ account, rated, costs, canManage, onRealCost, onChanged }: { account: AdAccount; rated: string[] | null; costs: AdAccountRealCost[] | null; canManage: boolean; onRealCost: () => void; onChanged: () => void }) {
   const t = useT("ads");
   const common = useT("common");
   const locale = useLocale();
   const { busy, follow, sync } = useFollow(account, onChanged);
   const state = syncState(account);
-  const need = rateNeed(account.currency, rated);
+  const realCost = costs === null ? null : realCostOn(costs, account.accountId, storeDay());
+  const need = rateNeed(account.currency, rated, realCost !== null);
   const stateText =
     state === "up_to_date"
       ? t("state.up_to_date", { time: relativeTime(account.recentSyncedAt!, locale) })
@@ -284,11 +293,16 @@ function FollowedRow({ account, rated, canManage, onChanged }: { account: AdAcco
             {t(refusalKey(account.errorKind), { message: account.errorMessage ?? "" })}
           </p>
         )}
-        {need !== "none" && (
+        {need !== "none" ? (
           <p className="mt-1.5 flex items-start gap-2 text-sm text-tone-warning-text">
             <AlertTriangle size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
             <span>
               {t(`rate.${need}`, { currency: account.currency })}
+              {costs !== null && (
+                <button type="button" className="ms-2 font-medium underline underline-offset-2" onClick={onRealCost}>
+                  {t("real_cost.set")}
+                </button>
+              )}
               {need === "set_rate" && (
                 <a className="ms-2 font-medium underline underline-offset-2" href="/finance/costs">
                   {t("rate.open")}
@@ -296,6 +310,22 @@ function FollowedRow({ account, rated, canManage, onChanged }: { account: AdAcco
               )}
             </span>
           </p>
+        ) : (
+          costs !== null && (
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+              <Coins size={14} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+              <span className={realCost ? "text-foreground" : "text-muted-foreground"}>
+                {realCost
+                  ? t("real_cost.row", { unit: formatIn(1, account.currency, locale), value: formatIn(realCost.dinarsPerUnit, "DZD", locale, 3), date: formatStoreDay(realCost.validFrom, locale) })
+                  : account.currency === "DZD"
+                    ? t("real_cost.row_meta_price")
+                    : t("real_cost.row_exchange_rate", { currency: signOf(account.currency) })}
+              </span>
+              <button type="button" className="font-medium text-foreground underline-offset-4 hover:underline" onClick={onRealCost}>
+                {realCost ? t("real_cost.change") : t("real_cost.set")}
+              </button>
+            </p>
+          )
         )}
       </div>
       {canManage && (

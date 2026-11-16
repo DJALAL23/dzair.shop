@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/api";
-import type { AdAccount, AdsConnection, AdsReport } from "./types";
+import type { AdAccount, AdAccountRealCost, AdsConnection, AdsReport } from "./types";
 
 interface DataEnvelope<T> {
   success: boolean;
@@ -24,6 +24,10 @@ export const removeAdsConnection = (id: string) => apiFetch(`${BASE}/connections
 export const listAdAccounts = () => data<AdAccount[]>(`${BASE}/accounts`);
 export const followAdAccount = (accountId: string, followed: boolean, backfillDays?: number) =>
   data<AdAccount>(`${BASE}/accounts/${encodeURIComponent(accountId)}`, send("PATCH", { followed, ...(backfillDays === undefined ? {} : { backfillDays }) }));
+export const listRealCosts = () => data<AdAccountRealCost[]>(`${BASE}/real-costs`);
+export const setRealCost = (accountId: string, cost: { validFrom: string; charged: number; paidDzd: number }) =>
+  data<AdAccountRealCost>(`${BASE}/accounts/${encodeURIComponent(accountId)}/real-costs`, send("POST", cost));
+export const removeRealCost = (accountId: string, id: string) => apiFetch(`${BASE}/accounts/${encodeURIComponent(accountId)}/real-costs/${encodeURIComponent(id)}`, { method: "DELETE" });
 export const syncAdAccount = (accountId: string) => apiFetch(`${BASE}/accounts/${encodeURIComponent(accountId)}/sync`, send("POST"));
 
 export const getAdsReport = (from: string, to: string) => data<AdsReport>(`/api/marketing/report?${new URLSearchParams({ from, to })}`);

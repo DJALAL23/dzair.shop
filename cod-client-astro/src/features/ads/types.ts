@@ -30,6 +30,17 @@ export interface AdsSyncRun {
   errorMessage: string | null;
 }
 
+/** What an ad account's spend really costs, from one of its days: Meta charged `charged` of its currency, and that cost `paidDzd`. */
+export interface AdAccountRealCost {
+  id: string;
+  accountId: string;
+  validFrom: string;
+  charged: number;
+  paidDzd: number;
+  dinarsPerUnit: number;
+  createdAt: string;
+}
+
 export interface AdAccount {
   accountId: string;
   connectionId: string | null;
@@ -125,7 +136,7 @@ export interface AdsReport {
   ordersFromUnknownAds: ReportPart;
   spendWithoutOrders: ReportPart & { ads: number; adsWithoutTemplate: number };
   accounts: { accountId: string; name: string; currency: string; timezoneName: string; followed: boolean; errorKind?: string | null; recentSyncedAt?: string | null }[];
-  tracking: { activeAdsWithoutTemplate: { count: number; names: string[] }; adOrdersWithoutAdId: number; accountsWithErrors: number; ordersFromUnfollowedAccounts?: number };
+  tracking: { activeAdsWithoutTemplate: { count: number; names: string[] }; adOrdersWithoutAdId: number; accountsWithErrors: number; ordersFromUnfollowedAccounts?: number; accountsAtMetaPrice?: string[] };
   /** By wilaya as Meta draws Algeria (1984); null: spend Meta could not place, or orders without a wilaya. */
   wilayas: (ReportPart & { wilayaId: number | null })[];
   /** By product; null when the period has too many order lines to read at once. */

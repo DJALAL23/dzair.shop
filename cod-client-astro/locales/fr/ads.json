@@ -90,8 +90,8 @@
     "other": "Meta a refusé : {message}"
   },
   "rate": {
-    "set_rate": "Les dépenses sont en {currency}. Indiquez ce que vous coûte un {currency}, sinon elles ne peuvent pas être comptées en dinars.",
-    "not_supported": "Les dépenses sont en {currency}. Wocart ne compte en dinars qu'à partir de l'USD ou de l'EUR : les dépenses de ce compte restent en {currency}.",
+    "set_rate": "Les dépenses sont en {currency}. Définissez ce qu'elles vous coûtent vraiment, ou le taux {currency} sur la page Charges, sinon elles ne peuvent pas être comptées en dinars.",
+    "not_supported": "Les dépenses sont en {currency}. Définissez ce qu'elles vous coûtent vraiment pour les compter en dinars.",
     "open": "Indiquer le taux"
   },
   "template": {
@@ -166,8 +166,9 @@
   },
   "kpi": {
     "spend": "Dépenses pub",
-    "spend_tip": "Ce que Meta a facturé pour vos publicités sur la période, en dinars aux taux saisis dans la page Coûts. Une dépense dans une devise sans taux est montrée à part, jamais devinée.",
+    "spend_tip": "Ce que vos publicités vous ont vraiment coûté sur la période, en dinars : au coût réel de chaque compte publicitaire quand vous l'avez défini, sinon aux taux de la page Charges. Les dépenses dans une devise sans taux sont affichées à part, jamais devinées.",
     "spend_unrated": "+ {amount} sans taux",
+    "meta_charged": "Meta a prélevé {amount}",
     "orders": "Commandes via la pub",
     "orders_tip": "Les commandes passées sur la période par un client qui a cliqué sur une de vos publicités. Le compte de Meta est affiché dessous pour comparer ; il n'est jamais ajouté.",
     "meta_purchases_one": "Meta compte {count} achat",
@@ -239,6 +240,8 @@
     "unfollowed_title_many": "{count} de commandes viennent de comptes publicitaires que vous ne suivez plus",
     "unfollowed_title_other": "{count} commandes viennent de comptes publicitaires que vous ne suivez plus",
     "unfollowed_body": "Elles sont exclues de cette page, avec les dépenses de ce compte. Suivez à nouveau le compte pour les compter.",
+    "at_meta_price_title": "{names} : dépenses comptées au prix de Meta",
+    "at_meta_price_body": "Si vous payez Meta avec des euros ou des dollars que vous avez achetés, chaque dinar prélevé par Meta vous coûte plus. Définissez le coût réel à partir d'un relevé de carte, et « Reste après pubs » devient votre vrai bénéfice.",
     "estimated_title": "{amount} de frais de livraison sont estimés",
     "estimated_body": "Le transporteur n'a pas donné de prix pour ces colis : le prix de votre profil d'expédition est utilisé.",
     "unknown_delivery_title_one": "{count} colis sans coût de livraison",
@@ -379,5 +382,37 @@
     "step_template": "Ajouter les paramètres d'URL à vos publicités",
     "step_template_body": "Ils indiquent à Wocart de quelle publicité vient chaque commande.",
     "done": "Fait"
+  },
+  "real_cost": {
+    "title": "Coût réel de {name}",
+    "intro": "Meta affiche les dépenses de ce compte en {currency}. Si vous payez Meta avec une carte en euros ou en dollars que vous avez achetés, chaque {currency} vous coûte plus que cela. Reprenez une recharge de votre relevé de carte, et Wocart compte les dépenses de ce compte à ce qu'elles vous coûtent vraiment.",
+    "charged": "Montant prélevé par Meta",
+    "charged_hint": "La recharge ou la facture, telle que Meta l'affiche.",
+    "card": "Montant débité sur votre carte",
+    "card_hint": "Le montant de votre relevé de carte, frais compris.",
+    "card_currency": "Devise de la carte",
+    "unit": "Ce que 1 {currency} vous a coûté",
+    "unit_hint": "Ce que vous avez payé chaque {currency} en chargeant votre carte.",
+    "amount_error": "Saisissez un montant, par exemple 1000 ou 6,69.",
+    "sum": "{charged} vous ont coûté {paid}",
+    "result": "{unit} de dépense Meta = {value}",
+    "unusual": "Ce chiffre semble inhabituel. Vérifiez les montants avant d'enregistrer.",
+    "waiting": "Remplissez les montants pour voir ce que chaque unité vous coûte vraiment.",
+    "from": "À partir du",
+    "from_hint": "Les dépenses à partir de ce jour sont comptées à ce coût. Les jours précédents gardent le leur.",
+    "history": "Coûts réels enregistrés",
+    "history_empty": "Aucun pour l'instant : chaque {currency} est compté au prix de Meta ou à votre taux de change.",
+    "line": "À partir du {date} : {unit} = {value}",
+    "remove": "Supprimer",
+    "remove_title": "Supprimer ce coût réel ?",
+    "remove_body": "Les dépenses à partir de son jour sont comptées au coût réel précédent, ou au prix de Meta.",
+    "removed": "Coût réel supprimé",
+    "saved": "Coût réel enregistré : les dépenses de {name} sont comptées à ce coût",
+    "save": "Enregistrer le coût réel",
+    "set": "Définir le coût réel",
+    "change": "Modifier",
+    "row": "Coût réel : {unit} = {value}, depuis le {date}",
+    "row_meta_price": "Compté au prix de Meta : 1 DA = 1 DA",
+    "row_exchange_rate": "Compté à votre taux de change {currency}"
   }
 }

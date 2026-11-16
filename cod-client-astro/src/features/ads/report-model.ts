@@ -42,6 +42,7 @@ export type HealthItem =
   | { kind: "without_orders"; ads: number; spend: { spendDzd: number; unratedSpend: { currency: string; amount: number }[] } }
   | { kind: "unknown_ads"; orders: number }
   | { kind: "unfollowed_orders"; orders: number }
+  | { kind: "at_meta_price"; names: string[] }
   | { kind: "estimated_delivery"; amount: number }
   | { kind: "unknown_delivery"; parcels: number }
   | { kind: "maturing"; share: number };
@@ -72,6 +73,8 @@ export function healthOf(report: AdsReport): { fix: HealthItem[]; know: HealthIt
   if (report.ordersFromUnknownAds.metrics.orders > 0) know.push({ kind: "unknown_ads", orders: report.ordersFromUnknownAds.metrics.orders });
   const unfollowed = report.tracking.ordersFromUnfollowedAccounts ?? 0;
   if (unfollowed > 0) know.push({ kind: "unfollowed_orders", orders: unfollowed });
+  const atMetaPrice = report.tracking.accountsAtMetaPrice ?? [];
+  if (atMetaPrice.length > 0) know.push({ kind: "at_meta_price", names: atMetaPrice });
   if (m.estimatedDeliveryCost > 0) know.push({ kind: "estimated_delivery", amount: m.estimatedDeliveryCost });
   if (m.unknownDeliveryCost > 0) know.push({ kind: "unknown_delivery", parcels: m.unknownDeliveryCost });
   const maturity = report.totals.derived.maturity;
@@ -132,4 +135,12 @@ export function verdictOf(row: Pick<ProductRow, "spend" | "adOrders" | "costPerA
   if (row.adOrders === 0) return "no_orders";
   if (row.breakEven === null || row.costPerAdOrder === null) return "too_early";
   return row.costPerAdOrder <= row.breakEven ? "under" : "over";
+}
+
+/** What Meta charged, when it differs from what the spend really cost: shown under the ad spend, never added. */
+export function metaCharged(metrics: { spendOwn: { currency: string; amount: number }[]; spendDzd: number; unratedSpend: { currency: string; amount: number }[] }): { currency: string; amount: number }[] | null {
+  if (metrics.spendOwn.length === 0 || metrics.unratedSpend.length > 0) return null;
+  const [only] = metrics.spendOwn;
+  if (metrics.spendOwn.length === 1 && only!.currency === "DZD" && Math.abs(only!.amount - metrics.spendDzd) < 0.5) return null;
+  return metrics.spendOwn;
 }

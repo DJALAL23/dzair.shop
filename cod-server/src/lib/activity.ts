@@ -46,6 +46,8 @@ export const ACTIONS = {
   ADS_DISCONNECTED:        "ads.disconnected",
   ADS_ACCOUNT_FOLLOWED:    "ads.account_followed",
   ADS_ACCOUNT_UNFOLLOWED:  "ads.account_unfollowed",
+  ADS_REAL_COST_SET:       "ads.real_cost_set",
+  ADS_REAL_COST_REMOVED:   "ads.real_cost_removed",
 
   // Shipments
   SHIPMENT_VOIDED:         "shipment.voided",

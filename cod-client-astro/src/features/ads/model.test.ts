@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountStatusKey, adsError, EXPIRY_WARNING_DAYS, expiryState, rateNeed, refusalKey, syncState } from "./model";
+import { accountStatusKey, adsError, dinarsPerUnit, EXPIRY_WARNING_DAYS, expiryState, paidInDinars, plausibleRealCost, rateNeed, realCostOn, refusalKey, syncState } from "./model";
 import type { AdAccount } from "./types";
 
 const NOW = Date.parse("2026-11-15T12:00:00.000Z");
@@ -65,6 +65,35 @@ describe("syncState", () => {
   });
 });
 
+describe("an ad account's Real Cost", () => {
+  it("is the card's amount × what each euro cost: Meta's 1,000 DA cost 6.69 € at 280 DA, so 1 DA costs 1.8732 DA", () => {
+    expect(paidInDinars(6.69, "EUR", 280)).toBe(1_873.2);
+    expect(dinarsPerUnit(1_000, 1_873.2)).toBeCloseTo(1.8732, 10);
+    // $20 bought at 280 DA: one dollar of Meta spend costs 280 DA.
+    expect(dinarsPerUnit(20, paidInDinars(20, "USD", 280))).toBe(280);
+    expect(paidInDinars(1_000, "DZD", null)).toBe(1_000);
+    expect(paidInDinars(6.69, "EUR", null)).toBeNull();
+    expect(paidInDinars(0, "EUR", 280)).toBeNull();
+    expect(dinarsPerUnit(0, 100)).toBeNull();
+    expect(dinarsPerUnit(1_000, null)).toBeNull();
+  });
+
+  it("holds from its day until the account's next one", () => {
+    const costs = [{ accountId: "a", validFrom: "2026-11-16" }, { accountId: "a", validFrom: "2026-11-01" }, { accountId: "b", validFrom: "2026-10-01" }];
+    expect(realCostOn(costs, "a", "2026-11-20")).toBe(costs[0]);
+    expect(realCostOn(costs, "a", "2026-11-15")).toBe(costs[1]);
+    expect(realCostOn(costs, "a", "2026-10-31")).toBeNull();
+    expect(realCostOn(costs, "b", "2026-11-20")).toBe(costs[2]);
+  });
+
+  it("flags a figure that looks like a typo", () => {
+    expect(plausibleRealCost("DZD", 1.8732)).toBe(true);
+    expect(plausibleRealCost("DZD", 280)).toBe(false);
+    expect(plausibleRealCost("EUR", 280)).toBe(true);
+    expect(plausibleRealCost("USD", 1.87)).toBe(false);
+  });
+});
+
 describe("rateNeed", () => {
   it("counts dinars as they are, dollars and euros at the merchant's rate, and nothing else", () => {
     expect(rateNeed("DZD", [])).toBe("none");
@@ -74,6 +103,9 @@ describe("rateNeed", () => {
     expect(rateNeed("INR", ["USD", "EUR"])).toBe("not_supported");
     // A member who may not read the rates is not told to set one.
     expect(rateNeed("USD", null)).toBe("none");
+    // An account's own Real Cost counts its spend in dinars, whatever its currency.
+    expect(rateNeed("EUR", [], true)).toBe("none");
+    expect(rateNeed("INR", ["USD"], true)).toBe("none");
   });
 });
 

@@ -12,7 +12,10 @@ One access token the merchant pasted (`/marketing/meta/connections`). It opens e
 _Avoid_: Integration, app, credentials
 
 **Ad Account**:
-An ad account a connection opened. **Followed** or not: only followed ones are synced and counted in the report; one no longer followed keeps its days, and the orders its ads brought leave the report with it. Its days are its own time zone's (**Account Day**), its money its own currency. It belongs to the connection it is read through and keeps its history when that connection is removed.
+An ad account a connection opened. **Followed** or not: only followed ones are synced and counted in the report; one no longer followed keeps its days, and the orders its ads brought leave the report with it.
+
+### Real Cost
+What one unit of an ad account's currency really costs the merchant in dinars, from one of its days on (`marketing_account_rates`): one top-up as the card statement shows it — Meta charged 1,000 DZD, the card was charged 6.69 EUR, each euro cost 280 DA, so 1 DZD of Meta spend costs 1.8732 DA. The report counts the account's spend at it; without one, USD and EUR take the store's exchange rate and dinars count at face value. Meta's own amount is kept beside it, never replaced. Its days are its own time zone's (**Account Day**), its money its own currency. It belongs to the connection it is read through and keeps its history when that connection is removed.
 _Avoid_: Business, page
 
 **Sync**:

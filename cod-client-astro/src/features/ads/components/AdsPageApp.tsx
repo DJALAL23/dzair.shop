@@ -10,7 +10,8 @@ import { formatStoreDay, storeDay } from "@/lib/store-time";
 import { wilayaLabel } from "@/lib/places";
 import { META_URL_TEMPLATE } from "../../../../../cod-shared/marketing/meta/url-template";
 import { getAdsReport } from "../api";
-import { COLUMN_SETS, healthOf, lastSyncedAt, metaSays, PERIODS, perUnit, periodDays, rowsAt, spendParts, totalsOf, verdictOf, type ColumnKey, type ColumnSet, type HealthItem, type Level, type PeriodKey, type Verdict } from "../report-model";
+import { formatIn } from "./RealCostSheet";
+import { COLUMN_SETS, healthOf, lastSyncedAt, metaCharged, metaSays, PERIODS, perUnit, periodDays, rowsAt, spendParts, totalsOf, verdictOf, type ColumnKey, type ColumnSet, type HealthItem, type Level, type PeriodKey, type Verdict } from "../report-model";
 import type { AdsReport, ProductRow, ReportPart, ReportRow } from "../types";
 
 type View = Level | "product" | "wilaya";
@@ -269,13 +270,19 @@ function Kpis({ report }: { report: AdsReport }) {
   const finished = m.delivered + m.returned + m.cancelled + m.deliveryCancelled;
   const money = (value: number | null) => (value === null ? "—" : formatDinars(value, locale));
   const extraForeign = spend.foreign.slice(spend.dinars !== null ? 0 : 1);
+  const charged = metaCharged(m);
   const items: { key: string; label: string; tip: string; value: ReactNode; hint?: ReactNode; tone?: "success" | "critical"; progress?: number }[] = [
     {
       key: "spend",
       label: t("kpi.spend"),
       tip: t("kpi.spend_tip"),
       value: spend.dinars !== null ? formatDinars(spend.dinars, locale) : formatForeign(spend.foreign[0], locale),
-      hint: extraForeign.length > 0 ? <span className="text-tone-warning-text">{t("kpi.spend_unrated", { amount: `⁦${extraForeign.map((f) => formatForeign(f, locale)).join(" + ")}⁩` })}</span> : undefined,
+      hint:
+        extraForeign.length > 0 ? (
+          <span className="text-tone-warning-text">{t("kpi.spend_unrated", { amount: `⁦${extraForeign.map((f) => formatForeign(f, locale)).join(" + ")}⁩` })}</span>
+        ) : charged ? (
+          t("kpi.meta_charged", { amount: `⁦${charged.map((f) => formatIn(f.amount, f.currency, locale)).join(" + ")}⁩` })
+        ) : undefined,
     },
     { key: "orders", label: t("kpi.orders"), tip: t("kpi.orders_tip"), value: m.orders.toLocaleString(numberLocale(locale)), hint: meta ? t(`kpi.meta_${meta.kind}`, { count: meta.count }) : t("kpi.meta_none") },
     { key: "cost_per_order", label: t("kpi.cost_per_order"), tip: t("kpi.cost_per_order_tip"), value: money(d.costPerOrder), hint: d.confirmationRate !== null ? t("kpi.confirmed", { rate: percent(d.confirmationRate, locale) }) : undefined },
@@ -698,6 +705,8 @@ function HealthPanel({ health, onClose }: { health: ReturnType<typeof healthOf>;
         return { title: t("health.without_orders_title", { count: entry.ads, amount: formatSpend(entry.spend, locale) }), body: t("health.without_orders_body") };
       case "unknown_ads":
         return { title: t("health.unknown_ads_title", { count: entry.orders }), body: t("health.unknown_ads_body"), action: accounts };
+      case "at_meta_price":
+        return { title: t("health.at_meta_price_title", { names: entry.names.join(", ") }), body: t("health.at_meta_price_body"), action: <LinkButton href="/apps/meta?tab=ads" size="sm" variant="secondary">{t("real_cost.set")}</LinkButton> };
       case "unfollowed_orders":
         return { title: t("health.unfollowed_title", { count: entry.orders }), body: t("health.unfollowed_body"), action: accounts };
       case "estimated_delivery":

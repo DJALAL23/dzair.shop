@@ -20,6 +20,7 @@ let d1: TestD1;
 const T = "2026-11-01T08:00:00.000Z";
 const ROUTERS: Record<string, OpenAPIHono<AppContext>> = { "/api/marketing": marketingRouter };
 const finance = () => apiAs(d1, { ...staff([SCOPES.FINANCE_READ]), id: "u-fin", name: "Fin" } as AuthUser, ROUTERS);
+const financeManager = () => apiAs(d1, { ...staff([SCOPES.FINANCE_READ, SCOPES.FINANCE_MANAGE]), id: "u-fm", name: "Fm" } as AuthUser, ROUTERS);
 const metaOnly = () => apiAs(d1, { ...staff([SCOPES.META_READ, SCOPES.META_MANAGE]), id: "u-meta", name: "Meta" } as AuthUser, ROUTERS);
 const run = (statement: string, ...binds: unknown[]) => d1.raw.prepare(statement).bind(...binds).run();
 
@@ -232,7 +233,7 @@ describe("the ads report", () => {
   it("says what keeps the numbers from being whole", async () => {
     await run("UPDATE marketing_objects SET effective_status = 'ACTIVE' WHERE object_id IN ('A', 'B')");
     const report = await november();
-    expect(report.tracking).toEqual({ activeAdsWithoutTemplate: { count: 1, names: ["Old post"] }, adOrdersWithoutAdId: 1, accountsWithErrors: 0, ordersFromUnfollowedAccounts: 0 });
+    expect(report.tracking).toEqual({ activeAdsWithoutTemplate: { count: 1, names: ["Old post"] }, adOrdersWithoutAdId: 1, accountsWithErrors: 0, ordersFromUnfollowedAccounts: 0, accountsAtMetaPrice: ["dzd"] });
     await run("UPDATE marketing_objects SET effective_status = NULL WHERE object_id IN ('A', 'B')");
   });
 
@@ -272,6 +273,57 @@ describe("the ads report", () => {
     expect((await finance().get("/api/marketing/report?from=2026-11-30&to=2026-11-01")).status).toBe(400);
     expect((await finance().get("/api/marketing/report?from=2025-01-01&to=2026-11-30")).status).toBe(400);
     expect((await finance().get("/api/marketing/report?from=2026-11-01")).status).toBe(400);
+  });
+
+  it("counts a dinar ad account's spend at what its top-up really cost, from the day it was set", async () => {
+    await run("INSERT INTO marketing_accounts (platform, account_id, name, currency, timezone_name, followed, created_at, updated_at) VALUES ('meta', '777', 'amina-dz', 'DZD', 'Africa/Algiers', 1, ?, ?)", T, T);
+    await object("R", "ad", "777", "c7", "s7", "Robe reel", 1);
+    await day("R", "s7", "c7", "777", "DZD", "2026-11-16", 1_000_000_000, { impressions: 500 });
+    await day("R", "s7", "c7", "777", "DZD", "2026-11-15", 400_000_000, { impressions: 200 });
+    const ad = async () => (await november()).ads.find((row: { id: string }) => row.id === "R");
+    try {
+      expect((await ad()).metrics).toMatchObject({ spendDzd: 1_400, spendOwn: [{ currency: "DZD", amount: 1_400 }] });
+      expect((await november()).tracking.accountsAtMetaPrice).toEqual(["amina-dz", "dzd"]);
+
+      // Meta charged 1,000 DZD; the card was charged 6.69 EUR at 280 DA each: 1,873.20 DA, from 16 November.
+      expect((await metaOnly().post("/api/marketing/meta/accounts/777/real-costs", { validFrom: "2026-11-16", charged: 1000, paidDzd: 1873.2 })).status).toBe(403);
+      const set = await financeManager().post("/api/marketing/meta/accounts/777/real-costs", { validFrom: "2026-11-16", charged: 1000, paidDzd: 1873.2 });
+      expect(set.status, JSON.stringify(set.body)).toBe(200);
+      expect(set.body.data).toMatchObject({ accountId: "777", validFrom: "2026-11-16", charged: 1000, paidDzd: 1873.2 });
+      expect(set.body.data.dinarsPerUnit).toBeCloseTo(1.8732, 10);
+      expect((await financeManager().post("/api/marketing/meta/accounts/999/real-costs", { validFrom: "2026-11-16", charged: 1000, paidDzd: 1873.2 })).status).toBe(404);
+      expect((await financeManager().post("/api/marketing/meta/accounts/777/real-costs", { validFrom: "2026-11-16", charged: 0, paidDzd: 1873.2 })).status).toBe(400);
+
+      // 15 November stays at face value; 16 November is at the top-up's price.
+      const priced = await ad();
+      expect(priced.metrics.spendDzd).toBeCloseTo(400 + 1_873.2, 6);
+      expect(priced.metrics.spendOwn).toEqual([{ currency: "DZD", amount: 1_400 }]);
+      expect((await november()).tracking.accountsAtMetaPrice).toEqual(["amina-dz", "dzd"]);
+
+      // The same day again replaces it; one set in October, before the period, covers the 15th too.
+      await financeManager().post("/api/marketing/meta/accounts/777/real-costs", { validFrom: "2026-11-16", charged: 1000, paidDzd: 1900 });
+      await financeManager().post("/api/marketing/meta/accounts/777/real-costs", { validFrom: "2026-10-20", charged: 1000, paidDzd: 1800 });
+      expect((await ad()).metrics.spendDzd).toBeCloseTo(720 + 1_900, 6);
+      expect((await november()).tracking.accountsAtMetaPrice).toEqual(["dzd"]);
+      const list = await finance().get("/api/marketing/meta/real-costs");
+      expect(list.body.data.map((r: { validFrom: string; paidDzd: number }) => [r.validFrom, r.paidDzd])).toEqual([["2026-11-16", 1900], ["2026-10-20", 1800]]);
+      expect((await metaOnly().get("/api/marketing/meta/real-costs")).status).toBe(403);
+
+      // Only through its own ad account.
+      expect((await financeManager().delete(`/api/marketing/meta/accounts/888/real-costs/${list.body.data[0].id}`)).status).toBe(404);
+      expect((await ad()).metrics.spendDzd).toBeCloseTo(720 + 1_900, 6);
+      const removed = await financeManager().delete(`/api/marketing/meta/accounts/777/real-costs/${list.body.data[0].id}`);
+      expect(removed.status).toBe(200);
+      expect((await ad()).metrics.spendDzd).toBeCloseTo(720 + 1_800, 6);
+      expect((await financeManager().delete(`/api/marketing/meta/accounts/777/real-costs/${list.body.data[0].id}`)).status).toBe(404);
+      const logged = await d1.raw.prepare("SELECT action FROM activity_logs WHERE entity_id = '777' ORDER BY created_at").all<{ action: string }>();
+      expect(logged.results.map((r) => r.action)).toEqual(["ads.real_cost_set", "ads.real_cost_set", "ads.real_cost_set", "ads.real_cost_removed"]);
+    } finally {
+      await run("DELETE FROM marketing_account_rates");
+      await run("DELETE FROM marketing_daily WHERE account_id = '777'");
+      await run("DELETE FROM marketing_objects WHERE account_id = '777'");
+      await run("DELETE FROM marketing_accounts WHERE account_id = '777'");
+    }
   });
 
   it("reads the period's orders and lines through indexes, never every order the store had", async () => {

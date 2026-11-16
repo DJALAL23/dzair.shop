@@ -34,6 +34,18 @@ export const AdsSyncRunSchema = z
   })
   .openapi("AdsSyncRun");
 
+export const AdAccountRealCostSchema = z
+  .object({
+    id: z.string(),
+    accountId: z.string(),
+    validFrom: z.string().openapi({ description: "The ad account's first day it holds; it holds until the account's next one" }),
+    charged: z.number().openapi({ description: "What Meta charged, in the ad account's currency" }),
+    paidDzd: z.number().openapi({ description: "What that really cost, in dinars" }),
+    dinarsPerUnit: z.number().openapi({ description: "What one unit of the account's currency really costs, in dinars: paidDzd ÷ charged" }),
+    createdAt: z.string(),
+  })
+  .openapi("AdAccountRealCost", { description: "What an ad account's spend really costs the merchant, from one of its days: the report counts its spend at this, over the store's exchange rate" });
+
 export const AdAccountSchema = z
   .object({
     accountId: z.string().openapi({ description: "Meta's ad account id, without `act_`" }),
@@ -167,6 +179,7 @@ export const AdsReportSchema = z
         adOrdersWithoutAdId: z.number().int().openapi({ description: "Orders in the period from a Meta ad click that carried no ad id" }),
         accountsWithErrors: z.number().int(),
         ordersFromUnfollowedAccounts: z.number().int().openapi({ description: "Orders in the period from ads of ad accounts no longer followed: left out of every number until the account is followed again" }),
+        accountsAtMetaPrice: z.array(z.string()).openapi({ description: "Followed dinar ad accounts whose spend in the period is counted at face value: no Real Cost was set for those days" }),
       })
       .openapi({ description: "What keeps the numbers from being whole" }),
     wilayas: z

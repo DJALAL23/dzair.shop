@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { healthOf, lastSyncedAt, MATURE_SHARE, metaSays, perUnit, periodDays, rowsAt, spendParts, totalsOf, verdictOf } from "./report-model";
+import { healthOf, lastSyncedAt, MATURE_SHARE, metaCharged, metaSays, perUnit, periodDays, rowsAt, spendParts, totalsOf, verdictOf } from "./report-model";
 import type { AdsReport, ReportMetrics, ReportPart, ReportRow } from "./types";
 
 const metrics = (over: Partial<ReportMetrics> = {}): ReportMetrics => ({
@@ -59,7 +59,7 @@ describe("healthOf", () => {
         totals: part({ unratedSpend: [{ currency: "USD", amount: 3 }], estimatedDeliveryCost: 600, unknownDeliveryCost: 2, unknownCostUnits: 1 }, 0.5),
         spendWithoutOrders: { ...part({ spendDzd: 2_000 }), ads: 3, adsWithoutTemplate: 1 },
         ordersFromUnknownAds: part({ orders: 4 }),
-        tracking: { activeAdsWithoutTemplate: { count: 2, names: ["Robe", "Sac"] }, adOrdersWithoutAdId: 5, accountsWithErrors: 1, ordersFromUnfollowedAccounts: 2 },
+        tracking: { activeAdsWithoutTemplate: { count: 2, names: ["Robe", "Sac"] }, adOrdersWithoutAdId: 5, accountsWithErrors: 1, ordersFromUnfollowedAccounts: 2, accountsAtMetaPrice: ["amina-dz"] },
       }),
     );
     expect(health.fix).toEqual([
@@ -73,6 +73,7 @@ describe("healthOf", () => {
       { kind: "without_orders", ads: 3, spend: { spendDzd: 2_000, unratedSpend: [] } },
       { kind: "unknown_ads", orders: 4 },
       { kind: "unfollowed_orders", orders: 2 },
+      { kind: "at_meta_price", names: ["amina-dz"] },
       { kind: "estimated_delivery", amount: 600 },
       { kind: "unknown_delivery", parcels: 2 },
       { kind: "maturing", share: 0.5 },
@@ -148,5 +149,15 @@ describe("verdictOf", () => {
     expect(v(2_000, 0, null, 900)).toBe("no_orders");
     expect(v(2_000, 0, null, null)).toBe("no_orders");
     expect(v(2_000, 4, 500, null)).toBe("too_early");
+  });
+});
+
+describe("metaCharged", () => {
+  it("shows what Meta charged only when it differs from what the spend really cost", () => {
+    expect(metaCharged({ spendOwn: [{ currency: "DZD", amount: 1_000 }], spendDzd: 1_873.2, unratedSpend: [] })).toEqual([{ currency: "DZD", amount: 1_000 }]);
+    expect(metaCharged({ spendOwn: [{ currency: "DZD", amount: 1_000 }], spendDzd: 1_000, unratedSpend: [] })).toBeNull();
+    expect(metaCharged({ spendOwn: [{ currency: "USD", amount: 20 }], spendDzd: 5_600, unratedSpend: [] })).toEqual([{ currency: "USD", amount: 20 }]);
+    expect(metaCharged({ spendOwn: [{ currency: "EUR", amount: 2 }], spendDzd: 0, unratedSpend: [{ currency: "EUR", amount: 2 }] })).toBeNull();
+    expect(metaCharged({ spendOwn: [], spendDzd: 0, unratedSpend: [] })).toBeNull();
   });
 });

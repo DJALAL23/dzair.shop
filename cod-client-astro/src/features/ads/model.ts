@@ -43,8 +43,8 @@ export const RATED_CURRENCIES = ["USD", "EUR"] as const;
 export type RateNeed = "none" | "set_rate" | "not_supported";
 
 /** Whether an account's spend can be counted in dinars: DZD as is, USD or EUR at the merchant's rate, others not. */
-export function rateNeed(currency: string, ratedCurrencies: readonly string[] | null): RateNeed {
-  if (currency === "DZD") return "none";
+export function rateNeed(currency: string, ratedCurrencies: readonly string[] | null, hasRealCost = false): RateNeed {
+  if (currency === "DZD" || hasRealCost) return "none";
   if (!(RATED_CURRENCIES as readonly string[]).includes(currency)) return "not_supported";
   if (ratedCurrencies === null) return "none";
   return ratedCurrencies.includes(currency) ? "none" : "set_rate";
@@ -83,4 +83,29 @@ export function refusalKey(kind: string | null): string {
     default:
       return "refusal.other";
   }
+}
+
+/** What one top-up really cost, in dinars: the card's amount × what each unit of its currency cost, or the card's amount when it was charged in dinars. */
+export function paidInDinars(cardAmount: number, cardCurrency: string, unitPrice: number | null): number | null {
+  if (!(cardAmount > 0)) return null;
+  if (cardCurrency === "DZD") return Math.round(cardAmount * 100) / 100;
+  if (unitPrice === null || !(unitPrice > 0)) return null;
+  return Math.round(cardAmount * unitPrice * 100) / 100;
+}
+
+/** What one unit of the ad account's currency really costs, in dinars. */
+export function dinarsPerUnit(charged: number, paidDzd: number | null): number | null {
+  return charged > 0 && paidDzd !== null && paidDzd > 0 ? paidDzd / charged : null;
+}
+
+/** The Real Cost in force on a day: the latest one from that day or before. */
+export function realCostOn<T extends { accountId: string; validFrom: string }>(costs: readonly T[], accountId: string, day: string): T | null {
+  let best: T | null = null;
+  for (const cost of costs) if (cost.accountId === accountId && cost.validFrom <= day && (!best || cost.validFrom > best.validFrom)) best = cost;
+  return best;
+}
+
+/** Whether a Real Cost looks like a typo: a Meta dinar between 0.8 and 5 DA, a dollar or euro between 50 and 1,000 DA. */
+export function plausibleRealCost(accountCurrency: string, perUnit: number): boolean {
+  return accountCurrency === "DZD" ? perUnit >= 0.8 && perUnit <= 5 : perUnit >= 50 && perUnit <= 1_000;
 }

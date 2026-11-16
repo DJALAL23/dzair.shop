@@ -89,8 +89,8 @@
     "other": "Meta refused: {message}"
   },
   "rate": {
-    "set_rate": "Spend is in {currency}. Set what one {currency} costs you, or it cannot be counted in dinars.",
-    "not_supported": "Spend is in {currency}. Wocart counts dinars only from USD or EUR, so this account's spend stays in {currency}.",
+    "set_rate": "Spend is in {currency}. Set what it really costs you, or the {currency} rate on the Costs page, or it cannot be counted in dinars.",
+    "not_supported": "Spend is in {currency}. Set what it really costs you, so it can be counted in dinars.",
     "open": "Set the rate"
   },
   "template": {
@@ -164,8 +164,9 @@
   },
   "kpi": {
     "spend": "Ad spend",
-    "spend_tip": "What Meta charged for your ads in this period, in dinars at the rates you set on the Costs page. Spend in a currency without a rate is shown apart, never guessed.",
+    "spend_tip": "What your ads really cost you in this period, in dinars: at each ad account's real cost when you set one, else at the rates on the Costs page. Spend in a currency without a rate is shown apart, never guessed.",
     "spend_unrated": "+ {amount} without a rate",
+    "meta_charged": "Meta charged {amount}",
     "orders": "Orders from ads",
     "orders_tip": "Orders placed in this period by a shopper who clicked one of your ads. Meta's own count is shown under it to compare; it is never added.",
     "meta_purchases_one": "Meta says {count} purchase",
@@ -226,6 +227,8 @@
     "unfollowed_title_one": "{count} order came from an ad account you stopped following",
     "unfollowed_title_other": "{count} orders came from ad accounts you stopped following",
     "unfollowed_body": "They are left out of this page, with that account's spend. Follow the account again to count them.",
+    "at_meta_price_title": "{names}: spend counted at Meta's price",
+    "at_meta_price_body": "If you pay Meta with euros or dollars you bought, each dinar Meta charges costs you more. Set the real cost from one card statement, and Left after ads becomes your real profit.",
     "estimated_title": "{amount} of delivery costs are estimates",
     "estimated_body": "The carrier gave no price for those parcels, so your shipping profile's price is used.",
     "unknown_delivery_title_one": "{count} parcel has no delivery cost",
@@ -362,5 +365,37 @@
     "step_template": "Put the URL parameters on your ads",
     "step_template_body": "They tell Wocart which ad each order came from.",
     "done": "Done"
+  },
+  "real_cost": {
+    "title": "Real cost of {name}",
+    "intro": "Meta shows this account's spend in {currency}. If you pay Meta with a card in euros or dollars you bought, each {currency} costs you more than that. Take one top-up from your card statement, and Wocart counts this account's spend at what it really costs you.",
+    "charged": "Meta charged",
+    "charged_hint": "The top-up or bill, as Meta shows it.",
+    "card": "Your card was charged",
+    "card_hint": "The amount on your card statement, fees included.",
+    "card_currency": "Card currency",
+    "unit": "What 1 {currency} cost you",
+    "unit_hint": "What you paid for each {currency} when you loaded your card.",
+    "amount_error": "Enter an amount, like 1000 or 6.69.",
+    "sum": "{charged} cost you {paid}",
+    "result": "{unit} of Meta spend = {value}",
+    "unusual": "This looks unusual. Check the amounts before you save.",
+    "waiting": "Fill in the amounts to see what each unit really costs you.",
+    "from": "From",
+    "from_hint": "Spend from this day on is counted at this cost. Earlier days keep theirs.",
+    "history": "Real costs set",
+    "history_empty": "None yet: each {currency} is counted at Meta's price or at your exchange rate.",
+    "line": "From {date}: {unit} = {value}",
+    "remove": "Remove",
+    "remove_title": "Remove this real cost?",
+    "remove_body": "Spend from its day on is counted at the real cost before it, or at Meta's price.",
+    "removed": "Real cost removed",
+    "saved": "Real cost saved: {name}'s spend now counts at it",
+    "save": "Save the real cost",
+    "set": "Set the real cost",
+    "change": "Change",
+    "row": "Real cost: {unit} = {value}, since {date}",
+    "row_meta_price": "Counted at Meta's price: 1 DA = 1 DA",
+    "row_exchange_rate": "Counted at your {currency} exchange rate"
   }
 }

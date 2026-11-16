@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { addOrder, adsOfUnfollowedAccounts, buildAdsReport, type RegionFact, centimesPerUnit, deliveryCostOf, derive, emptyMetrics, mergeMetrics, outcomeOf, wasConfirmed, type OrderFact, type RateFact, type ReportFacts, type SpendFact } from "./report";
+import { accountRateOn, addOrder, adsOfUnfollowedAccounts, buildAdsReport, spendInDinars, type AccountRateFact, type RegionFact, centimesPerUnit, deliveryCostOf, derive, emptyMetrics, mergeMetrics, outcomeOf, wasConfirmed, type OrderFact, type RateFact, type ReportFacts, type SpendFact } from "./report";
 
 const spend = (over: Partial<SpendFact> = {}): SpendFact => ({
   adId: "a1", adsetId: "s1", campaignId: "c1", accountId: "acc", day: "2026-11-10", currency: "DZD", spendMicros: 0, impressions: 0, linkClicks: 0,
@@ -153,7 +153,54 @@ describe("buildAdsReport tracking health", () => {
         adOrdersWithoutAdId: 4,
       }),
     );
-    expect(report.tracking).toEqual({ activeAdsWithoutTemplate: { count: 1, names: ["a1"] }, adOrdersWithoutAdId: 4, accountsWithErrors: 1, ordersFromUnfollowedAccounts: 0 });
+    expect(report.tracking).toEqual({ activeAdsWithoutTemplate: { count: 1, names: ["a1"] }, adOrdersWithoutAdId: 4, accountsWithErrors: 1, ordersFromUnfollowedAccounts: 0, accountsAtMetaPrice: [] });
+  });
+});
+
+describe("an ad account's Real Cost", () => {
+  // Meta charged 1,000 DZD; the card was charged 6.69 EUR (6.63 at 150.854 DZD + 0.06 fee); each euro cost 280 DA: 1,873.20 DA.
+  const topUp: AccountRateFact = { accountId: "dz", validFrom: "2026-11-16", chargedMicros: 1_000_000_000, paidCentimes: 187_320 };
+  const usdRates: RateFact[] = [{ currency: "USD", centimesPerUnit: 25_000, validFrom: "2026-01-01" }];
+
+  it("prices a dinar account's spend at what its top-up really cost, from its first day on", () => {
+    expect(spendInDinars({ accountId: "dz", currency: "DZD", day: "2026-11-16", spendMicros: 1_000_000_000 }, [], [topUp])).toBeCloseTo(1_873.2, 6);
+    expect(spendInDinars({ accountId: "dz", currency: "DZD", day: "2026-11-20", spendMicros: 500_000_000 }, [], [topUp])).toBeCloseTo(936.6, 6);
+    // The day before it, and another account: dinars at face value.
+    expect(spendInDinars({ accountId: "dz", currency: "DZD", day: "2026-11-15", spendMicros: 1_000_000_000 }, [], [topUp])).toBe(1_000);
+    expect(spendInDinars({ accountId: "other", currency: "DZD", day: "2026-11-20", spendMicros: 1_000_000_000 }, [], [topUp])).toBe(1_000);
+  });
+
+  it("wins over the store's exchange rate, and a later top-up over an earlier one", () => {
+    // $20 bought at 280 DA: 5,600 DA, so $4 cost 1,120 DA, not the store's 250 a dollar.
+    const usd: AccountRateFact = { accountId: "us", validFrom: "2026-11-10", chargedMicros: 20_000_000, paidCentimes: 560_000 };
+    const later: AccountRateFact = { accountId: "us", validFrom: "2026-11-14", chargedMicros: 10_000_000, paidCentimes: 300_000 };
+    expect(spendInDinars({ accountId: "us", currency: "USD", day: "2026-11-12", spendMicros: 4_000_000 }, usdRates, [usd, later])).toBeCloseTo(1_120, 6);
+    expect(spendInDinars({ accountId: "us", currency: "USD", day: "2026-11-14", spendMicros: 4_000_000 }, usdRates, [later, usd])).toBeCloseTo(1_200, 6);
+    expect(spendInDinars({ accountId: "us", currency: "USD", day: "2026-11-09", spendMicros: 4_000_000 }, usdRates, [usd, later])).toBe(1_000);
+    expect(spendInDinars({ accountId: "us", currency: "EUR", day: "2026-11-09", spendMicros: 4_000_000 }, usdRates, [usd])).toBeNull();
+    expect(accountRateOn([usd, later], "us", "2026-11-13")).toBe(usd);
+    expect(accountRateOn([usd, later], "us", "2026-11-09")).toBeNull();
+  });
+
+  it("counts the report's spend, regions and left after ads at it, keeps Meta's own amount, and names the dinar accounts still at face value", () => {
+    const report = buildAdsReport(
+      PERIOD,
+      facts({
+        accounts: [account("acc", true), account("dz", true)],
+        accountRates: [topUp],
+        spend: [spend({ accountId: "dz", adId: "d1", day: "2026-11-16", spendMicros: 1_000_000_000 }), spend({ day: "2026-11-16", spendMicros: 300_000_000 })],
+        regions: [{ campaignId: "c1", accountId: "dz", day: "2026-11-16", currency: "DZD", wilayaId: 16, spendMicros: 1_000_000_000, impressions: 0, linkClicks: 0 }],
+        orders: [delivered({ adId: "d1", codAmount: 5_500, goodsCost: 2_000, shippingCost: 600 })],
+      }),
+    );
+    const d1 = report.ads.find((a) => a.id === "d1")!;
+    expect(d1.metrics.spendDzd).toBeCloseTo(1_873.2, 6);
+    expect(d1.metrics.spendOwn).toEqual([{ currency: "DZD", amount: 1_000 }]);
+    // 5,500 − 2,000 − 600 − 1,873.20
+    expect(d1.derived.contribution).toBeCloseTo(1_026.8, 6);
+    expect(report.totals.metrics.spendDzd).toBeCloseTo(2_173.2, 6);
+    expect(report.wilayas.find((w) => w.wilayaId === 16)!.metrics.spendDzd).toBeCloseTo(1_873.2, 6);
+    expect(report.tracking.accountsAtMetaPrice).toEqual(["acc"]);
   });
 });
 

@@ -15,7 +15,7 @@
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { getTableConfig, type SQLiteColumn, type SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { AppDb } from "../db/client";
-import { marketingAccounts, marketingConnections, marketingDaily, marketingDailyRegions, marketingObjects, marketingSyncRuns } from "../db/schema";
+import { marketingAccountRates, marketingAccounts, marketingConnections, marketingDaily, marketingDailyRegions, marketingObjects, marketingSyncRuns } from "../db/schema";
 import { MAX_BOUND_PARAMS } from "../queries/d1-limits";
 import type { AdAccount, TokenCheck } from "./meta/connect";
 import { carriesAdId } from "./meta/url-template";
@@ -459,4 +459,44 @@ export async function latestRuns(db: AppDb, accountIds: string[], perAccount = 5
     .orderBy(desc(marketingSyncRuns.startedAt))
     .limit(perAccount * Math.min(accountIds.length, 90));
   return rows;
+}
+
+const ACCOUNT_RATE_FIELDS = {
+  id: marketingAccountRates.id,
+  accountId: marketingAccountRates.accountId,
+  validFrom: marketingAccountRates.validFrom,
+  chargedMicros: marketingAccountRates.chargedMicros,
+  paidCentimes: marketingAccountRates.paidCentimes,
+  createdAt: marketingAccountRates.createdAt,
+};
+export type AccountRateRow = { id: string; accountId: string; validFrom: string; chargedMicros: number; paidCentimes: number; createdAt: string };
+
+/** Every ad account's Real Cost, each account's newest first. */
+export async function listAccountRates(db: AppDb): Promise<AccountRateRow[]> {
+  return db.select(ACCOUNT_RATE_FIELDS).from(marketingAccountRates).where(eq(marketingAccountRates.platform, PLATFORM)).orderBy(asc(marketingAccountRates.accountId), desc(marketingAccountRates.validFrom));
+}
+
+/** Sets an ad account's Real Cost from one of its days; the same account and day again replaces it. */
+export async function setAccountRate(db: AppDb, input: { accountId: string; validFrom: string; chargedMicros: number; paidCentimes: number; createdBy: string | null; now: string }): Promise<AccountRateRow> {
+  const { now, ...row } = input;
+  return (await db
+    .insert(marketingAccountRates)
+    .values({ id: crypto.randomUUID(), platform: PLATFORM, ...row, createdAt: now })
+    .onConflictDoUpdate({
+      target: [marketingAccountRates.platform, marketingAccountRates.accountId, marketingAccountRates.validFrom],
+      set: { chargedMicros: row.chargedMicros, paidCentimes: row.paidCentimes, createdBy: row.createdBy, createdAt: now },
+    })
+    .returning(ACCOUNT_RATE_FIELDS)
+    .get())!;
+}
+
+/** Removes a Real Cost entered by mistake; the days it held take the one before, or the store's rate. */
+export async function removeAccountRate(db: AppDb, accountId: string, id: string): Promise<AccountRateRow | null> {
+  return (
+    (await db
+      .delete(marketingAccountRates)
+      .where(and(eq(marketingAccountRates.platform, PLATFORM), eq(marketingAccountRates.accountId, accountId), eq(marketingAccountRates.id, id)))
+      .returning(ACCOUNT_RATE_FIELDS)
+      .get()) ?? null
+  );
 }

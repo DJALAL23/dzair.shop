@@ -81,8 +81,17 @@ What each figure means:
   carrier price counts the order's delivery fee from your shipping profile,
   and the page says it is an estimate. A cost that stays unknown is left out,
   and the page says how many parcels it concerns.
-- **Spend in another currency** is counted in dinars at the exchange rate you
-  set on the **Costs** page for that day. Without a rate, it is shown in its own
+- **Spend is counted at what it really cost you.** Set an ad account's
+  **real cost** in **Apps → Meta → Ads reporting** from one top-up on your
+  card statement: what Meta charged, what your card was charged, and what each
+  euro or dollar on the card cost you. For example, Meta charged 1,000 DA, the
+  card was charged 6.69 €, and each euro cost you 280 DA: those 1,000 DA cost
+  you 1,873.20 DA, so 1 DA of Meta spend costs 1.873 DA. From the day you
+  choose, that account's spend counts at it; earlier days keep theirs. The
+  page still shows what Meta charged, under the spend.
+- **Without a real cost**, spend in USD or EUR is counted at the exchange rate
+  you set on the **Costs** page for that day, and spend in dinars at face
+  value (the page reminds you). Without any rate, spend is shown in its own
   currency and left out of the dinar figures; Wocart never guesses a rate.
 - Synced Meta spend is counted from Meta. Use the Costs page's "Ads"
   category only for ads Wocart cannot read, or the same spend counts twice.
@@ -135,7 +144,8 @@ The same data is available from the API:
 | --- | --- |
 | `GET /api/marketing/meta/connections`, `GET /api/marketing/meta/accounts` | `meta:read` |
 | `POST`, `PATCH`, `DELETE /api/marketing/meta/connections…`, `PATCH /api/marketing/meta/accounts/{accountId}`, `POST …/sync` | `meta:manage` |
-| `GET /api/marketing/report?from=YYYY-MM-DD&to=YYYY-MM-DD` | `finance:read` |
+| `GET /api/marketing/report?from=YYYY-MM-DD&to=YYYY-MM-DD`, `GET /api/marketing/meta/real-costs` | `finance:read` |
+| `POST /api/marketing/meta/accounts/{accountId}/real-costs`, `DELETE …/real-costs/{id}` | `finance:manage` |
 
 A report covers at most 400 days. See the API reference for each response's
 fields.

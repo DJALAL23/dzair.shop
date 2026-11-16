@@ -2669,3 +2669,20 @@ export const marketingSyncRuns = sqliteTable("marketing_sync_runs", {
   errorKind: text("error_kind"),
   errorMessage: text("error_message"),
 }, (t) => [index("marketing_sync_runs_account").on(t.platform, t.accountId, t.startedAt), index("marketing_sync_runs_started").on(t.startedAt)]);
+
+/**
+ * What an ad account's spend really costs the merchant (migration 0090): one
+ * top-up as the card statement shows it, holding from its account day until
+ * the account's next row. Meta charged `chargedMicros` of the account's
+ * currency; it cost `paidCentimes` dinar centimes.
+ */
+export const marketingAccountRates = sqliteTable("marketing_account_rates", {
+  id: text("id").primaryKey(),
+  platform: text("platform", { enum: MARKETING_PLATFORMS }).notNull(),
+  accountId: text("account_id").notNull(),
+  validFrom: text("valid_from").notNull(),
+  chargedMicros: integer("charged_micros").notNull(),
+  paidCentimes: integer("paid_centimes").notNull(),
+  createdBy: text("created_by"),
+  createdAt: text("created_at").notNull(),
+}, (t) => [uniqueIndex("marketing_account_rates_from").on(t.platform, t.accountId, t.validFrom)]);

@@ -35,6 +35,15 @@ export const accountUpdateSchema = z.object({
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
+export const accountRateParams = z.object({ accountId: z.string().regex(/^\d{1,32}$/), id: z.string().min(1).max(64) });
+
+/** One top-up as the card statement shows it: what Meta charged, and what that cost in dinars. */
+export const accountRateSchema = z.object({
+  validFrom: day.openapi({ description: "The ad account's first day this Real Cost holds; earlier days keep theirs", example: "2026-11-16" }),
+  charged: z.number().positive().max(1_000_000_000).openapi({ description: "What Meta charged, in the ad account's currency", example: 1000 }),
+  paidDzd: z.number().positive().max(100_000_000_000).openapi({ description: "What it really cost, in dinars (the card's amount × what each euro or dollar cost)", example: 1873.2 }),
+});
+
 /** The report's period: store days, both included, a little over a year at most. */
 export const reportQuerySchema = z
   .object({ from: day, to: day })

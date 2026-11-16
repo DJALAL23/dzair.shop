@@ -9,7 +9,7 @@ import type { AppContext } from "@/types";
 import { defineRoute } from "@/lib/route-builder";
 import { SCOPES } from "../../../../cod-shared/rbac/scopes";
 import { MessageResponseSchema, SuccessResponseSchema } from "@/openapi/schemas";
-import { AdAccountSchema, AdsConnectionSchema, AdsReportSchema } from "@/openapi/schemas/marketing";
+import { AdAccountRealCostSchema, AdAccountSchema, AdsConnectionSchema, AdsReportSchema } from "@/openapi/schemas/marketing";
 import * as h from "./handlers";
 import * as v from "./validation";
 
@@ -103,6 +103,43 @@ const routes = [
     body: v.accountUpdateSchema,
     responses: { 200: { description: "The ad account", content: json(SuccessResponseSchema(AdAccountSchema)) } },
     handler: h.updateAccount,
+  }),
+  defineRoute({
+    method: "get",
+    path: "/meta/real-costs",
+    auth: { scope: SCOPES.FINANCE_READ },
+    tags: TAGS,
+    summary: "List what each ad account's spend really costs",
+    description: "Every ad account's Real Cost, each account's newest first.",
+    operationId: "listAdAccountRealCosts",
+    responses: { 200: { description: "The Real Costs", content: json(SuccessResponseSchema(z.array(AdAccountRealCostSchema))) } },
+    handler: h.listAccountRates,
+  }),
+  defineRoute({
+    method: "post",
+    path: "/meta/accounts/{accountId}/real-costs",
+    auth: { scope: SCOPES.FINANCE_MANAGE },
+    tags: TAGS,
+    summary: "Set what an ad account's spend really costs",
+    description:
+      "One top-up as the card statement shows it: what Meta charged, in the account's currency, and what that really cost in dinars (the card's amount × what each euro or dollar cost). From `validFrom` on, the report counts this account's spend at it, over the store's exchange rate; earlier days keep theirs. The same account and day again replaces it.",
+    operationId: "setAdAccountRealCost",
+    params: v.accountParams,
+    body: v.accountRateSchema,
+    responses: { 200: { description: "The Real Cost", content: json(SuccessResponseSchema(AdAccountRealCostSchema)) }, 404: { description: "No such ad account" } },
+    handler: h.setAccountRate,
+  }),
+  defineRoute({
+    method: "delete",
+    path: "/meta/accounts/{accountId}/real-costs/{id}",
+    auth: { scope: SCOPES.FINANCE_MANAGE },
+    tags: TAGS,
+    summary: "Remove a Real Cost entered by mistake",
+    description: "The days it held take the account's Real Cost before it, or the store's exchange rate.",
+    operationId: "removeAdAccountRealCost",
+    params: v.accountRateParams,
+    responses: { 200: { description: "Removed", content: json(MessageResponseSchema) }, 404: { description: "No such Real Cost" } },
+    handler: h.removeAccountRate,
   }),
   defineRoute({
     method: "post",
