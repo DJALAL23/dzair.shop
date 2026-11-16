@@ -36,7 +36,7 @@ Cash collected on delivered orders, minus what the delivered units cost (frozen 
 _Avoid_: Profit, net, ROI
 
 **Break-even per Order**:
-The most an order of a product can cost in ads before the product loses money on it (`cod-shared/marketing/products.ts`), from the product's own orders placed in the period, all channels: share shipped × (delivery rate × margin per delivered − return rate × cost per return). A product's ad spend is that of the ads whose link opens its page or one of its landing pages; an order of several products shares its delivery and return costs by line value. Blank until one of its parcels has ended.
+The most an order of a product can cost in ads before the product loses money on it (`cod-shared/marketing/products.ts`), from the product's own orders placed in the period, all channels: share shipped × (delivery rate × margin per delivered − return rate × cost per return), the margin being the cash collected (the parcel's COD amount, as Left After Ads counts it) minus the kept units' cost and the delivery cost. A product's ad spend is that of the ads whose link opens its page or one of its landing pages; an order of several products shares its cash by the value kept and its delivery and return costs by line value. Blank until one of its parcels has ended.
 _Avoid_: Target CPA, max CPA
 
 **Delivery Cost of a Parcel**:

@@ -14,6 +14,7 @@ import { apiAs, staff } from "@/test-utils/api";
 import { SCOPES } from "../../../cod-shared/rbac/scopes";
 import marketingRouter from "@/endpoints/marketing/routes";
 import { getMarketingTools } from "@/endpoints/marketing/ai-tools";
+import { loadLineFacts } from "../../../cod-shared/marketing/products";
 
 let d1: TestD1;
 const T = "2026-11-01T08:00:00.000Z";
@@ -185,9 +186,38 @@ describe("the ads report", () => {
   it("gives each product its break-even cost per order, from its own orders", async () => {
     const report = await november();
     expect(report.products).toHaveLength(1);
-    // Robe: 4 orders (o1, o2, o3, o6), all shipped; 3 delivered, 1 returned. Kept revenue 2,000 + 6,000 + 2,000;
-    // goods 4,600; delivery 550 + 600 + 400; return 250. M = (10,000 − 4,600 − 1,550) ÷ 3; break-even = 1 × (0.75 × M − 0.25 × 250) = 900.
-    expect(report.products[0]).toMatchObject({ name: "Robe", orders: 4, adOrders: 4, shipped: 4, delivered: 3, returned: 1, revenue: 10_000, goodsCost: 4_600, unknownCostUnits: 1, deliveryCost: 1_550, returnCost: 250, breakEven: 900, deliveryRate: 0.75 });
+    // Robe: 4 orders (o1, o2, o3, o6), all shipped; 3 delivered, 1 returned. Cash collected 5,500 + 4,200 + 3,000;
+    // goods 4,600; delivery 550 + 600 + 400; return 250. M = (12,700 − 4,600 − 1,550) ÷ 3; break-even = 1 × (0.75 × M − 0.25 × 250) = 1,575:
+    // ad A's 3,300 left after ads plus its 3,000 spend, over the 4 orders.
+    expect(report.products[0]).toMatchObject({ name: "Robe", orders: 4, adOrders: 4, shipped: 4, delivered: 3, returned: 1, revenue: 12_700, goodsCost: 4_600, unknownCostUnits: 1, deliveryCost: 1_550, returnCost: 250, breakEven: 1_575, deliveryRate: 0.75 });
+  });
+
+  it("sets each product's ad spend from its ads' links, and shows a product its ads spent on without an order", async () => {
+    await run("INSERT INTO products (id, name, handle, price, created_at, updated_at) VALUES ('robe', 'Robe', 'robe-ete', 2000, ?1, ?1), ('sac', 'Sac cuir', 'sac-cuir', 3000, ?1, ?1)", T);
+    await run("INSERT INTO landing_pages (id, slug, name, product_id, created_at, updated_at) VALUES ('lp-sac', 'sac-promo', 'Sac promo', 'sac', ?1, ?1)", T);
+    await run("UPDATE order_products SET product_id = 'robe' WHERE order_id IN ('o1', 'o2', 'o3', 'o6')");
+    // o8: a Robe order no ad brought. o5: a Robe order placed in December, outside the period.
+    await run("INSERT INTO order_products (id, order_id, product_id, product_name, quantity, price_per_unit, line_total, created_at) VALUES ('l8', 'o8', 'robe', 'Robe', 1, 2000, 2000, ?1), ('l5', 'o5', 'robe', 'Robe', 1, 2000, 2000, ?1)", T);
+    await run(
+      "UPDATE marketing_objects SET link = CASE object_id WHEN 'A' THEN 'https://shop.example/fr/products/robe-ete?utm_content=A' WHEN 'B' THEN 'https://shop.example/lp/sac-promo' ELSE 'https://shop.example/' END WHERE object_id IN ('A', 'B', 'D')",
+    );
+    try {
+      const report = await november();
+      expect(report.products[0]).toMatchObject({ orders: 5, adOrders: 4, shipped: 4 });
+      expect(await loadLineFacts(d1.db, { from: "2026-11-01", to: "2026-11-30" }, 5)).toBeNull();
+      expect(await loadLineFacts(d1.db, { from: "2026-11-01", to: "2026-11-30" }, 6)).toHaveLength(6);
+      expect(report.products.map((p: { productId: string; name: string; orders: number; spend: number | null; costPerAdOrder: number | null; breakEven: number | null }) => [p.productId, p.name, p.orders, p.spend, p.costPerAdOrder, p.breakEven])).toEqual([
+        // 5 orders, 4 shipped: c = 0.8, so 0.8 × 1,575; the ads' 3,000 over the 4 orders they brought.
+        ["robe", "Robe", 5, 3_000, 750, 1_260],
+        ["sac", "Sac cuir", 0, 2_000, null, null],
+      ]);
+    } finally {
+      await run("UPDATE marketing_objects SET link = NULL WHERE object_id IN ('A', 'B', 'D')");
+      await run("DELETE FROM order_products WHERE id IN ('l8', 'l5')");
+      await run("UPDATE order_products SET product_id = NULL WHERE order_id IN ('o1', 'o2', 'o3', 'o6')");
+      await run("DELETE FROM landing_pages WHERE id = 'lp-sac'");
+      await run("DELETE FROM products WHERE id IN ('robe', 'sac')");
+    }
   });
 
   it("gives an AI agent the same numbers, read-only", async () => {

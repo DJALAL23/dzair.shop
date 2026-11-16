@@ -7,12 +7,13 @@
  *
  *     c = shipped ÷ orders            (orders that survive confirmation)
  *     d = delivered ÷ (delivered + returned)
- *     M = margin per delivered order = (kept units' revenue − their cost − its delivery cost) ÷ delivered
+ *     M = margin per delivered order = (cash collected − kept units' cost − delivery cost) ÷ delivered
  *     R = cost per returned order    = return costs ÷ returned
  *     break-even = c × (d × M − (1 − d) × R)
  *
- * An order with several products shares its delivery and return costs by
- * line value. A product's ad spend comes from its ads' links: a landing page
+ * The cash collected is the parcel's COD amount, as the report counts it;
+ * an order with several products shares it by the value of the units kept,
+ * and its delivery and return costs by line value. A product's ad spend comes from its ads' links: a landing page
  * of the product (`/lp/<slug>`) or its page (`/products/<handle>`); an ad
  * whose link names neither is not set against a product. The rules of
  * outcome and delivery cost are report.ts's, never written twice.
@@ -53,7 +54,7 @@ export interface ProductRow {
   shipped: number;
   delivered: number;
   returned: number;
-  /** Revenue of the units kept on delivered orders, DZD. */
+  /** Cash collected on its delivered orders (the COD amount, delivery fee included), shared by the value kept, DZD. */
   revenue: number;
   goodsCost: number;
   unknownCostUnits: number;
@@ -112,6 +113,9 @@ export function buildProductRows(lines: LineFact[], spendByProduct: ReadonlyMap<
   for (const line of lines) orderTotals.set(line.orderId, (orderTotals.get(line.orderId) ?? 0) + line.lineTotal);
   const linesPerOrder = new Map<string, number>();
   for (const line of lines) linesPerOrder.set(line.orderId, (linesPerOrder.get(line.orderId) ?? 0) + 1);
+  const keptValue = (line: LineFact) => line.pricePerUnit * (line.quantity - line.returnedQuantity);
+  const keptTotals = new Map<string, number>();
+  for (const line of lines) keptTotals.set(line.orderId, (keptTotals.get(line.orderId) ?? 0) + keptValue(line));
 
   const rows = new Map<string, ProductRow & { orderIds: Set<string>; adOrderIds: Set<string>; shippedIds: Set<string>; deliveredIds: Set<string>; returnedIds: Set<string>; unknownIds: Set<string> }>();
   for (const line of lines) {
@@ -131,7 +135,8 @@ export function buildProductRows(lines: LineFact[], spendByProduct: ReadonlyMap<
     const kept = line.quantity - line.returnedQuantity;
     if (outcome === "delivered") {
       row.deliveredIds.add(line.orderId);
-      row.revenue += line.pricePerUnit * kept;
+      const keptTotal = keptTotals.get(line.orderId) ?? 0;
+      row.revenue += (line.order.codAmount ?? 0) * (keptTotal > 0 ? keptValue(line) / keptTotal : 1 / (linesPerOrder.get(line.orderId) ?? 1));
       if (line.unitCost === null) row.unknownCostUnits += kept;
       else row.goodsCost += line.unitCost * kept;
     }
@@ -171,7 +176,7 @@ export function buildProductRows(lines: LineFact[], spendByProduct: ReadonlyMap<
 }
 
 /** The period's order lines, with their order's outcome; null when there are more than MAX_PRODUCT_LINES. */
-export async function loadLineFacts(db: AppDb, period: Period): Promise<LineFact[] | null> {
+export async function loadLineFacts(db: AppDb, period: Period, maxLines = MAX_PRODUCT_LINES): Promise<LineFact[] | null> {
   const start = storeDayStart(period.from);
   const end = storeDayStart(nextStoreDay(period.to));
   const rows = await db
@@ -203,8 +208,8 @@ export async function loadLineFacts(db: AppDb, period: Period): Promise<LineFact
     .innerJoin(orders, eq(orders.id, orderProducts.orderId))
     .leftJoin(shipments, eq(shipments.orderId, orders.id))
     .where(and(gte(orders.createdAt, start), lt(orders.createdAt, end)))
-    .limit(MAX_PRODUCT_LINES + 1);
-  if (rows.length > MAX_PRODUCT_LINES) return null;
+    .limit(maxLines + 1);
+  if (rows.length > maxLines) return null;
   return rows.map((r) => ({
     orderId: r.orderId,
     productId: r.productId,

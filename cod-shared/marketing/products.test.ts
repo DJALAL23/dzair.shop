@@ -27,7 +27,7 @@ describe("breakEven", () => {
 describe("buildProductRows", () => {
   it("rebuilds the worked example from orders", () => {
     const lines = [
-      ...Array.from({ length: 9 }, (_, i) => line(`d${i}`, {}, { deliveredAt: "2026-11-12T00:00:00Z" })),
+      ...Array.from({ length: 9 }, (_, i) => line(`d${i}`, {}, { deliveredAt: "2026-11-12T00:00:00Z", codAmount: 4_900 })),
       ...Array.from({ length: 3 }, (_, i) => line(`r${i}`, {}, { returnedAt: "2026-11-14T00:00:00Z" })),
       ...Array.from({ length: 2 }, (_, i) => line(`t${i}`)),
       ...Array.from({ length: 6 }, (_, i) => line(`c${i}`, {}, { status: "cancelled", shipmentKind: null, handoffState: null })),
@@ -36,15 +36,24 @@ describe("buildProductRows", () => {
     expect(robe).toMatchObject({ productId: "robe", orders: 20, adOrders: 20, shipped: 14, delivered: 9, returned: 3, revenue: 44_100, goodsCost: 16_200, deliveryCost: 5_400, returnCost: 2_700, spend: 23_100, costPerAdOrder: 1_155, breakEven: 1_155, marginPerDelivered: 2_500, deliveryRate: 0.75 });
   });
 
-  it("shares an order's delivery cost between its products by line value", () => {
-    const delivered = { deliveredAt: "2026-11-12T00:00:00Z", shippingCost: 600 };
+  it("shares an order's cash by the value kept, and its delivery cost by line value", () => {
+    const delivered = { deliveredAt: "2026-11-12T00:00:00Z", shippingCost: 600, codAmount: 6_600 };
     const rows = buildProductRows(
       [line("o1", { productId: "robe", lineTotal: 4_000, pricePerUnit: 4_000 }, delivered), line("o1", { productId: "sac", productName: "Sac", lineTotal: 2_000, pricePerUnit: 2_000, unitCost: null }, delivered)],
       new Map(),
     );
     const of = (id: string) => rows.find((r) => r.productId === id)!;
-    expect(of("robe")).toMatchObject({ orders: 1, delivered: 1, deliveryCost: 400, revenue: 4_000, goodsCost: 1_800, spend: 0 });
-    expect(of("sac")).toMatchObject({ orders: 1, delivered: 1, deliveryCost: 200, revenue: 2_000, unknownCostUnits: 1 });
+    expect(of("robe")).toMatchObject({ orders: 1, delivered: 1, deliveryCost: 400, revenue: 4_400, goodsCost: 1_800, spend: 0 });
+    expect(of("sac")).toMatchObject({ orders: 1, delivered: 1, deliveryCost: 200, revenue: 2_200, unknownCostUnits: 1 });
+  });
+
+  it("gives a refused line none of the cash, and free lines an even share", () => {
+    const delivered = { deliveredAt: "2026-11-12T00:00:00Z", codAmount: 5_000 };
+    const refused = buildProductRows([line("o1", { productId: "robe" }, delivered), line("o1", { productId: "sac", returnedQuantity: 1 }, delivered)], new Map());
+    expect(refused.find((r) => r.productId === "robe")).toMatchObject({ revenue: 5_000 });
+    expect(refused.find((r) => r.productId === "sac")).toMatchObject({ revenue: 0, delivered: 1 });
+    const free = buildProductRows([line("o2", { productId: "robe", pricePerUnit: 0, lineTotal: 0 }, delivered), line("o2", { productId: "sac", pricePerUnit: 0, lineTotal: 0 }, delivered)], new Map());
+    expect(free.map((r) => r.revenue)).toEqual([2_500, 2_500]);
   });
 
   it("keeps a deleted product by its name, counts refused units out, and names unknown delivery costs", () => {
@@ -56,7 +65,7 @@ describe("buildProductRows", () => {
       new Map(),
     );
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ productId: null, name: "Ancienne robe", orders: 2, adOrders: 1, revenue: 4_900, goodsCost: 1_800, deliveryCost: 0, returnCost: 0, unknownDeliveryCost: 2 });
+    expect(rows[0]).toMatchObject({ productId: null, name: "Ancienne robe", orders: 2, adOrders: 1, revenue: 5_500, goodsCost: 1_800, deliveryCost: 0, returnCost: 0, unknownDeliveryCost: 2 });
   });
 
   it("shows a product its ads spent on without an order, by its name", () => {
