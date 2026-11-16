@@ -1,0 +1,150 @@
+---
+description: Read what your Meta ads spent and set it beside the orders they really brought, followed to delivery — by campaign, ad, wilaya and product, with each product's break-even cost per order.
+---
+
+# Meta ads reporting
+
+Wocart reads what your Meta ads spent and what Meta counted, and sets it
+beside your real orders: the orders each ad's click brought, followed to
+confirmation, delivery or return. It only reads. It never changes a campaign,
+a budget or an ad.
+
+This is separate from the [Meta Pixel and Conversions API](/features/meta),
+which send your orders to Meta. Reporting reads from Meta; the Pixel writes to
+it. You can use either one, or both.
+
+## Before you start
+
+You need a Meta access token that can read your ad accounts, with the
+`ads_read` permission (or `ads_management`, which includes it).
+
+A **system user's** token is the one to use: it never expires. In Meta
+Business Settings:
+
+1. **Users → System users**: add a system user (the Employee role is enough).
+2. **Assign assets**: give it your ad accounts, with permission to view
+   performance.
+3. **Generate token**: choose your app, tick `ads_read`, and copy the token.
+   Meta shows it once.
+
+A person's token works too, but it expires. Wocart shows when it will, and
+stops reading once Meta refuses it.
+
+## Connect and follow
+
+In the dashboard, open **Apps → Meta → Ads reporting**:
+
+1. Add the token under **Meta tokens**. Wocart checks it with Meta and lists
+   every ad account it opens. The token is stored on your server and never
+   sent back by the API.
+2. **Follow** the ad accounts to report on. Only followed accounts are read.
+   When you follow one, Wocart reads back 90 days by default, and up to the
+   37 months Meta keeps.
+3. Copy the **URL parameters** and paste them on every ad (Ads Manager → the
+   ad → Tracking → URL parameters):
+
+```text
+utm_source=facebook&utm_medium=paid_social&utm_campaign={{campaign.id}}&utm_term={{adset.id}}&utm_content={{ad.id}}&wc_cn={{campaign.name}}&wc_an={{ad.name}}&wc_pl={{placement}}&wc_ss={{site_source_name}}
+```
+
+Meta fills in the `{{…}}` values when someone clicks. `utm_content={{ad.id}}`
+is what ties an order to its ad. Without it, Wocart sees the ad's spend but
+can never know which orders it brought. The report names every active ad
+that lacks it.
+
+## The report
+
+**Ads** in the dashboard (it needs the `finance:read` permission) shows, for
+the orders placed in a period:
+
+| View | What it shows |
+| --- | --- |
+| Campaigns, ad sets, ads | Spend in dinars, the orders each ad's click brought, how many were confirmed, delivered and returned, the cost per delivered order, and what is left after ads |
+| Wilayas | Meta's spend in each region beside the orders from that wilaya |
+| Products | Each product's orders, its ad spend, and its break-even cost per order |
+
+What each figure means:
+
+- **Orders are counted on the day they were placed**, in Algeria's time
+  zone, and followed to their outcome. A recent period keeps improving as its
+  parcels are delivered; the page says how many of its orders have finished.
+- **Meta says** is Meta's own count of purchases, leads or conversations, as
+  Ads Manager shows it. It is shown apart, and never added to Wocart's counts.
+- **Left after ads** = cash collected on delivered orders − what the delivered
+  units cost − delivery and return fees − ad spend. Your other store costs
+  (rent, team pay) are not in it.
+- **Delivery costs** are the carrier's price on the shipment (its return fee
+  for a returned parcel), or the driver's fee. A delivered parcel without a
+  carrier price counts the order's delivery fee from your shipping profile,
+  and the page says it is an estimate. A cost that stays unknown is left out,
+  and the page says how many parcels it concerns.
+- **Spend in another currency** is counted in dinars at the exchange rate you
+  set on the **Costs** page for that day. Without a rate, it is shown in its own
+  currency and left out of the dinar figures; Wocart never guesses a rate.
+- Synced Meta spend is counted from Meta. Use the Costs page's "Ads"
+  category only for ads Wocart cannot read, or the same spend counts twice.
+
+### Break-even per product
+
+The **break-even** cost per order is the most an order of a product can cost
+in ads before the product loses money on it. It is worked out from the
+product's own orders placed in the period, from every channel:
+
+```text
+break-even = c × (d × M − (1 − d) × R)
+
+c = shipped ÷ orders                          (orders that survive confirmation)
+d = delivered ÷ (delivered + returned)        (delivery rate)
+M = (cash collected − goods − delivery) ÷ delivered
+R = return costs ÷ returned
+```
+
+A product's ad spend is the spend of the ads whose link opens the product's
+page or one of its landing pages. The page sets the ads' cost per order
+beside the break-even: under it, the product's ads pay for themselves. An
+order of several products shares its cash by the value of the units kept, and
+its delivery costs by line value.
+
+## How syncing works
+
+The hourly cron reads each followed account:
+
+- its campaigns, ad sets and ads every 6 hours;
+- yesterday and today on every run;
+- the last 28 days once a day, because Meta keeps correcting them;
+- spend by region once a day;
+- older days, 30 at a time, back to the day you asked for.
+
+A run uses at most 20 Meta calls, and stops once Meta says 75 % of any of
+its rate limits is used. A run cut short continues from where it stopped on
+the next one.
+Numbers are only written when they change.
+
+**Sync now** on an account reads it right away, at most once every two
+minutes. A refused token marks its connection broken and stops its accounts
+until you paste a new token or check it again.
+
+## API and AI agents
+
+The same data is available from the API:
+
+| Endpoint | Permission |
+| --- | --- |
+| `GET /api/marketing/meta/connections`, `GET /api/marketing/meta/accounts` | `meta:read` |
+| `POST`, `PATCH`, `DELETE /api/marketing/meta/connections…`, `PATCH /api/marketing/meta/accounts/{accountId}`, `POST …/sync` | `meta:manage` |
+| `GET /api/marketing/report?from=YYYY-MM-DD&to=YYYY-MM-DD` | `finance:read` |
+
+A report covers at most 400 days. See the API reference for each response's
+fields.
+
+The MCP tool `getAdsReport` gives an AI agent the same numbers, read-only:
+"which ad lost money last week?" See [MCP](/mcp).
+
+## Self-hosting
+
+Reporting needs the hourly cron (`"0 * * * *"`) that every cod-server
+deployment already declares. To work without a real Meta account, run the
+local fake Graph API (`npx tsx scripts/meta-fake-server.ts` in `cod-server`),
+set `META_GRAPH_URL=http://127.0.0.1:8799` in `cod-server/.dev.vars`, and
+connect the token it prints. The server ignores
+`META_GRAPH_URL` unless it is a loopback address.
