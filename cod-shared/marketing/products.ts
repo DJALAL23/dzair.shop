@@ -26,7 +26,7 @@ import { landingOf } from "../attribution/resolve";
 import { matchStorefrontPath } from "../storefront/routes";
 import { nextStoreDay, storeDayStart } from "../time/store-day";
 import { chunkIds } from "../queries/d1-limits";
-import { buildAdsReport, deliveryCostOf, loadReportFacts, outcomeOf, type AdsReport, type OrderFact, type Period } from "./report";
+import { adsOfUnfollowedAccounts, buildAdsReport, deliveryCostOf, loadReportFacts, outcomeOf, type AdsReport, type OrderFact, type Period } from "./report";
 
 /** Lines read at most for the products view; a longer period says so instead of a partial answer. */
 export const MAX_PRODUCT_LINES = 20_000;
@@ -262,9 +262,12 @@ export function spendByProduct(report: Pick<AdsReport, "ads">, landingProducts: 
 
 /** The ads report with its products view: what the dashboard shows. */
 export async function adsReportWithProducts(db: AppDb, period: Period): Promise<AdsReport> {
-  const report = buildAdsReport(period, await loadReportFacts(db, period));
-  const lines = await loadLineFacts(db, period);
-  if (lines === null) return { ...report, products: null };
+  const facts = await loadReportFacts(db, period);
+  const report = buildAdsReport(period, facts);
+  const loaded = await loadLineFacts(db, period);
+  if (loaded === null) return { ...report, products: null };
+  const outside = adsOfUnfollowedAccounts(facts);
+  const lines = loaded.map((line) => (line.fromAd && outside.has(line.order.adId) ? { ...line, fromAd: false } : line));
   const { landingProducts, productHandles } = await loadLinkTargets(db, report.ads.map((ad) => ad.link).filter((l): l is string => !!l));
   const spend = spendByProduct(report, landingProducts, productHandles);
   const sold = new Set(lines.map((l) => l.productId));

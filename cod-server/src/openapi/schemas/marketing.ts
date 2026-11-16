@@ -166,6 +166,7 @@ export const AdsReportSchema = z
         activeAdsWithoutTemplate: z.object({ count: z.number().int(), names: z.array(z.string()) }).openapi({ description: "Active ads whose URL parameters do not name the ad: their orders can never be tied" }),
         adOrdersWithoutAdId: z.number().int().openapi({ description: "Orders in the period from a Meta ad click that carried no ad id" }),
         accountsWithErrors: z.number().int(),
+        ordersFromUnfollowedAccounts: z.number().int().openapi({ description: "Orders in the period from ads of ad accounts no longer followed: left out of every number until the account is followed again" }),
       })
       .openapi({ description: "What keeps the numbers from being whole" }),
     wilayas: z

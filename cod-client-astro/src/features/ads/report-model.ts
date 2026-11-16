@@ -41,6 +41,7 @@ export type HealthItem =
   | { kind: "unknown_cost"; units: number }
   | { kind: "without_orders"; ads: number; spend: { spendDzd: number; unratedSpend: { currency: string; amount: number }[] } }
   | { kind: "unknown_ads"; orders: number }
+  | { kind: "unfollowed_orders"; orders: number }
   | { kind: "estimated_delivery"; amount: number }
   | { kind: "unknown_delivery"; parcels: number }
   | { kind: "maturing"; share: number };
@@ -69,6 +70,8 @@ export function healthOf(report: AdsReport): { fix: HealthItem[]; know: HealthIt
   const without = report.spendWithoutOrders;
   if (without.ads > 0) know.push({ kind: "without_orders", ads: without.ads, spend: { spendDzd: without.metrics.spendDzd, unratedSpend: without.metrics.unratedSpend } });
   if (report.ordersFromUnknownAds.metrics.orders > 0) know.push({ kind: "unknown_ads", orders: report.ordersFromUnknownAds.metrics.orders });
+  const unfollowed = report.tracking.ordersFromUnfollowedAccounts ?? 0;
+  if (unfollowed > 0) know.push({ kind: "unfollowed_orders", orders: unfollowed });
   if (m.estimatedDeliveryCost > 0) know.push({ kind: "estimated_delivery", amount: m.estimatedDeliveryCost });
   if (m.unknownDeliveryCost > 0) know.push({ kind: "unknown_delivery", parcels: m.unknownDeliveryCost });
   const maturity = report.totals.derived.maturity;

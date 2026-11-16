@@ -12,6 +12,11 @@
  * parcels arrive, and `maturity` says how far they have got. Spend is
  * counted on the ad account's own days in the same dates.
  *
+ * **Which accounts.** Only the followed ones. An account no longer followed
+ * keeps every day already read, but its spend, its regions and the orders
+ * its ads brought leave the report until it is followed again
+ * (`tracking.ordersFromUnfollowedAccounts` counts those orders).
+ *
  * **Money, one source each** (docs: 05 "one picture"):
  * - spend: Meta's, in the account's currency, at the merchant's own rate on
  *   that day for USD and EUR; a day without a rate is left out and named,
@@ -223,7 +228,7 @@ export interface AdsReport {
   campaigns: ReportRow[];
   adsets: ReportRow[];
   ads: ReportRow[];
-  /** Orders tied to an ad id no followed account knows (another account, or one not synced yet). */
+  /** Orders tied to an ad id no ad account Wocart has read knows (an account not connected, or not synced yet). */
   ordersFromUnknownAds: { metrics: ReportMetrics; derived: Derived };
   /** Spend on ads that brought no order Wocart could tie to them in the period. */
   spendWithoutOrders: { metrics: ReportMetrics; derived: Derived; ads: number; adsWithoutTemplate: number };
@@ -238,6 +243,8 @@ export interface AdsReport {
     adOrdersWithoutAdId: number;
     /** Followed accounts whose last sync stopped on a refusal. */
     accountsWithErrors: number;
+    /** Orders in the period from ads of accounts no longer followed: left out of every number. */
+    ordersFromUnfollowedAccounts: number;
   };
   /**
    * By wilaya, as Meta draws Algeria (the 48 of 1984): Meta's spend in the
@@ -260,8 +267,20 @@ export interface ReportFacts {
   accounts: AdsReport["accounts"];
 }
 
+/** The ads known to belong to an ad account that is not followed: their orders stay out of the report. */
+export function adsOfUnfollowedAccounts(facts: Pick<ReportFacts, "spend" | "objects" | "accounts">): Set<string> {
+  const followed = new Set(facts.accounts.filter((a) => a.followed).map((a) => a.accountId));
+  const ads = new Set<string>();
+  for (const fact of facts.spend) if (!followed.has(fact.accountId)) ads.add(fact.adId);
+  for (const [id, object] of facts.objects) if (object.level === "ad" && !followed.has(object.accountId)) ads.add(id);
+  return ads;
+}
+
 /** The report, from the facts: pure, so every number can be checked by hand. */
 export function buildAdsReport(period: Period, facts: ReportFacts, now: string = new Date().toISOString()): AdsReport {
+  const followedAccounts = new Set(facts.accounts.filter((a) => a.followed).map((a) => a.accountId));
+  const outside = adsOfUnfollowedAccounts(facts);
+  const orders = facts.orders.filter((o) => !outside.has(o.adId));
   const byAd = new Map<string, ReportMetrics>();
   const parents = new Map<string, { adsetId: string; campaignId: string; accountId: string }>();
   const metricsOf = (adId: string) => {
@@ -270,11 +289,12 @@ export function buildAdsReport(period: Period, facts: ReportFacts, now: string =
     return m;
   };
   for (const fact of facts.spend) {
+    if (!followedAccounts.has(fact.accountId)) continue;
     addSpend(metricsOf(fact.adId), fact, facts.rates);
     parents.set(fact.adId, { adsetId: fact.adsetId, campaignId: fact.campaignId, accountId: fact.accountId });
   }
   const unknown = emptyMetrics();
-  for (const order of facts.orders) {
+  for (const order of orders) {
     const known = parents.has(order.adId) || facts.objects.get(order.adId)?.level === "ad";
     addOrder(known ? metricsOf(order.adId) : unknown, order);
   }
@@ -354,20 +374,21 @@ export function buildAdsReport(period: Period, facts: ReportFacts, now: string =
     return m;
   };
   for (const region of facts.regions ?? []) {
+    if (!followedAccounts.has(region.accountId)) continue;
     addSpend(wilayaMetrics(region.wilayaId), { ...region, adId: "", adsetId: "", landingPageViews: 0, videoPlays: 0, video3sViews: 0, videoThruplays: 0, purchases: 0, purchaseValueMicros: 0, leads: 0, messagingStarted: 0 }, facts.rates);
   }
-  for (const order of facts.orders) addOrder(wilayaMetrics(order.wilayaId === null ? null : historicWilaya(order.wilayaId)), order);
+  for (const order of orders) addOrder(wilayaMetrics(order.wilayaId === null ? null : historicWilaya(order.wilayaId)), order);
   const wilayas = [...byWilaya]
     .filter(([, m]) => !empty(m))
     .map(([wilayaId, metrics]) => ({ wilayaId, metrics, derived: derive(metrics) }))
     .sort((a, b) => b.metrics.spendDzd - a.metrics.spendDzd || b.metrics.orders - a.metrics.orders || (a.wilayaId ?? 99) - (b.wilayaId ?? 99));
 
-  const followedAccounts = new Set(facts.accounts.filter((a) => a.followed).map((a) => a.accountId));
   const untemplated = [...facts.objects.values()].filter((o) => o.level === "ad" && o.effectiveStatus === "ACTIVE" && o.carriesAdId === false && followedAccounts.has(o.accountId));
   const tracking = {
     activeAdsWithoutTemplate: { count: untemplated.length, names: untemplated.slice(0, 10).map((o) => displayName(o.name)) },
     adOrdersWithoutAdId: facts.adOrdersWithoutAdId ?? 0,
     accountsWithErrors: facts.accounts.filter((a) => a.followed && a.errorKind).length,
+    ordersFromUnfollowedAccounts: facts.orders.length - orders.length,
   };
 
   const bySpend = (a: ReportRow, b: ReportRow) => b.metrics.spendDzd - a.metrics.spendDzd || b.metrics.orders - a.metrics.orders || a.id.localeCompare(b.id);

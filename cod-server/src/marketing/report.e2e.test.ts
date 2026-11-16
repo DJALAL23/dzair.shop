@@ -232,8 +232,39 @@ describe("the ads report", () => {
   it("says what keeps the numbers from being whole", async () => {
     await run("UPDATE marketing_objects SET effective_status = 'ACTIVE' WHERE object_id IN ('A', 'B')");
     const report = await november();
-    expect(report.tracking).toEqual({ activeAdsWithoutTemplate: { count: 1, names: ["Old post"] }, adOrdersWithoutAdId: 1, accountsWithErrors: 0 });
+    expect(report.tracking).toEqual({ activeAdsWithoutTemplate: { count: 1, names: ["Old post"] }, adOrdersWithoutAdId: 1, accountsWithErrors: 0, ordersFromUnfollowedAccounts: 0 });
     await run("UPDATE marketing_objects SET effective_status = NULL WHERE object_id IN ('A', 'B')");
+  });
+
+  it("leaves out an ad account the merchant stopped following, and keeps what was read for when it is followed again", async () => {
+    await run("INSERT INTO products (id, name, handle, price, created_at, updated_at) VALUES ('robe', 'Robe', 'robe-ete', 2000, ?1, ?1)", T);
+    await run("UPDATE order_products SET product_id = 'robe' WHERE order_id IN ('o1', 'o2', 'o3', 'o6')");
+    try {
+      await run("UPDATE marketing_accounts SET followed = 0 WHERE account_id = 'usd'");
+      const report = await november();
+      expect(report.ads.map((row: { id: string }) => row.id).sort()).toEqual(["B", "D"]);
+      expect(report.campaigns.map((row: { id: string }) => row.id).sort()).toEqual(["c2", "c3"]);
+      // A's five November orders leave with it; o7's ad is known to no account and stays.
+      expect(report.totals.metrics).toMatchObject({ spendDzd: 2_000, orders: 1 });
+      expect(report.ordersFromUnknownAds.metrics.orders).toBe(1);
+      expect(report.tracking.ordersFromUnfollowedAccounts).toBe(5);
+      expect(report.wilayas.map((w: { wilayaId: number | null; metrics: { spendDzd: number; orders: number } }) => [w.wilayaId, w.metrics.spendDzd, w.metrics.orders])).toEqual([[16, 0, 1]]);
+      expect(report.products[0]).toMatchObject({ productId: "robe", orders: 4, adOrders: 0 });
+      const kept = await d1.raw.prepare("SELECT COUNT(*) AS n FROM marketing_daily WHERE account_id = 'usd'").first<{ n: number }>();
+      expect(kept?.n).toBe(3);
+      const agent = await (getMarketingTools(d1.db).getAdsReport as unknown as { execute: (args: unknown) => Promise<any> }).execute({ from: "2026-11-01", to: "2026-11-30", level: "ad" });
+      expect(agent.rows.map((row: { id: string }) => row.id)).not.toContain("A");
+
+      await run("UPDATE marketing_accounts SET followed = 1 WHERE account_id = 'usd'");
+      const again = await november();
+      expect(again.ads.find((row: { id: string }) => row.id === "A").metrics).toMatchObject({ spendDzd: 3_000, orders: 5 });
+      expect(again.tracking.ordersFromUnfollowedAccounts).toBe(0);
+      expect(again.products[0]).toMatchObject({ adOrders: 4 });
+    } finally {
+      await run("UPDATE marketing_accounts SET followed = 1 WHERE account_id = 'usd'");
+      await run("UPDATE order_products SET product_id = NULL WHERE order_id IN ('o1', 'o2', 'o3', 'o6')");
+      await run("DELETE FROM products WHERE id = 'robe'");
+    }
   });
 
   it("is read with finance:read only, over a sane period", async () => {

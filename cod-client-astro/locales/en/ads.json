@@ -23,7 +23,7 @@
     "rename": "Rename",
     "remove": "Remove",
     "remove_title": "Remove this token?",
-    "remove_body": "Its ad accounts stop being followed. Everything already read is kept.",
+    "remove_body": "Its ad accounts stop being followed and leave the Ads page. Everything already read is kept.",
     "personal_hint": "A personal token stops working after a while. A system user's token never does: see how to make one when you connect."
   },
   "sheet": {
@@ -131,7 +131,7 @@
     "removed": "Token removed",
     "checked": "Checked with Meta",
     "followed": "Following {name}: its first numbers arrive in a few minutes",
-    "unfollowed": "No longer following {name}",
+    "unfollowed": "No longer following {name}: it leaves the Ads page. What was read is kept and comes back if you follow it again.",
     "sync_started": "Sync started"
   },
   "page": {
@@ -149,6 +149,10 @@
       "12m": "12 months"
     },
     "dates": "Orders placed {from} – {to}",
+    "accounts": "Ad accounts: {names}",
+    "accounts_label": "Which ad accounts",
+    "accounts_tip": "This page counts only the ad accounts you follow. An account you stop following keeps what was already read, and it comes back here as soon as you follow it again.",
+    "change_accounts": "Change",
     "no_access": "You need permission to see finance to see the ads report.",
     "load_error": "The report could not be loaded.",
     "empty_title": "See what your ads really bring",
@@ -216,9 +220,12 @@
     "without_orders_title_one": "{count} ad spent {amount} without bringing an order",
     "without_orders_title_other": "{count} ads spent {amount} without bringing an order",
     "without_orders_body": "No order placed in this period came from a click on them.",
-    "unknown_ads_title_one": "{count} order came from an ad account you do not follow",
-    "unknown_ads_title_other": "{count} orders came from ad accounts you do not follow",
-    "unknown_ads_body": "Follow those ad accounts to count their spend too.",
+    "unknown_ads_title_one": "{count} order came from an ad Wocart has not read",
+    "unknown_ads_title_other": "{count} orders came from ads Wocart has not read",
+    "unknown_ads_body": "Their ad account is not connected yet, or its first sync has not finished. Connect it and follow it to count its spend too.",
+    "unfollowed_title_one": "{count} order came from an ad account you stopped following",
+    "unfollowed_title_other": "{count} orders came from ad accounts you stopped following",
+    "unfollowed_body": "They are left out of this page, with that account's spend. Follow the account again to count them.",
     "estimated_title": "{amount} of delivery costs are estimates",
     "estimated_body": "The carrier gave no price for those parcels, so your shipping profile's price is used.",
     "unknown_delivery_title_one": "{count} parcel has no delivery cost",

@@ -109,6 +109,7 @@ function Gated() {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <Tabs<PeriodKey> label={t("page.period")} value={period} onChange={setPeriod} items={PERIODS.map((key) => ({ key, label: t(`page.periods.${key}`) }))} />
           <span className="text-xs text-muted-foreground">{t("page.dates", { from: formatStoreDay(days.from, locale), to: formatStoreDay(days.to, locale) })}</span>
+          {ready && <ShownAccounts names={followed.map((a) => a.name)} />}
           {ready && health && <HealthButton fix={health.fix.length} onOpen={() => setHealthOpen(true)} />}
         </div>
 
@@ -184,6 +185,24 @@ function Gated() {
       </div>
       {healthOpen && health && <HealthPanel health={health} onClose={() => setHealthOpen(false)} />}
     </DashboardPage>
+  );
+}
+
+/** The ad accounts the page counts: the followed ones, with the way to change them. */
+function ShownAccounts({ names }: { names: string[] }) {
+  const t = useT("ads");
+  const locale = useLocale();
+  const list = new Intl.ListFormat(locale, { style: "short", type: "conjunction" }).format(names);
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+      <span className="truncate max-w-64" title={list}>
+        {t("page.accounts", { names: list })}
+      </span>
+      <InfoTip label={t("page.accounts_label")}>{t("page.accounts_tip")}</InfoTip>
+      <a href="/apps/meta?tab=ads" className="shrink-0 font-medium text-foreground underline-offset-4 hover:underline">
+        {t("page.change_accounts")}
+      </a>
+    </span>
   );
 }
 
@@ -679,6 +698,8 @@ function HealthPanel({ health, onClose }: { health: ReturnType<typeof healthOf>;
         return { title: t("health.without_orders_title", { count: entry.ads, amount: formatSpend(entry.spend, locale) }), body: t("health.without_orders_body") };
       case "unknown_ads":
         return { title: t("health.unknown_ads_title", { count: entry.orders }), body: t("health.unknown_ads_body"), action: accounts };
+      case "unfollowed_orders":
+        return { title: t("health.unfollowed_title", { count: entry.orders }), body: t("health.unfollowed_body"), action: accounts };
       case "estimated_delivery":
         return { title: t("health.estimated_title", { amount: formatDinars(entry.amount, locale) }), body: t("health.estimated_body") };
       case "unknown_delivery":

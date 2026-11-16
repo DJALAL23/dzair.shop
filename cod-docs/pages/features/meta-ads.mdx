@@ -37,9 +37,12 @@ In the dashboard, open **Apps → Meta → Ads reporting**:
 1. Add the token under **Meta tokens**. Wocart checks it with Meta and lists
    every ad account it opens. The token is stored on your server and never
    sent back by the API.
-2. **Follow** the ad accounts to report on. Only followed accounts are read.
-   When you follow one, Wocart reads back 90 days by default, and up to the
-   37 months Meta keeps.
+2. **Follow** the ad accounts to report on. Only followed accounts are read
+   and counted. When you follow one, Wocart reads back 90 days by default, and
+   up to the 37 months Meta keeps. When you stop following one, Wocart stops
+   reading it and the report leaves it out, with the orders its ads brought;
+   the days already read are kept, so following it again brings them back
+   without reading them again.
 3. Copy the **URL parameters** and paste them on every ad (Ads Manager → the
    ad → Tracking → URL parameters):
 

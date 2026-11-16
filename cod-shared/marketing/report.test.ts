@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { addOrder, buildAdsReport, type RegionFact, centimesPerUnit, deliveryCostOf, derive, emptyMetrics, mergeMetrics, outcomeOf, wasConfirmed, type OrderFact, type RateFact, type ReportFacts, type SpendFact } from "./report";
+import { addOrder, adsOfUnfollowedAccounts, buildAdsReport, type RegionFact, centimesPerUnit, deliveryCostOf, derive, emptyMetrics, mergeMetrics, outcomeOf, wasConfirmed, type OrderFact, type RateFact, type ReportFacts, type SpendFact } from "./report";
 
 const spend = (over: Partial<SpendFact> = {}): SpendFact => ({
   adId: "a1", adsetId: "s1", campaignId: "c1", accountId: "acc", day: "2026-11-10", currency: "DZD", spendMicros: 0, impressions: 0, linkClicks: 0,
@@ -16,7 +16,8 @@ const delivered = (over: Partial<OrderFact> = {}) =>
   order({ status: "ready", confirmedAt: "2026-11-10T10:00:00Z", shipmentKind: "carrier", handoffState: "accepted", deliveredAt: "2026-11-13T10:00:00Z", codAmount: 5_500, shippingCost: 550, returnFee: 250, goodsCost: 1_800, ...over });
 const returned = (over: Partial<OrderFact> = {}) => delivered({ returnedAt: "2026-11-16T10:00:00Z", deliveredAt: null, ...over });
 
-const facts = (over: Partial<ReportFacts> = {}): ReportFacts => ({ spend: [], orders: [], rates: [], objects: new Map(), accounts: [], ...over });
+const account = (accountId: string, followed: boolean) => ({ accountId, name: accountId, currency: "DZD", timezoneName: "Africa/Algiers", followed });
+const facts = (over: Partial<ReportFacts> = {}): ReportFacts => ({ spend: [], orders: [], rates: [], objects: new Map(), accounts: [account("acc", true)], ...over });
 const PERIOD = { from: "2026-11-01", to: "2026-11-30" };
 
 describe("outcomeOf and wasConfirmed", () => {
@@ -152,7 +153,43 @@ describe("buildAdsReport tracking health", () => {
         adOrdersWithoutAdId: 4,
       }),
     );
-    expect(report.tracking).toEqual({ activeAdsWithoutTemplate: { count: 1, names: ["a1"] }, adOrdersWithoutAdId: 4, accountsWithErrors: 1 });
+    expect(report.tracking).toEqual({ activeAdsWithoutTemplate: { count: 1, names: ["a1"] }, adOrdersWithoutAdId: 4, accountsWithErrors: 1, ordersFromUnfollowedAccounts: 0 });
+  });
+});
+
+describe("buildAdsReport counts only the followed ad accounts", () => {
+  const ad = (accountId: string) => ({ level: "ad", name: accountId, campaignId: `c-${accountId}`, adsetId: `s-${accountId}`, accountId, effectiveStatus: "PAUSED", thumbnailUrl: null, thumbnailExpiresAt: null, carriesAdId: true });
+  const kept = (followed: boolean) =>
+    facts({
+      accounts: [account("acc", true), account("old", followed)],
+      objects: new Map([["quiet", ad("old")], ["c-old", { ...ad("old"), level: "campaign" }]]),
+      spend: [spend({ spendMicros: 2_000_000_000, impressions: 100 }), spend({ adId: "b1", adsetId: "s-old", campaignId: "c-old", accountId: "old", spendMicros: 7_000_000_000, impressions: 900 })],
+      regions: [{ campaignId: "c1", accountId: "acc", day: "2026-11-10", currency: "DZD", wilayaId: 16, spendMicros: 2_000_000_000, impressions: 100, linkClicks: 0 }, { campaignId: "c-old", accountId: "old", day: "2026-11-10", currency: "DZD", wilayaId: 31, spendMicros: 7_000_000_000, impressions: 900, linkClicks: 0 }],
+      orders: [delivered({ orderId: "o1" }), delivered({ orderId: "o2", adId: "b1", wilayaId: 31 }), delivered({ orderId: "o3", adId: "quiet", wilayaId: 31 }), delivered({ orderId: "o4", adId: "nobody" })],
+    });
+
+  it("leaves out an account no longer followed: its spend, its regions and its ads' orders, which it counts", () => {
+    const report = buildAdsReport(PERIOD, kept(false));
+    expect(report.totals.metrics).toMatchObject({ spendDzd: 2_000, impressions: 100, orders: 2 });
+    expect(report.ads.map((a) => a.id)).toEqual(["a1"]);
+    expect(report.campaigns.map((c) => c.id)).toEqual(["c1"]);
+    expect(report.adsets.map((s) => s.id)).toEqual(["s1"]);
+    expect(report.wilayas.map((w) => [w.wilayaId, w.metrics.spendDzd, w.metrics.orders])).toEqual([[16, 2_000, 2]]);
+    expect(report.ordersFromUnknownAds.metrics.orders).toBe(1);
+    expect(report.tracking.ordersFromUnfollowedAccounts).toBe(2);
+  });
+
+  it("counts it all again once the account is followed again", () => {
+    const report = buildAdsReport(PERIOD, kept(true));
+    expect(report.totals.metrics).toMatchObject({ spendDzd: 9_000, impressions: 1_000, orders: 4 });
+    expect(report.ads.map((a) => a.id).sort()).toEqual(["a1", "b1", "quiet"]);
+    expect(report.wilayas.find((w) => w.wilayaId === 31)!.metrics).toMatchObject({ spendDzd: 7_000, orders: 2 });
+    expect(report.tracking.ordersFromUnfollowedAccounts).toBe(0);
+  });
+
+  it("knows an unfollowed account's ads by their spend and by the ads read", () => {
+    expect([...adsOfUnfollowedAccounts(kept(false))].sort()).toEqual(["b1", "quiet"]);
+    expect(adsOfUnfollowedAccounts(kept(true)).size).toBe(0);
   });
 });
 

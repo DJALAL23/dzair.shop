@@ -23,7 +23,7 @@
     "rename": "Renommer",
     "remove": "Retirer",
     "remove_title": "Retirer ce jeton ?",
-    "remove_body": "Ses comptes publicitaires ne sont plus suivis. Tout ce qui a déjà été lu est conservé.",
+    "remove_body": "Ses comptes publicitaires ne sont plus suivis et quittent la page Publicités. Tout ce qui a déjà été lu est conservé.",
     "personal_hint": "Un jeton personnel cesse de fonctionner au bout d'un moment. Celui d'un utilisateur système, jamais : voyez comment en créer un en vous connectant."
   },
   "sheet": {
@@ -133,7 +133,7 @@
     "removed": "Jeton retiré",
     "checked": "Vérifié auprès de Meta",
     "followed": "{name} est suivi : ses premiers chiffres arrivent dans quelques minutes",
-    "unfollowed": "{name} n'est plus suivi",
+    "unfollowed": "{name} n'est plus suivi : il quitte la page Publicités. Ce qui a été lu est conservé et revient si vous le suivez à nouveau.",
     "sync_started": "Synchronisation lancée"
   },
   "page": {
@@ -151,6 +151,10 @@
       "12m": "12 mois"
     },
     "dates": "Commandes passées du {from} au {to}",
+    "accounts": "Comptes publicitaires : {names}",
+    "accounts_label": "Quels comptes publicitaires",
+    "accounts_tip": "Cette page ne compte que les comptes publicitaires que vous suivez. Un compte que vous ne suivez plus garde ce qui a déjà été lu, et revient ici dès que vous le suivez à nouveau.",
+    "change_accounts": "Modifier",
     "no_access": "Il faut la permission de voir les finances pour voir le rapport publicitaire.",
     "load_error": "Le rapport n'a pas pu être chargé.",
     "empty_title": "Voyez ce que vos publicités rapportent vraiment",
@@ -227,10 +231,14 @@
     "without_orders_title_many": "{count} de publicités ont dépensé {amount} sans apporter de commande",
     "without_orders_title_other": "{count} publicités ont dépensé {amount} sans apporter de commande",
     "without_orders_body": "Aucune commande de la période n'est venue d'un clic sur elles.",
-    "unknown_ads_title_one": "{count} commande vient d'un compte publicitaire que vous ne suivez pas",
-    "unknown_ads_title_many": "{count} de commandes viennent de comptes publicitaires que vous ne suivez pas",
-    "unknown_ads_title_other": "{count} commandes viennent de comptes publicitaires que vous ne suivez pas",
-    "unknown_ads_body": "Suivez ces comptes publicitaires pour compter aussi leurs dépenses.",
+    "unknown_ads_title_one": "{count} commande vient d'une publicité que Wocart n'a pas lue",
+    "unknown_ads_title_many": "{count} de commandes viennent de publicités que Wocart n'a pas lues",
+    "unknown_ads_title_other": "{count} commandes viennent de publicités que Wocart n'a pas lues",
+    "unknown_ads_body": "Leur compte publicitaire n'est pas encore connecté, ou sa première synchronisation n'est pas terminée. Connectez-le et suivez-le pour compter aussi ses dépenses.",
+    "unfollowed_title_one": "{count} commande vient d'un compte publicitaire que vous ne suivez plus",
+    "unfollowed_title_many": "{count} de commandes viennent de comptes publicitaires que vous ne suivez plus",
+    "unfollowed_title_other": "{count} commandes viennent de comptes publicitaires que vous ne suivez plus",
+    "unfollowed_body": "Elles sont exclues de cette page, avec les dépenses de ce compte. Suivez à nouveau le compte pour les compter.",
     "estimated_title": "{amount} de frais de livraison sont estimés",
     "estimated_body": "Le transporteur n'a pas donné de prix pour ces colis : le prix de votre profil d'expédition est utilisé.",
     "unknown_delivery_title_one": "{count} colis sans coût de livraison",

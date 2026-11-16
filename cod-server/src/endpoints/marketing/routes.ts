@@ -97,7 +97,7 @@ const routes = [
     tags: TAGS,
     summary: "Follow an ad account, or stop following it",
     description:
-      "Following reads its history back `backfillDays` (90 by default, as far as Meta keeps: about 37 months) and starts its first sync at once; the hourly schedule keeps it current. Stopping keeps every day already read.",
+      "Following reads its history back `backfillDays` (90 by default, as far as Meta keeps: about 37 months) and starts its first sync at once; the hourly schedule keeps it current. Stopping keeps every day already read, but the report leaves the account out until it is followed again.",
     operationId: "updateAdAccount",
     params: v.accountParams,
     body: v.accountUpdateSchema,
@@ -123,7 +123,7 @@ const routes = [
     tags: TAGS,
     summary: "The ads report",
     description:
-      "Each ad's spend (Meta, on the ad account's days, in dinars at the merchant's own rate) beside the orders placed in the period (Algeria store days) that its click brought, and what became of them: confirmed, delivered, returned, collected, goods, delivery costs and the contribution. \"Meta says\" counts are Meta's own and never added to Wocart's. Spend that cannot be counted in dinars is named in `unratedSpend`, never guessed.",
+      "Each ad's spend (Meta, on the ad account's days, in dinars at the merchant's own rate) beside the orders placed in the period (Algeria store days) that its click brought, and what became of them: confirmed, delivered, returned, collected, goods, delivery costs and the contribution. \"Meta says\" counts are Meta's own and never added to Wocart's. Spend that cannot be counted in dinars is named in `unratedSpend`, never guessed. Only followed ad accounts are counted; the orders their ads brought from accounts no longer followed are left out and counted in `tracking.ordersFromUnfollowedAccounts`.",
     operationId: "getAdsReport",
     query: v.reportQuerySchema,
     responses: { 200: { description: "The report", content: json(SuccessResponseSchema(AdsReportSchema)) } },
