@@ -233,7 +233,7 @@ describe("the ads report", () => {
   it("says what keeps the numbers from being whole", async () => {
     await run("UPDATE marketing_objects SET effective_status = 'ACTIVE' WHERE object_id IN ('A', 'B')");
     const report = await november();
-    expect(report.tracking).toEqual({ activeAdsWithoutTemplate: { count: 1, names: ["Old post"] }, adOrdersWithoutAdId: 1, accountsWithErrors: 0, ordersFromUnfollowedAccounts: 0, accountsAtMetaPrice: ["dzd"] });
+    expect(report.tracking).toEqual({ activeAdsWithoutTemplate: { count: 1, names: ["Old post"] }, adOrdersWithoutAdId: 1, accountsWithErrors: 0, ordersFromUnfollowedAccounts: 0, accountsAtMetaPrice: ["dzd"], repeatOrders: 0 });
     await run("UPDATE marketing_objects SET effective_status = NULL WHERE object_id IN ('A', 'B')");
   });
 
@@ -324,6 +324,22 @@ describe("the ads report", () => {
       await run("DELETE FROM marketing_objects WHERE account_id = '777'");
       await run("DELETE FROM marketing_accounts WHERE account_id = '777'");
     }
+  });
+
+  it("names the open orders that repeat a customer's purchase of the day before", async () => {
+    const shopperPlaced = (orderId: string, at: string) =>
+      run("INSERT INTO business_events (id, type, version, subject_type, subject_id, order_id, actor_kind, origin, occurred_at, recorded_at, data) VALUES (?, 'order.created', 1, 'order', ?, ?, 'shopper', 'storefront', ?, ?, '{}')", `e-${orderId}`, orderId, orderId, at, at);
+    const sold = (id: string, orderId: string) => run("INSERT INTO order_products (id, order_id, product_id, product_name, quantity, price_per_unit, line_total, created_at) VALUES (?, ?, 'stand', 'Stand', 1, 7500, 7500, ?)", id, orderId, T);
+    await run("INSERT INTO products (id, name, handle, sku, price, has_variants, inventory, low_stock_threshold, track_inventory, status, visibility, show_in_store, created_at, updated_at) VALUES ('stand', 'Stand', 'stand', 'STAND', 7500, 0, 10, 1, 0, 'ACTIVE', 1, 1, ?, ?)", T, T);
+    for (const [id, at, status] of [["r1", "2026-12-17T09:16:39.770Z", "new"], ["r2", "2026-12-17T09:17:59.000Z", "new"], ["r3", "2026-12-17T10:05:19.217Z", "cancelled"]] as const) {
+      await placed(id, at, { status });
+      await tied(id, "A");
+      await sold(`l-${id}`, id);
+      await shopperPlaced(id, at);
+    }
+    const december = await finance().get("/api/marketing/report?from=2026-12-01&to=2026-12-31");
+    expect(december.body.data.tracking.repeatOrders).toBe(1);
+    expect(december.body.data.totals.metrics.orders).toBe(4);
   });
 
   it("reads the period's orders and lines through indexes, never every order the store had", async () => {

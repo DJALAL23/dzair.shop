@@ -240,7 +240,11 @@
     "ok_rates": "Every currency spent has an exchange rate",
     "ok_templates": "Every active ad carries its URL parameters",
     "ok_ad_orders": "Every order from a Meta ad names its ad",
-    "ok_sync": "Every followed ad account is syncing"
+    "ok_sync": "Every followed ad account is syncing",
+    "repeat_title_one": "{count} repeat order to check",
+    "repeat_title_other": "{count} repeat orders to check",
+    "repeat_body": "The same phone ordered the same product again within 24 hours: a duplicate, or a second real order. They count as orders until your team cancels the duplicates. Meta was told of the first order only.",
+    "repeat_open": "See these orders"
   },
   "table": {
     "level": "Level",

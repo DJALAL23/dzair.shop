@@ -180,6 +180,7 @@ export const AdsReportSchema = z
         accountsWithErrors: z.number().int(),
         ordersFromUnfollowedAccounts: z.number().int().openapi({ description: "Orders in the period from ads of ad accounts no longer followed: left out of every number until the account is followed again" }),
         accountsAtMetaPrice: z.array(z.string()).openapi({ description: "Followed dinar ad accounts whose spend in the period is counted at face value: no Real Cost was set for those days" }),
+        repeatOrders: z.number().int().openapi({ description: "Open orders from ads that repeat the same customer's order of the same product placed within the 24 hours before: a duplicate, or a second real order, until the team calls. Meta was told of the first one only" }),
       })
       .openapi({ description: "What keeps the numbers from being whole" }),
     wilayas: z

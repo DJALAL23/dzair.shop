@@ -43,6 +43,7 @@ export { derive, emptyMetrics, mergeMetrics, type Derived, type Money, type Repo
 import { nextStoreDay, storeDayStart } from "../time/store-day";
 import { displayName } from "./meta/entities";
 import { historicWilaya } from "./meta/regions";
+import { earlierPurchaseSql } from "../orders/repeats";
 
 export interface Period {
   /** First and last store day (and ad-account day), both included. */
@@ -93,6 +94,8 @@ export interface OrderFact {
   unknownCostUnits: number;
   /** The order's wilaya (69-wilaya map), null when it has none. */
   wilayaId: number | null;
+  /** The earlier order of the same customer this one repeats (orders/repeats.ts); null or absent when it is none. */
+  repeatOf?: string | null;
 }
 
 /** A campaign's spend in one of Meta's regions on one day; `wilayaId` is the 1984 wilaya, null when Meta could not place it. */
@@ -272,6 +275,8 @@ export interface AdsReport {
     ordersFromUnfollowedAccounts: number;
     /** Followed dinar accounts whose spend in the period is counted at face value: no Real Cost was entered for those days. */
     accountsAtMetaPrice: string[];
+    /** Open orders from ads that repeat the same customer's order of the same product within the 24 hours before: a duplicate, or a second real order, until the team calls. */
+    repeatOrders: number;
   };
   /**
    * By wilaya, as Meta draws Algeria (the 48 of 1984): Meta's spend in the
@@ -422,6 +427,7 @@ export function buildAdsReport(period: Period, facts: ReportFacts, now: string =
     accountsWithErrors: facts.accounts.filter((a) => a.followed && a.errorKind).length,
     ordersFromUnfollowedAccounts: facts.orders.length - orders.length,
     accountsAtMetaPrice: facts.accounts.filter((a) => atMetaPrice.has(a.accountId)).map((a) => a.name).sort((a, b) => a.localeCompare(b)),
+    repeatOrders: orders.filter((o) => o.repeatOf && o.status !== "cancelled").length,
   };
 
   const bySpend = (a: ReportRow, b: ReportRow) => b.metrics.spendDzd - a.metrics.spendDzd || b.metrics.orders - a.metrics.orders || a.id.localeCompare(b.id);
@@ -496,6 +502,7 @@ export async function loadReportFacts(db: AppDb, period: Period): Promise<Report
         goodsCost: sql<number>`coalesce(${goods.known}, 0)`,
         unknownCostUnits: sql<number>`coalesce(${goods.unknown}, 0)`,
         wilayaId: orders.wilayaId,
+        repeatOf: earlierPurchaseSql(sql`${orders.id}`),
       })
       .from(orderAttribution)
       .innerJoin(orders, eq(orders.id, orderAttribution.orderId))

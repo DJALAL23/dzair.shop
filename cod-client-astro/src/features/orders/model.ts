@@ -737,3 +737,19 @@ export const SOURCE_FILTERS = {
 } as const satisfies Record<string, readonly (OrderChannel | "unknown")[]>;
 
 export type SourceFilter = keyof typeof SOURCE_FILTERS;
+
+/** How far apart an order of the same phone was placed: after this one or before, in the unit that reads best. */
+export function placedApart(order: string, other: string): { after: boolean; amount: number; unit: "second" | "minute" | "hour" } {
+  const seconds = Math.round((Date.parse(other) - Date.parse(order)) / 1000);
+  const after = seconds >= 0;
+  const gap = Math.abs(seconds);
+  if (gap < 120) return { after, amount: gap, unit: "second" };
+  if (gap < 3600) return { after, amount: Math.round(gap / 60), unit: "minute" };
+  return { after, amount: Math.round(gap / 3600), unit: "hour" };
+}
+
+/** Of the same phone's other orders, the open ones; and of those, the ones with a product in common. */
+export function samePhoneSummary(twins: readonly { status: string; sharesProduct: boolean }[]): { open: number; sameProduct: number } {
+  const open = twins.filter((twin) => twin.status !== "cancelled");
+  return { open: open.length, sameProduct: open.filter((twin) => twin.sharesProduct).length };
+}

@@ -153,7 +153,7 @@ describe("buildAdsReport tracking health", () => {
         adOrdersWithoutAdId: 4,
       }),
     );
-    expect(report.tracking).toEqual({ activeAdsWithoutTemplate: { count: 1, names: ["a1"] }, adOrdersWithoutAdId: 4, accountsWithErrors: 1, ordersFromUnfollowedAccounts: 0, accountsAtMetaPrice: [] });
+    expect(report.tracking).toEqual({ activeAdsWithoutTemplate: { count: 1, names: ["a1"] }, adOrdersWithoutAdId: 4, accountsWithErrors: 1, ordersFromUnfollowedAccounts: 0, accountsAtMetaPrice: [], repeatOrders: 0 });
   });
 });
 
@@ -237,6 +237,25 @@ describe("buildAdsReport counts only the followed ad accounts", () => {
   it("knows an unfollowed account's ads by their spend and by the ads read", () => {
     expect([...adsOfUnfollowedAccounts(kept(false))].sort()).toEqual(["b1", "quiet"]);
     expect(adsOfUnfollowedAccounts(kept(true)).size).toBe(0);
+  });
+});
+
+describe("buildAdsReport names the repeat orders", () => {
+  it("counts the open orders that repeat a customer's order of the day before, never a cancelled one, never one of an account not followed", () => {
+    const report = buildAdsReport(
+      PERIOD,
+      facts({
+        accounts: [account("acc", true), account("off", false)],
+        spend: [spend({ adId: "x1", accountId: "off" })],
+        orders: [
+          order({ orderId: "first" }),
+          order({ orderId: "again", repeatOf: "ORD-1" }),
+          order({ orderId: "again-cancelled", repeatOf: "ORD-1", status: "cancelled" }),
+          order({ orderId: "elsewhere", adId: "x1", repeatOf: "ORD-9" }),
+        ],
+      }),
+    );
+    expect(report.tracking.repeatOrders).toBe(1);
   });
 });
 

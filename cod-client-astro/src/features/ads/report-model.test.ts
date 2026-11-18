@@ -59,7 +59,7 @@ describe("healthOf", () => {
         totals: part({ unratedSpend: [{ currency: "USD", amount: 3 }], estimatedDeliveryCost: 600, unknownDeliveryCost: 2, unknownCostUnits: 1 }, 0.5),
         spendWithoutOrders: { ...part({ spendDzd: 2_000 }), ads: 3, adsWithoutTemplate: 1 },
         ordersFromUnknownAds: part({ orders: 4 }),
-        tracking: { activeAdsWithoutTemplate: { count: 2, names: ["Robe", "Sac"] }, adOrdersWithoutAdId: 5, accountsWithErrors: 1, ordersFromUnfollowedAccounts: 2, accountsAtMetaPrice: ["amina-dz"] },
+        tracking: { activeAdsWithoutTemplate: { count: 2, names: ["Robe", "Sac"] }, adOrdersWithoutAdId: 5, accountsWithErrors: 1, ordersFromUnfollowedAccounts: 2, accountsAtMetaPrice: ["amina-dz"], repeatOrders: 1 },
       }),
     );
     expect(health.fix).toEqual([
@@ -74,6 +74,7 @@ describe("healthOf", () => {
       { kind: "unknown_ads", orders: 4 },
       { kind: "unfollowed_orders", orders: 2 },
       { kind: "at_meta_price", names: ["amina-dz"] },
+      { kind: "repeat_orders", orders: 1 },
       { kind: "estimated_delivery", amount: 600 },
       { kind: "unknown_delivery", parcels: 2 },
       { kind: "maturing", share: 0.5 },

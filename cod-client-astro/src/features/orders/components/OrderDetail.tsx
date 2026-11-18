@@ -11,6 +11,7 @@ import type { DeliveryCompany, Driver, OrderDetail as OrderDetailType, OrderRemo
 import { StageBadge } from "@/features/orders/components/StageBadge";
 import { OrderCustomerCard } from "@/features/orders/components/OrderCustomerCard";
 import { OrderProtectionCard, protectionNeedsAttention, useOrderAttempt } from "@/features/orders/components/OrderProtectionCard";
+import { OrderSamePhoneCard, samePhoneNeedsAttention } from "@/features/orders/components/OrderSamePhoneCard";
 import { OrderCustomAnswersCard } from "@/features/orders/components/OrderCustomAnswersCard";
 import { OrderSourceCard } from "@/features/orders/components/OrderSourceCard";
 import { OrderProductsCard } from "@/features/orders/components/OrderProductsCard";
@@ -220,6 +221,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         </div>
 
         <div className="min-w-0 space-y-5 lg:sticky lg:top-5 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
+          {samePhoneNeedsAttention(order) && <OrderSamePhoneCard order={order} />}
           {attempt && protectionNeedsAttention(attempt) && <OrderProtectionCard attempt={attempt} />}
           {order.shipment ? (
             <OrderShipmentCard order={order} shipment={order.shipment} companies={companies} onChanged={load} />
@@ -228,6 +230,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
           )}
           <OrderTeamCard order={order} canUpdate={may("orders:update")} canManage={may("team:manage")} onChanged={load} />
           {attempt && !protectionNeedsAttention(attempt) && <OrderProtectionCard attempt={attempt} />}
+          {!samePhoneNeedsAttention(order) && <OrderSamePhoneCard order={order} />}
           <OrderProgressCard history={order.statusHistory} calls={order.unansweredCalls} action={<OrderEventsButton orderId={order.id} {...orderEventsAccess(may)} />} />
         </div>
 

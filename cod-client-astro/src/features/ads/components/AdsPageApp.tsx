@@ -707,6 +707,8 @@ function HealthPanel({ health, onClose }: { health: ReturnType<typeof healthOf>;
         return { title: t("health.unknown_ads_title", { count: entry.orders }), body: t("health.unknown_ads_body"), action: accounts };
       case "at_meta_price":
         return { title: t("health.at_meta_price_title", { names: entry.names.join(", ") }), body: t("health.at_meta_price_body"), action: <LinkButton href="/apps/meta?tab=ads" size="sm" variant="secondary">{t("real_cost.set")}</LinkButton> };
+      case "repeat_orders":
+        return { title: t("health.repeat_title", { count: entry.orders }), body: t("health.repeat_body"), action: <LinkButton href="/orders?samePhone=true" size="sm" variant="secondary">{t("health.repeat_open")}</LinkButton> };
       case "unfollowed_orders":
         return { title: t("health.unfollowed_title", { count: entry.orders }), body: t("health.unfollowed_body"), action: accounts };
       case "estimated_delivery":

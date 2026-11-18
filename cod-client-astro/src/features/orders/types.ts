@@ -100,6 +100,8 @@ export interface OrderBase {
 export interface OrderListItem extends OrderBase {
   hasReview?: number;
   flagged?: number;
+  /** For an open order, the other open orders of its phone placed within 24 hours of it. */
+  samePhoneCount?: number;
   /** The Active Flag rules that flagged it. */
   flagReasons?: RuleMatch[];
   shipmentId: string | null;
@@ -187,6 +189,20 @@ export interface OrderDetail extends OrderBase {
   confirmedByName?: string | null;
   /** Who the order was given to, newest first. */
   assignmentHistory?: AssignmentStep[];
+  /** The customer's other orders placed within 24 hours of this one, cancelled ones too, oldest first. */
+  samePhoneOrders?: PhoneTwin[];
+}
+
+/** Another order of the same phone, from the day around an order. */
+export interface PhoneTwin {
+  id: string;
+  orderNumber: string;
+  createdAt: string;
+  status: OrderStatus;
+  total: number;
+  products: string[];
+  /** It has a product in common: most likely the same order placed twice. */
+  sharesProduct: boolean;
 }
 
 /** One handover of an order to a team member, or back to nobody. */

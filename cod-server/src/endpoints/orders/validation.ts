@@ -138,6 +138,11 @@ export const orderFiltersSchema = z.object({
     .transform(() => true)
     .optional()
     .describe("true: only orders Order Protection flagged"),
+  samePhone: z
+    .enum(["true"])
+    .transform(() => true)
+    .optional()
+    .describe("true: only open orders whose customer (same phone) placed another open order within 24 hours: a duplicate, or a second real order"),
   channel: z
     .string()
     .optional()

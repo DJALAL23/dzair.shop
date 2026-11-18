@@ -355,6 +355,38 @@ describe("the order tracking endpoint", () => {
     expect(body?.data).toMatchObject({ pixelId: null, event: null });
   });
 
+  it("reports no event for a repeat of the customer's purchase of the day before, and the server sends none either", async () => {
+    await setStoreTracking({ pixelId: "1111111111" });
+    const { createStoreOrder } = await import("../../../../cod-shared/queries/store");
+    const n = ++seq;
+    const customerId = `cust-repeat-${n}`;
+    const phone = `05530000${String(n).padStart(2, "0")}`;
+    await harness.db.insert(schema.customers).values({ id: customerId, name: "Karim Benali", phone, wilaya: "Alger", createdAt: NOW() });
+    await harness.db.insert(schema.products).values({
+      id: `stand-${n}`, name: "Stand", handle: `stand-${n}`, sku: `STAND-${n}`, price: 7500, hasVariants: false, inventory: 10, lowStockThreshold: 1,
+      trackInventory: false, status: "ACTIVE", visibility: true, showInStore: true, createdAt: NOW(), updatedAt: NOW(),
+    });
+    const place = () =>
+      createStoreOrder(harness.db, {
+        customerName: "Karim Benali", phone, wilayaId: 16, communeId: "c-16-001", deliveryType: "home",
+        productId: `stand-${n}`, productName: "Stand", quantity: 1, pricePerUnit: 7500, customerId, deliveryFee: 600, locale: "ar",
+      });
+    const first = await place();
+    const second = await place();
+
+    expect((await orderTracking(first.id)).body?.data.event).toBe("Purchase");
+    expect((await orderTracking(second.id)).body?.data).toMatchObject({ pixelId: "1111111111", event: null });
+
+    const row = await harness.db.get<{ order: string }>(sql`select ${orderSnapshot(second.id).sql} as "order"`);
+    const now = new Date();
+    const outcome = await metaCapi.deliver({
+      deliveryId: `delivery-${second.id}`,
+      event: { seq: 1, id: `evt-${second.id}`, type: "order.created", version: 1, subjectType: "order", subjectId: second.id, orderId: second.id, actor: { kind: "shopper", id: null, name: null }, origin: "storefront", occurredAt: now.toISOString(), recordedAt: now.toISOString(), data: { order: JSON.parse(row!.order) } } as unknown as BusinessEvent,
+      consumer: {} as never, attempt: 1, now, db: harness.db, fetch, env: {} as never,
+    });
+    expect(outcome).toMatchObject({ kind: "skipped", reason: expect.stringContaining("A repeat of order") });
+  });
+
   it("404s for an order that does not exist", async () => {
     await setStoreTracking();
 

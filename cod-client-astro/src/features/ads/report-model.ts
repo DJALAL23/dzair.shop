@@ -43,6 +43,7 @@ export type HealthItem =
   | { kind: "unknown_ads"; orders: number }
   | { kind: "unfollowed_orders"; orders: number }
   | { kind: "at_meta_price"; names: string[] }
+  | { kind: "repeat_orders"; orders: number }
   | { kind: "estimated_delivery"; amount: number }
   | { kind: "unknown_delivery"; parcels: number }
   | { kind: "maturing"; share: number };
@@ -75,6 +76,8 @@ export function healthOf(report: AdsReport): { fix: HealthItem[]; know: HealthIt
   if (unfollowed > 0) know.push({ kind: "unfollowed_orders", orders: unfollowed });
   const atMetaPrice = report.tracking.accountsAtMetaPrice ?? [];
   if (atMetaPrice.length > 0) know.push({ kind: "at_meta_price", names: atMetaPrice });
+  const repeats = report.tracking.repeatOrders ?? 0;
+  if (repeats > 0) know.push({ kind: "repeat_orders", orders: repeats });
   if (m.estimatedDeliveryCost > 0) know.push({ kind: "estimated_delivery", amount: m.estimatedDeliveryCost });
   if (m.unknownDeliveryCost > 0) know.push({ kind: "unknown_delivery", parcels: m.unknownDeliveryCost });
   const maturity = report.totals.derived.maturity;

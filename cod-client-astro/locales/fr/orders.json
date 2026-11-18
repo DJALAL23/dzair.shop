@@ -65,7 +65,10 @@
     "button_on_many": "Filtres, {count} actifs",
     "button_on_other": "Filtres, {count} actifs",
     "title": "Filtrer les commandes",
-    "show": "Voir les commandes"
+    "show": "Voir les commandes",
+    "same_phone": "Même numéro",
+    "any_same_phone": "Toutes les commandes",
+    "same_phone_only": "Recommandé sous 24 h"
   },
   "type": {
     "online": "En ligne",
@@ -620,5 +623,20 @@
     "no_answer_cancel_one": "Après {count} appel sans réponse",
     "no_answer_cancel_many": "Après {count} d'appels sans réponse",
     "no_answer_cancel_other": "Après {count} appels sans réponse"
+  },
+  "same_phone": {
+    "chip_one": "{count} commande, même numéro",
+    "chip_many": "{count} commandes, même numéro",
+    "chip_other": "{count} commandes, même numéro",
+    "chip_tip": "Ce numéro a passé d'autres commandes dans les 24 heures autour de celle-ci. Ouvrez la commande pour les comparer.",
+    "title": "Même numéro, même jour",
+    "help": "Les commandes passées par le numéro de ce client dans les 24 heures autour de celle-ci. Un client qui n'a pas vu la confirmation, ou qu'on n'a pas encore rappelé, commande souvent une deuxième fois ; d'autres en veulent vraiment deux. Un seul appel tranche.",
+    "lead_same_product": "A recommandé le même produit. Un seul appel : annulez le doublon, ou gardez les deux si le client en veut deux.",
+    "lead_another_product": "A passé une autre commande aujourd'hui, pour un autre produit. Un seul appel : vous pouvez les expédier ensemble.",
+    "lead_closed": "Les autres commandes de ce numéro sont annulées.",
+    "same_product": "Même produit",
+    "after": "{gap} après",
+    "before": "{gap} avant",
+    "same_time": "Au même moment"
   }
 }

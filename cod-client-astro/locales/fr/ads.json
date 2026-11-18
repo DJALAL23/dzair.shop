@@ -254,7 +254,12 @@
     "ok_rates": "Chaque devise dépensée a un taux de change",
     "ok_templates": "Chaque publicité active porte ses paramètres d'URL",
     "ok_ad_orders": "Chaque commande venue d'une publicité Meta nomme sa publicité",
-    "ok_sync": "Chaque compte publicitaire suivi se synchronise"
+    "ok_sync": "Chaque compte publicitaire suivi se synchronise",
+    "repeat_title_one": "{count} commande répétée à vérifier",
+    "repeat_title_many": "{count} commandes répétées à vérifier",
+    "repeat_title_other": "{count} commandes répétées à vérifier",
+    "repeat_body": "Le même numéro a recommandé le même produit en moins de 24 heures : un doublon, ou une vraie deuxième commande. Elles comptent comme des commandes tant que votre équipe n'a pas annulé les doublons. Meta n'a été informé que de la première.",
+    "repeat_open": "Voir ces commandes"
   },
   "table": {
     "level": "Niveau",

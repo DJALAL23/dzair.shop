@@ -64,7 +64,10 @@
     "button_on_one": "Filters, {count} on",
     "button_on_other": "Filters, {count} on",
     "title": "Filter orders",
-    "show": "Show orders"
+    "show": "Show orders",
+    "same_phone": "Same phone",
+    "any_same_phone": "Any order",
+    "same_phone_only": "Ordered again within 24 h"
   },
   "type": {
     "online": "Online",
@@ -594,5 +597,19 @@
   "status_card": {
     "no_answer_cancel_one": "After {count} call without an answer",
     "no_answer_cancel_other": "After {count} calls without an answer"
+  },
+  "same_phone": {
+    "chip_one": "{count} order, same phone",
+    "chip_other": "{count} orders, same phone",
+    "chip_tip": "This phone placed other orders within 24 hours of this one. Open the order to compare them.",
+    "title": "Same phone, same day",
+    "help": "The orders this customer's phone placed within 24 hours of this one. A shopper who did not see the confirmation, or was not called back yet, often orders again; others want a second one. One call decides.",
+    "lead_same_product": "Ordered the same product again. Call once: cancel the duplicate, or keep both if the customer wants two.",
+    "lead_another_product": "Placed another order today, of another product. Call once: you can ship them together.",
+    "lead_closed": "The other orders of this phone are cancelled.",
+    "same_product": "Same product",
+    "after": "{gap} after",
+    "before": "{gap} before",
+    "same_time": "At the same time"
   }
 }

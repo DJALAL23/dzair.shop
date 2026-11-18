@@ -217,6 +217,9 @@ export const OrderListItemSchema = OrderBaseSchema.extend({
   flagged: z.number().int().optional().openapi({
     description: "1 if Order Protection flagged this order, 0 otherwise. List responses only (GET /api/orders).",
   }),
+  samePhoneCount: z.number().int().optional().openapi({
+    description: "For an open order, how many other open orders of the same customer (same phone) were placed within 24 hours of it: a duplicate, or a second real order; 0 for a cancelled order. List responses only.",
+  }),
   flagReasons: z
     .array(
       z.object({
@@ -318,6 +321,20 @@ export const OrderDetailSchema = OrderBaseSchema.extend({
   needsAttention: z.boolean().optional().openapi({
     description: "The merchant must act on the delivery: the carrier flagged it, the handoff outcome is unknown, or the carrier cancelled it",
   }),
+  samePhoneOrders: z
+    .array(
+      z.object({
+        id: z.string(),
+        orderNumber: z.string(),
+        createdAt: z.string(),
+        status: z.enum(ORDER_STATUSES),
+        total: z.number().openapi({ description: "Price plus delivery, in dinars" }),
+        products: z.array(z.string()).openapi({ description: "The names of its products, as sold" }),
+        sharesProduct: z.boolean().openapi({ description: "It has a product in common with this order: most likely the same order placed twice" }),
+      }),
+    )
+    .optional()
+    .openapi({ description: "The customer's other orders (same phone) placed within 24 hours of this one, cancelled ones too, oldest first. Detail view only." }),
   decidedByName: z.string().nullable().optional().openapi({ description: "The name of the member who first decided it" }),
   confirmedByName: z.string().nullable().optional().openapi({ description: "The name of the member credited with confirming it" }),
   assignmentHistory: z

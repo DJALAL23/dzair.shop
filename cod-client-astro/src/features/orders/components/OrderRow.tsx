@@ -1,8 +1,8 @@
-import { Flag, Star, UserRound } from "lucide-react";
+import { Flag, PhoneCall, Star, UserRound } from "lucide-react";
 import { useLocale, useT } from "@/i18n/react";
 import { listOf, useMatchName } from "@/features/apps/order-protection/words";
 import { relativeTime } from "@/lib/relative-time";
-import { CellEmpty, Initial, RowActions, TableCell, TableRow, openRowOnClick } from "@/components/ui";
+import { Badge, CellEmpty, Initial, RowActions, TableCell, TableRow, openRowOnClick } from "@/components/ui";
 import { formatMoney, orderTotal } from "@/features/orders/model";
 import type { DeliveryCompany, Driver, OrderListItem } from "@/features/orders/types";
 import { OrderStatusCard } from "@/features/orders/components/OrderStatusCard";
@@ -66,6 +66,22 @@ function AssigneeCell({ order }: { order: OrderListItem }) {
   return <span className="text-xs font-medium text-[var(--tone-warning-text)]">{team("order.nobody")}</span>;
 }
 
+/** An open order whose phone placed other open orders within 24 hours: the team calls once for all of them. */
+function SamePhone({ order }: { order: OrderListItem }) {
+  const words = useT("orders");
+  const others = order.samePhoneCount ?? 0;
+  if (others === 0) return null;
+  const label = words("same_phone.chip", { count: others + 1 });
+  return (
+    <span title={words("same_phone.chip_tip")} className="inline-flex max-w-full">
+      <Badge tone="attention" size="sm">
+        <PhoneCall size={11} aria-hidden="true" />
+        {label}
+      </Badge>
+    </span>
+  );
+}
+
 function OrderNumber({ order, className = "" }: { order: OrderListItem; className?: string }) {
   const t = useT("apps");
   const locale = useLocale();
@@ -117,6 +133,11 @@ export function OrderDesktopRow({ order, selection, selectable = false, showAssi
             {order.phone}
           </span>
         </span>
+        {(order.samePhoneCount ?? 0) > 0 && (
+          <span className="mt-1 flex max-w-52 xl:hidden">
+            <SamePhone order={order} />
+          </span>
+        )}
         <span className="mt-0.5 flex min-w-0 max-w-52 items-center gap-1.5 text-xs text-muted-foreground xl:max-w-60">
           <Placed order={order} />
           {order.source && (
@@ -132,6 +153,11 @@ export function OrderDesktopRow({ order, selection, selectable = false, showAssi
         <span className="block text-xs tabular-nums text-muted-foreground">
           <span dir="ltr">{order.phone}</span>
         </span>
+        {(order.samePhoneCount ?? 0) > 0 && (
+          <span className="mt-1 flex">
+            <SamePhone order={order} />
+          </span>
+        )}
       </TableCell>
       <TableCell className="max-w-64">
         <OrderStatusCard order={order} />
@@ -177,6 +203,11 @@ export function OrderMobileCard({ order, selection, showAssignee = false }: Pick
             {order.phone}
           </span>
         </div>
+        {(order.samePhoneCount ?? 0) > 0 && (
+          <div className="mt-1 flex">
+            <SamePhone order={order} />
+          </div>
+        )}
         <div className="mt-2 flex min-w-0 items-center justify-between gap-3">
           <OrderStatusCard order={order} />
           <span className="shrink-0 text-xs text-muted-foreground">
