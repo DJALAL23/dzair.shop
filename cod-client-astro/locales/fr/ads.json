@@ -143,12 +143,12 @@
     "syncing": "Première synchronisation en cours",
     "period": "Période",
     "periods": {
-      "7d": "7 jours",
-      "30d": "30 jours",
-      "90d": "90 jours",
+      "7d": "7 derniers jours",
+      "30d": "30 derniers jours",
+      "90d": "90 derniers jours",
       "this_month": "Ce mois-ci",
       "last_month": "Le mois dernier",
-      "12m": "12 mois"
+      "12m": "12 derniers mois"
     },
     "dates": "Commandes passées du {from} au {to}",
     "accounts": "Comptes publicitaires : {names}",
@@ -347,7 +347,8 @@
     "meta_messaging_other": "{count} conversations",
     "wilaya": "Wilaya",
     "wilaya_tip": "La carte de Meta est celle des 48 wilayas de 1984 : une wilaya plus récente compte dans celle dont elle est issue. La dépense est celle de Meta dans la région ; les commandes sont celles de cette wilaya qu'une publicité a apportées.",
-    "wilaya_unknown": "Non situé"
+    "wilaya_unknown": "Non situé",
+    "view": "Vue"
   },
   "products": {
     "too_long": "Cette période compte trop de lignes de commande pour être affichée par produit. Choisissez une période plus courte.",
@@ -483,6 +484,10 @@
     "unnamed_video": "Vidéo",
     "unnamed_image": "Image",
     "empty_title": "Rien de réparti ainsi",
-    "empty_body": "Meta répartit la dépense par vidéo, image ou texte après la prochaine synchronisation, pour les pubs qu'il peut répartir."
+    "empty_body": "Meta répartit la dépense par vidéo, image ou texte après la prochaine synchronisation, pour les pubs qu'il peut répartir.",
+    "full_text": "Texte complet",
+    "in_ads_title": "Les pubs qui l'ont montré",
+    "in_ads_note": "Les chiffres de Meta pour lui dans chaque pub, la plus dépensière en premier.",
+    "details": "Voir le texte complet et ses pubs"
   }
 }

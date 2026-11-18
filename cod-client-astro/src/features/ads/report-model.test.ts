@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clickRate, splitCoverage, spendShare, healthOf, lastSyncedAt, MATURE_SHARE, metaCharged, metaSays, perUnit, periodDays, rowsAt, spendParts, totalsOf, verdictOf } from "./report-model";
+import { clickRate, splitCoverage, spendShare, healthOf, lastSyncedAt, MATURE_SHARE, metaCharged, metaSays, perUnit, periodDays, rowsAt, spendParts, totalsOf, verdictOf, oneLine, readableName } from "./report-model";
 import type { AdsReport, ReportMetrics, ReportPart, ReportRow } from "./types";
 
 const metrics = (over: Partial<ReportMetrics> = {}): ReportMetrics => ({
@@ -181,5 +181,18 @@ describe("creatives and placements", () => {
   it("gives each row its part of the spend", () => {
     expect(spendShare({ metrics: { spendDzd: 250 } }, 1_000)).toBe(0.25);
     expect(spendShare({ metrics: { spendDzd: 0 } }, 0)).toBeNull();
+  });
+});
+
+describe("readableName and oneLine", () => {
+  it("drops a file's extension and underscores, and keeps a name with nothing else", () => {
+    expect(readableName("Once your baby can stand.mp4")).toBe("Once your baby can stand");
+    expect(readableName("beverly_bath_support__arabic.PNG")).toBe("beverly bath support arabic");
+    expect(readableName("listing.png_105")).toBe("listing.png 105");
+    expect(readableName(".mp4")).toBe(".mp4");
+  });
+
+  it("puts a text with line breaks on one line", () => {
+    expect(oneLine("Le bain…  ❤️\n\nEntre les positions,\n✨ Bras doux ")).toBe("Le bain… ❤️ Entre les positions, ✨ Bras doux");
   });
 });

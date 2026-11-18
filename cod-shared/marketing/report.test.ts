@@ -327,14 +327,15 @@ describe("buildAdsReport by video, image, headline and text", () => {
       facts({
         spend: [spend({ adId: "fr", spendMicros: 1_919_160_000 }), spend({ adId: "ar", spendMicros: 43_520_000 }), spend({ adId: "post", spendMicros: 100_000_000 })],
         assets: [
-          shown("fr", "video:1495", "video", 1_842.38, { purchases: 22, video3sViews: 3_000 }),
           shown("ar", "video:1495", "video", 29.84),
+          shown("fr", "video:1495", "video", 1_842.38, { purchases: 22, video3sViews: 3_000 }),
           shown("fr", "video:1340", "video", 80.22, { video3sViews: 140 }),
           shown("fr", "title:1", "title", 446.79),
           shown("fr", "title:2", "title", 1_479.75, { purchases: 22 }),
           shown("x", "video:9", "video", 5_000, { accountId: "off" }),
         ],
         assetInfo: info,
+        objects: new Map([["fr", { level: "ad", name: "Ad fr", campaignId: "c1", adsetId: "s1", accountId: "acc", effectiveStatus: "ACTIVE", thumbnailUrl: null, thumbnailExpiresAt: null, carriesAdId: true }]]),
         accounts: [account("acc", true), account("off", false)],
       }),
     );
@@ -344,6 +345,13 @@ describe("buildAdsReport by video, image, headline and text", () => {
       ["video:1340", "Bath time alone.mp4", 1],
     ]);
     expect(media.rows[0]!.metrics).toMatchObject({ metaPurchases: 22, video3sViews: 3_000, videoThruplays: 0, impressions: 2_000 });
+    expect(media.rows[0]!.inAds.map((ad) => [ad.id, ad.name, ad.metrics.metaPurchases])).toEqual([
+      ["fr", "Ad fr", 22],
+      ["ar", "ar", 0],
+    ]);
+    expect(media.rows[0]!.inAds[0]!.metrics.spendDzd).toBeCloseTo(1_842.38, 6);
+    expect(media.rows[0]!.inAds[1]!.derived.spend).toBeCloseTo(29.84, 6);
+    expect(media.rows[1]!.inAds.map((ad) => ad.id)).toEqual(["fr"]);
     expect(media.rows[0]!.metrics.spendDzd).toBeCloseTo(1_872.22, 6);
     expect(media.splitDzd).toBeCloseTo(1_952.44, 6);
     expect(media.totalDzd).toBeCloseTo(2_062.68, 6);

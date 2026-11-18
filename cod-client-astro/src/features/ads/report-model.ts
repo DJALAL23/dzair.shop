@@ -164,3 +164,12 @@ export function splitCoverage(part: { splitDzd: number; totalDzd: number }): { s
 export function spendShare(row: { metrics: { spendDzd: number } }, total: number): number | null {
   return total > 0 ? row.metrics.spendDzd / total : null;
 }
+
+/** A video's or image's library name as a person reads it: no file extension, no underscores. */
+export function readableName(name: string): string {
+  const words = name.replace(/\.(mp4|mov|m4v|webm|avi|mkv|jpe?g|png|gif|webp|heic)$/i, "").replace(/_+/g, " ").replace(/\s+/g, " ").trim();
+  return words || name;
+}
+
+/** An ad text on one line: its line breaks and blank lines become single spaces, for a preview. */
+export const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();

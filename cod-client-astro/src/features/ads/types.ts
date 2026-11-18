@@ -172,6 +172,8 @@ export interface CreativeRow extends ReportPart {
   thumbnailUrl: string | null;
   /** The ads that showed it in the period. */
   ads: number;
+  /** Each of those ads, with Meta's split of its numbers for this one; the most spent first. */
+  inAds: (ReportPart & { id: string; name: string })[];
 }
 
 export interface CreativesPart {

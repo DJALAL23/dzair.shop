@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, Check, CheckCircle2, ChevronRight, Copy, Info, Megaphone, ShoppingBag } from "lucide-react";
+import { AlertTriangle, CalendarDays, Check, CheckCircle2, ChevronRight, Copy, Info, Megaphone, ShoppingBag } from "lucide-react";
 import { Alert, Badge, Button, Card, CellEmpty, Dialog, EmptyState, InfoTip, LinkButton, PageHeader, Select, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSkeleton, Tabs } from "@/components/ui";
 import { canScope, RequireAuth, useIdentity } from "@/features/auth/components/RequireAuth";
 import { DashboardPage } from "@/components/layout/page";
@@ -97,6 +97,23 @@ function Gated() {
     }
   }
 
+  function showView(next: View) {
+    setView(next);
+    if (next === "campaign") setWithin({});
+  }
+
+  const views: { key: View; label: string; count?: number }[] = report
+    ? [
+        { key: "campaign", label: t("table.levels.campaign"), count: report.campaigns.length },
+        { key: "adset", label: t("table.levels.adset"), count: report.adsets.length },
+        { key: "ad", label: t("table.levels.ad"), count: report.ads.length },
+        { key: "product", label: t("table.levels.product"), count: report.products?.length },
+        { key: "wilaya", label: t("table.levels.wilaya") },
+        { key: "placement", label: t("table.levels.placement") },
+        { key: "creative", label: t("table.levels.creative") },
+      ]
+    : [];
+
   function open(row: ReportRow) {
     if (row.level === "campaign") {
       setWithin({ campaignId: row.id, campaignName: row.name });
@@ -113,9 +130,25 @@ function Gated() {
       <PageHeader title={t("page.title")} subtitle={t("page.subtitle")} className="mb-5" actions={ready ? <SyncStamp at={lastSyncedAt(report)} /> : undefined} />
       <div className="@container space-y-4">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Tabs<PeriodKey> label={t("page.period")} value={period} onChange={setPeriod} items={PERIODS.map((key) => ({ key, label: t(`page.periods.${key}`) }))} />
-          <span className="text-xs text-muted-foreground">{t("page.dates", { from: formatStoreDay(days.from, locale), to: formatStoreDay(days.to, locale) })}</span>
-          {ready && <ShownAccounts names={followed.map((a) => a.name)} />}
+          <Select
+            variant="pill"
+            wrapperClassName="inline-flex"
+            triggerClassName="h-8 text-sm pointer-coarse:h-10"
+            aria-label={t("page.period")}
+            prefix={<CalendarDays size={14} aria-hidden="true" className="text-muted-foreground" />}
+            value={period}
+            onChange={(event) => setPeriod(event.currentTarget.value as PeriodKey)}
+          >
+            {PERIODS.map((key) => (
+              <option key={key} value={key}>
+                {t(`page.periods.${key}`)}
+              </option>
+            ))}
+          </Select>
+          <span className="order-last flex basis-full flex-wrap items-center gap-x-3 gap-y-1 @3xl:order-none @3xl:basis-auto">
+            <span className="text-xs text-muted-foreground">{t("page.dates", { from: formatStoreDay(days.from, locale), to: formatStoreDay(days.to, locale) })}</span>
+            {ready && <ShownAccounts names={followed.map((a) => a.name)} />}
+          </span>
           {ready && health && <HealthButton fix={health.fix.length} onOpen={() => setHealthOpen(true)} />}
         </div>
 
@@ -140,25 +173,18 @@ function Gated() {
             <Kpis report={report} />
             <Card flush className="overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2.5">
-                <Tabs<View>
-                  label={t("table.level")}
-                  value={view}
-                  onChange={(next) => {
-                    setView(next);
-                    if (next === "campaign") setWithin({});
-                  }}
-                  items={[
-                    { key: "campaign", label: t("table.levels.campaign"), count: report.campaigns.length },
-                    { key: "adset", label: t("table.levels.adset"), count: report.adsets.length },
-                    { key: "ad", label: t("table.levels.ad"), count: report.ads.length },
-                    { key: "product", label: t("table.levels.product"), count: report.products?.length },
-                    { key: "wilaya", label: t("table.levels.wilaya") },
-                    { key: "placement", label: t("table.levels.placement") },
-                    { key: "creative", label: t("table.levels.creative") },
-                  ]}
-                />
+                <div className="hidden min-w-0 @3xl:block">
+                  <Tabs<View> label={t("table.level")} value={view} onChange={showView} items={views} />
+                </div>
+                <Select size="sm" wrapperClassName="min-w-0 flex-1 @3xl:hidden" aria-label={t("table.level")} prefix={<span className="text-muted-foreground">{t("table.view")}</span>} value={view} onChange={(event) => showView(event.currentTarget.value as View)}>
+                  {views.map(({ key, label, count }) => (
+                    <option key={key} value={key}>
+                      {count === undefined ? label : `${label} · ${count}`}
+                    </option>
+                  ))}
+                </Select>
                 {!BREAKDOWNS.includes(view) && (
-                  <Select size="sm" aria-label={t("table.columns")} prefix={<span className="text-muted-foreground">{t("table.columns")}</span>} value={columns} onChange={(event) => chooseColumns(event.currentTarget.value as ColumnSet)}>
+                  <Select size="sm" wrapperClassName="min-w-0 flex-1 @3xl:flex-none" aria-label={t("table.columns")} prefix={<span className="text-muted-foreground">{t("table.columns")}</span>} value={columns} onChange={(event) => chooseColumns(event.currentTarget.value as ColumnSet)}>
                     {(Object.keys(COLUMN_SETS) as ColumnSet[]).map((key) => (
                       <option key={key} value={key}>
                         {t(`table.sets.${key}`)}
@@ -272,6 +298,9 @@ function Onboarding() {
   );
 }
 
+/** An amount's number and currency on one line: "2,002.02 DA" never breaks before "DA". */
+const keepTogether = (amount: string) => amount.replace(/ /g, "\u00a0");
+
 function Kpis({ report }: { report: AdsReport }) {
   const t = useT("ads");
   const locale = useLocale();
@@ -290,9 +319,9 @@ function Kpis({ report }: { report: AdsReport }) {
       value: spend.dinars !== null ? formatDinars(spend.dinars, locale) : formatForeign(spend.foreign[0], locale),
       hint:
         extraForeign.length > 0 ? (
-          <span className="text-tone-warning-text">{t("kpi.spend_unrated", { amount: `⁦${extraForeign.map((f) => formatForeign(f, locale)).join(" + ")}⁩` })}</span>
+          <span className="text-tone-warning-text">{t("kpi.spend_unrated", { amount: `⁦${extraForeign.map((f) => keepTogether(formatForeign(f, locale))).join(" + ")}⁩` })}</span>
         ) : charged ? (
-          t("kpi.meta_charged", { amount: `⁦${charged.map((f) => formatIn(f.amount, f.currency, locale)).join(" + ")}⁩` })
+          t("kpi.meta_charged", { amount: `⁦${charged.map((f) => keepTogether(formatIn(f.amount, f.currency, locale))).join(" + ")}⁩` })
         ) : undefined,
     },
     { key: "orders", label: t("kpi.orders"), tip: t("kpi.orders_tip"), value: m.orders.toLocaleString(numberLocale(locale)), hint: meta ? t(`kpi.meta_${meta.kind}`, { count: meta.count }) : t("kpi.meta_none") },

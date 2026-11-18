@@ -131,6 +131,9 @@ const CreativesPartSchema = z.object({
       text: z.string().nullable().openapi({ description: "A headline's or primary text's words" }),
       thumbnailUrl: z.string().nullable(),
       ads: z.number().int().openapi({ description: "The ads that showed it in the period" }),
+      inAds: z
+        .array(PartSchema.extend({ id: z.string(), name: z.string() }))
+        .openapi({ description: "Each ad that showed it, with Meta's split of that ad's numbers for it; the most spent first" }),
     }),
   ),
   splitDzd: z.number().openapi({ description: "The spend Meta split this way, in dinars" }),

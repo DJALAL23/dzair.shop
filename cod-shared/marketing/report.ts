@@ -350,6 +350,15 @@ export interface CreativeRow {
   thumbnailUrl: string | null;
   /** The ads that showed it in the period. */
   ads: number;
+  /** Each of those ads, with Meta's split of its numbers for this video, image or text in it; the most spent first. */
+  inAds: CreativeInAd[];
+  metrics: ReportMetrics;
+  derived: Derived;
+}
+
+export interface CreativeInAd {
+  id: string;
+  name: string;
   metrics: ReportMetrics;
   derived: Derived;
 }
@@ -531,7 +540,7 @@ export function buildAdsReport(period: Period, facts: ReportFacts, now: string =
     .sort((a, b) => (a.placement === null) !== (b.placement === null) ? (a.placement === null ? 1 : -1) : b.metrics.spendDzd - a.metrics.spendDzd || b.metrics.orders - a.metrics.orders || rank(a.placement) - rank(b.placement));
 
   const totalDzd = totals.spendDzd;
-  const creativeParts = { media: new Map(), titles: new Map(), bodies: new Map() } as Record<CreativeKind, Map<string, { info: AssetInfo; ads: Set<string>; metrics: ReportMetrics }>>;
+  const creativeParts = { media: new Map(), titles: new Map(), bodies: new Map() } as Record<CreativeKind, Map<string, { info: AssetInfo; ads: Map<string, ReportMetrics>; metrics: ReportMetrics }>>;
   const partOf = (kind: AssetFact["kind"]): CreativeKind => (kind === "video" || kind === "image" ? "media" : kind === "title" ? "titles" : "bodies");
   for (const fact of facts.assets ?? []) {
     if (!followedAccounts.has(fact.accountId)) continue;
@@ -539,14 +548,24 @@ export function buildAdsReport(period: Period, facts: ReportFacts, now: string =
     const group = fact.kind === "title" || fact.kind === "body" ? `${fact.kind}:${info.text ?? fact.assetKey}` : fact.assetKey;
     const part = creativeParts[partOf(fact.kind)];
     let row = part.get(group);
-    if (!row) part.set(group, (row = { info, ads: new Set(), metrics: emptyMetrics() }));
-    row.ads.add(fact.adId);
+    if (!row) part.set(group, (row = { info, ads: new Map(), metrics: emptyMetrics() }));
+    let inAd = row.ads.get(fact.adId);
+    if (!inAd) row.ads.set(fact.adId, (inAd = emptyMetrics()));
     addSpend(row.metrics, placeless(fact, fact.video3sViews), facts.rates, accountRates);
+    addSpend(inAd, placeless(fact, fact.video3sViews), facts.rates, accountRates);
   }
   const creatives = Object.fromEntries(
     (Object.keys(creativeParts) as CreativeKind[]).map((kind) => {
       const rows = [...creativeParts[kind]]
-        .map(([key, { info, ads, metrics }]): CreativeRow => ({ key, kind: info.kind, name: info.name, text: info.text, thumbnailUrl: info.thumbnailUrl, ads: ads.size, metrics, derived: derive(metrics) }))
+        .map(([key, { info, ads, metrics }]): CreativeRow => {
+          const inAds = [...ads]
+            .map(([id, m]): CreativeInAd => {
+              const object = facts.objects.get(id);
+              return { id, name: object ? displayName(object.name) : id, metrics: m, derived: derive(m) };
+            })
+            .sort((a, b) => b.metrics.spendDzd - a.metrics.spendDzd || b.metrics.impressions - a.metrics.impressions || a.id.localeCompare(b.id));
+          return { key, kind: info.kind, name: info.name, text: info.text, thumbnailUrl: info.thumbnailUrl, ads: ads.size, inAds, metrics, derived: derive(metrics) };
+        })
         .filter((row) => !empty(row.metrics))
         .sort((a, b) => b.metrics.spendDzd - a.metrics.spendDzd || b.metrics.impressions - a.metrics.impressions || a.key.localeCompare(b.key));
       return [kind, { rows, splitDzd: rows.reduce((sum, row) => sum + row.metrics.spendDzd, 0), totalDzd }];

@@ -141,12 +141,12 @@
     "syncing": "First sync under way",
     "period": "Period",
     "periods": {
-      "7d": "7 days",
-      "30d": "30 days",
-      "90d": "90 days",
+      "7d": "Last 7 days",
+      "30d": "Last 30 days",
+      "90d": "Last 90 days",
       "this_month": "This month",
       "last_month": "Last month",
-      "12m": "12 months"
+      "12m": "Last 12 months"
     },
     "dates": "Orders placed {from} – {to}",
     "accounts": "Ad accounts: {names}",
@@ -329,7 +329,8 @@
     "meta_messaging_other": "{count} conversations",
     "wilaya": "Wilaya",
     "wilaya_tip": "Meta's map is the 48 wilayas of 1984: a newer wilaya counts in the one it was cut from. Spend is Meta's in the region; orders are the ones from that wilaya an ad brought.",
-    "wilaya_unknown": "Not placed"
+    "wilaya_unknown": "Not placed",
+    "view": "View"
   },
   "products": {
     "too_long": "This period has too many order lines to show by product. Choose a shorter period.",
@@ -464,6 +465,10 @@
     "unnamed_video": "Video",
     "unnamed_image": "Image",
     "empty_title": "Nothing split this way",
-    "empty_body": "Meta splits the spend by video, image or text after the next sync, for the ads it can split."
+    "empty_body": "Meta splits the spend by video, image or text after the next sync, for the ads it can split.",
+    "full_text": "Full text",
+    "in_ads_title": "The ads that showed it",
+    "in_ads_note": "Meta's numbers for it in each ad, the most spent first.",
+    "details": "Show the full text and its ads"
   }
 }
