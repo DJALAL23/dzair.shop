@@ -63,6 +63,8 @@ import { getDb } from "@/db";
 import { sweepAbandonedOrders } from "@/cron/sweep-abandoned-orders";
 import { sweepOrderAttempts } from "../../cod-shared/queries/order-protection";
 import { refreshCarrierPlaces } from "@/cron/refresh-carrier-places";
+import { pruneSignInRateLimits } from "../../cod-shared/queries/sign-in-rate-limits";
+import { signInRoutes } from "@/auth/routes";
 
 // MCP remote server (remote Model Context Protocol endpoint for Claude / AI agents).
 // The OAuthProvider owns OAuth (discovery, client registration, tokens, revocation)
@@ -104,6 +106,9 @@ app.route("/store", storeOtpRoutes);
 // defaultHandler. Implements the Better Auth login-ticket bridge + consent.
 app.get("/authorize", authorizeGet);
 app.post("/authorize", authorizePost);
+
+// Sign-in, for the dashboard's forwarder only — before the /api/* API auth.
+app.route("/api/auth", signInRoutes);
 
 // Health check (no auth required)
 app.get("/", (c) => {
@@ -246,6 +251,7 @@ export default {
     ctx.waitUntil(getOAuthProvider(env).purgeExpiredData(env, { batchSize: 50 }));
     ctx.waitUntil(pruneEventLog(getDb(env.DB), new Date()));
     ctx.waitUntil(sweepOrderAttempts(getDb(env.DB), new Date()));
+    ctx.waitUntil(pruneSignInRateLimits(getDb(env.DB), new Date()));
     ctx.waitUntil(refreshCarrierPlaces(env));
     ctx.waitUntil(runMetaSync(env, { cause: "schedule" }).catch((error: unknown) => console.error("[ads] scheduled sync failed:", (error as Error)?.message)));
   },

@@ -2069,6 +2069,17 @@ export const verifications = sqliteTable("verifications", {
   identifierIdx: index("verifications_identifier_idx").on(t.identifier),
 }));
 
+// Better Auth's rate-limit counters (rateLimit.storage = "database"): one row per
+// client address and sign-in path, updated atomically, pruned hourly.
+export const rateLimits = sqliteTable("rateLimits", {
+  id:          text("id").primaryKey(),
+  key:         text("key").notNull().unique(),
+  count:       integer("count").notNull(),
+  lastRequest: integer("last_request").notNull(),
+}, (t) => ({
+  lastRequestIdx: index("rate_limits_last_request_idx").on(t.lastRequest),
+}));
+
 // ─── better-auth jwt() plugin ─────────────────────────────────────────────────
 // RSA keypair storage for signing OAuth access tokens. The public half is
 // exposed via /api/auth/jwks so cod-server can verify tokens offline.

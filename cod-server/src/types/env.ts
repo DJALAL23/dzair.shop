@@ -69,11 +69,34 @@ export interface Env {
    */
   META_GRAPH_URL?: string;
   /**
-   * HMAC secret (>= 32 bytes) shared with the Astro dashboard for the MCP OAuth
-   * login tickets minted after dashboard sign-in. Optional: when missing or too
-   * short, the MCP authorize flow fails closed.
+   * HMAC secret (>= 32 bytes) for the MCP OAuth login tickets: minted by the
+   * sign-in relay after the dashboard session is confirmed, checked by
+   * `/authorize`. Optional: when missing or too short, the MCP authorize flow
+   * fails closed.
    */
   MCP_LOGIN_TICKET_SECRET?: string;
+
+  // ─── Sign-in (Better Auth, reached through the dashboard's forwarder) ──────
+  /**
+   * Better Auth's secret (wrangler secret, >= 32 characters): signs the session
+   * cookies and encrypts the signing keys in `jwkss`. A store that moves its
+   * sign-in here keeps the value its dashboard had; another value signs every
+   * member out and leaves the stored keys unreadable.
+   */
+  BETTER_AUTH_SECRET?: string;
+  /**
+   * Shared with the dashboard's host (wrangler secret, >= 32 bytes): proves a
+   * sign-in request came through its forwarder, and for which client address
+   * (`cod-shared/lib/forwarded-request.ts`). Can be changed at any time on
+   * both sides together.
+   */
+  AUTH_FORWARD_SECRET?: string;
+  /**
+   * Comma-separated origins besides the dashboard's own (`BETTER_AUTH_URL`)
+   * that may send sign-in requests, e.g. a `workers.dev` address used next to
+   * the custom domain.
+   */
+  AUTH_TRUSTED_ORIGINS?: string;
   /** KV namespace for the MCP OAuth provider (clients, grants, tokens, props). */
   OAUTH_KV: KVNamespace;
   /**
