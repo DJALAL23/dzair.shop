@@ -253,7 +253,9 @@
       "adset": "Ad sets",
       "ad": "Ads",
       "wilaya": "Wilayas",
-      "product": "Products"
+      "product": "Products",
+      "placement": "Placements",
+      "creative": "Creatives"
     },
     "all": "All campaigns",
     "columns": "Columns",
@@ -401,5 +403,67 @@
     "row": "Real cost: {unit} = {value}, since {date}",
     "row_meta_price": "Counted at Meta's price: 1 DA = 1 DA",
     "row_exchange_rate": "Counted at your {currency} exchange rate"
+  },
+  "placements": {
+    "col": "Placement",
+    "tip": "Where Meta showed your ads: Facebook or Instagram, in the feed, reels or stories.",
+    "note": "Spend is Meta's in each place; orders are the ones whose ad click came from there. Compare the cost per order, then per delivered order, before moving budget.",
+    "share": "Share of spend",
+    "share_tip": "This row's part of all the spend shown.",
+    "orders_tip": "Orders placed in the period whose ad click came from this place, as your URL parameters say ({{placement}}).",
+    "meta_purchases": "Meta purchases",
+    "meta_purchases_tip": "Meta's own count of purchases in this place (its default window). Never added to your orders.",
+    "unknown": "Place not known",
+    "unknown_tip": "Orders whose ad link did not say where it was shown: ads created before the URL parameters.",
+    "empty": "Placements appear after the next sync of your followed ad accounts.",
+    "names": {
+      "facebook_feed": "Facebook · Feed",
+      "facebook_reels": "Facebook · Reels",
+      "facebook_stories": "Facebook · Stories",
+      "facebook_elsewhere": "Facebook · other places",
+      "instagram_feed": "Instagram · Feed",
+      "instagram_reels": "Instagram · Reels",
+      "instagram_stories": "Instagram · Stories",
+      "instagram_elsewhere": "Instagram · other places",
+      "messenger": "Messenger",
+      "audience_network": "Audience Network",
+      "threads": "Threads",
+      "whatsapp": "WhatsApp",
+      "other": "Other places"
+    }
+  },
+  "creatives": {
+    "kind_label": "Split by",
+    "kinds": {
+      "media": "Videos & images",
+      "titles": "Headlines",
+      "bodies": "Primary texts"
+    },
+    "col": {
+      "media": "Video or image",
+      "titles": "Headline",
+      "bodies": "Primary text",
+      "hook": "Hook rate",
+      "ctr": "Click rate",
+      "meta_purchases": "Meta purchases",
+      "cost_per_meta": "Cost per Meta purchase"
+    },
+    "tip": {
+      "spend": "Meta's spend while it showed this, at what it really cost you.",
+      "share": "Its part of the spend Meta split this way.",
+      "hook": "Of the times the video was shown, how often people watched 3 seconds. Strong videos hook 30 % or more.",
+      "ctr": "Link clicks per impression.",
+      "meta_purchases": "Meta's own count of purchases while it showed this (its default window).",
+      "cost_per_meta": "Spend ÷ Meta purchases. Meta's count, not your delivered orders."
+    },
+    "in_ads_one": "In {count} ad",
+    "in_ads_other": "In {count} ads",
+    "meta_only": "Meta's split and Meta's purchases: Wocart cannot tie a real order to one video of an ad that shows several. To follow a video to delivery, give it its own ad.",
+    "coverage": "Meta split {share} of the spend this way.",
+    "coverage_part": "Meta split {share} of the spend this way: it does not split every ad.",
+    "unnamed_video": "Video",
+    "unnamed_image": "Image",
+    "empty_title": "Nothing split this way",
+    "empty_body": "Meta splits the spend by video, image or text after the next sync, for the ads it can split."
   }
 }

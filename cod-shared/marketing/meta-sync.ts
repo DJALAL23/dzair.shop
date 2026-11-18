@@ -5,11 +5,13 @@
  *
  * 1. **entities**: campaigns, ad sets and ads (every status), every six
  *    hours, or sooner when an ad that spent is not known yet;
- * 2. **recent**: yesterday and today, every run;
+ * 2. **recent**: yesterday and today, every run: the ads' days, and their
+ *    split by region, by placement and by video or image;
  * 3. **window**: the 28 days before, once a day (Meta keeps correcting them);
- * 4. **regions**: spend by region over the last 28 days, once a day;
+ * 4. **regions**: the splits over the last 28 days, once a day: by region,
+ *    placement, video or image, headline and primary text;
  * 5. **backfill**: older days, 30 at a time, back to the day the merchant
- *    asked for, never beyond the 37 months Meta keeps.
+ *    asked for, never beyond the 37 months Meta keeps, with every split.
  *
  * Before each call it asks the run's budget (`canCall`), and after each
  * answer it reads Meta's usage: above 75 % of any limit it stops. A refusal
@@ -22,15 +24,23 @@ import type { AppDb } from "../db/client";
 import { accountDayOf, addDays } from "./account-day";
 import { ALL_STATUSES_FILTER, AD_FIELDS, ADSET_FIELDS, CAMPAIGN_FIELDS, objectOf, type MarketingObject } from "./meta/entities";
 import { GraphError, USAGE_STOP_PCT, type GraphClient, type GraphParams, type GraphUsage } from "./meta/graph";
-import { adDayOf, AD_DAY_FIELDS, ATTRIBUTION_WINDOWS, regionDayOf, REGION_DAY_FIELDS, type AdDay, type RegionDay } from "./meta/insights";
+import { adDayOf, AD_DAY_FIELDS, ASSET_BREAKDOWNS, ASSET_DAY_FIELDS, assetDayOf, ATTRIBUTION_WINDOWS, PLACEMENT_BREAKDOWNS, PLACEMENT_DAY_FIELDS, placementDayOf, regionDayOf, REGION_DAY_FIELDS, type AdDay, type AssetDay, type PlacementDay, type RegionDay } from "./meta/insights";
 import { META_HISTORY_MONTHS, META_SETTLE_DAYS, type ObjectLevel, type SyncCause, type SyncOutcome } from "./model";
-import { markConnectionBroken, saveAccountProgress, unknownAdIds, upsertDays, upsertObjects, upsertRegions, type AccountProgress } from "./queries";
+import { markConnectionBroken, saveAccountProgress, unknownAdIds, upsertAssetDays, upsertDays, upsertObjects, upsertPlacements, upsertRegions, type AccountProgress } from "./queries";
 import type { marketingAccounts } from "../db/schema";
 
 type AccountRow = typeof marketingAccounts.$inferSelect;
 
 export const SYNC_STEPS = ["entities", "recent", "window", "regions", "backfill"] as const;
 export type SyncStep = (typeof SYNC_STEPS)[number];
+
+/** What one Insights read brings: the ads' days, or one split of them. */
+export const INSIGHT_KINDS = ["days", "regions", "placements", "media", "titles", "bodies"] as const;
+export type InsightKind = (typeof INSIGHT_KINDS)[number];
+
+/** Read every run for yesterday and today; headlines and texts change only with the ads, so once a day is enough. */
+const RECENT_KINDS: readonly InsightKind[] = ["days", "regions", "placements", "media"];
+const SPLIT_KINDS: readonly InsightKind[] = ["regions", "placements", "media", "titles", "bodies"];
 
 export const ENTITIES_EVERY_MS = 6 * 3_600_000;
 export const BACKFILL_SLICE_DAYS = 30;
@@ -64,7 +74,7 @@ export interface SyncInput {
 /** Where a run cut short stopped: the next run goes on from Meta's cursor instead of starting the list again. */
 export type Resume =
   | { step: "entities"; level: ObjectLevel; after: string }
-  | { step: "recent" | "window" | "regions" | "backfill"; kind: "days" | "regions"; since: string; until: string; after: string };
+  | { step: "recent" | "window" | "regions" | "backfill"; kind: InsightKind; since: string; until: string; after: string };
 
 /** Stops the run early: the budget is spent or Meta is near its limit. Not an error. */
 class Pause extends Error {
@@ -77,7 +87,8 @@ export function parseResume(json: string | null): Resume | null {
   if (!json) return null;
   try {
     const value = JSON.parse(json) as Resume;
-    return value && typeof value === "object" && typeof value.after === "string" && SYNC_STEPS.includes(value.step) ? value : null;
+    if (!value || typeof value !== "object" || typeof value.after !== "string" || !SYNC_STEPS.includes(value.step)) return null;
+    return "kind" in value && !INSIGHT_KINDS.includes(value.kind) ? null : value;
   } catch {
     return null;
   }
@@ -133,18 +144,27 @@ export async function syncAccount(input: SyncInput): Promise<SyncResult> {
   }
 
   /** A range of days, whole; split in two when Meta says it is too much at once. */
-  async function insightsRange(step: Exclude<SyncStep, "entities">, kind: "days" | "regions", since: string, until: string): Promise<void> {
+  async function insightsRange(step: Exclude<SyncStep, "entities">, kind: InsightKind, since: string, until: string): Promise<void> {
     const params: GraphParams =
       kind === "days"
         ? { level: "ad", fields: AD_DAY_FIELDS.join(","), action_attribution_windows: ATTRIBUTION_WINDOWS }
-        : { level: "campaign", breakdowns: "region", fields: REGION_DAY_FIELDS.join(",") };
+        : kind === "regions"
+          ? { level: "campaign", breakdowns: "region", fields: REGION_DAY_FIELDS.join(",") }
+          : kind === "placements"
+            ? { level: "adset", breakdowns: PLACEMENT_BREAKDOWNS, fields: PLACEMENT_DAY_FIELDS.join(",") }
+            : { level: "ad", breakdowns: ASSET_BREAKDOWNS[kind], fields: ASSET_DAY_FIELDS.join(",") };
+    const ours = <T extends { accountId: string }>(row: T | null): row is T => row !== null && row.accountId === account.accountId;
     const keep = (rows: Record<string, unknown>[]) => {
-      if (kind === "days") {
-        const days = rows.map(adDayOf).filter((d): d is AdDay => d !== null && d.accountId === account.accountId);
-        return upsertDays(db, days, nowIso);
+      switch (kind) {
+        case "days":
+          return upsertDays(db, rows.map(adDayOf).filter((d): d is AdDay => ours(d)), nowIso);
+        case "regions":
+          return upsertRegions(db, rows.map(regionDayOf).filter((r): r is RegionDay => ours(r)), account.currency, nowIso);
+        case "placements":
+          return upsertPlacements(db, rows.map(placementDayOf).filter((p): p is PlacementDay => ours(p)), account.currency, nowIso);
+        default:
+          return upsertAssetDays(db, rows.map((row) => assetDayOf(kind, row)).filter((a): a is AssetDay => ours(a)), account.currency, nowIso);
       }
-      const regions = rows.map(regionDayOf).filter((r): r is RegionDay => r !== null && r.accountId === account.accountId);
-      return upsertRegions(db, regions, account.currency, nowIso);
     };
     const resumed = resume && resume.step === step && "kind" in resume && resume.kind === kind && resume.since === since && resume.until === until ? resume.after : null;
     try {
@@ -188,9 +208,14 @@ export async function syncAccount(input: SyncInput): Promise<SyncResult> {
       result.steps.push("entities");
     }
 
-    await insightsRange("recent", "days", yesterday, today);
-    progress.recentSyncedAt = nowIso;
-    result.steps.push("recent");
+    // A run going on with a later step skips the recent days: the run that stopped read them, and reading them first again would never leave the budget to go on.
+    const goingOn = resume !== null && resume.step !== "entities" && resume.step !== "recent";
+    if (!goingOn) {
+      const recentFrom = resume?.step === "recent" ? Math.max(0, RECENT_KINDS.indexOf(resume.kind)) : 0;
+      for (const kind of RECENT_KINDS.slice(recentFrom)) await insightsRange("recent", kind, yesterday, today);
+      progress.recentSyncedAt = nowIso;
+      result.steps.push("recent");
+    }
     // An ad that spent and is not known yet: read the ads again on the next run.
     if (!entitiesDue && (await unknownAdIds(db, account.accountId, yesterday, today)).length > 0) progress.entitiesSyncedAt = null;
 
@@ -202,7 +227,8 @@ export async function syncAccount(input: SyncInput): Promise<SyncResult> {
     }
 
     if (account.regionsSyncedOn !== today) {
-      await insightsRange("regions", "regions", later(addDays(today, -META_SETTLE_DAYS), oldest), today);
+      const resumedAt = resume?.step === "regions" ? Math.max(0, SPLIT_KINDS.indexOf(resume.kind)) : 0;
+      for (const kind of SPLIT_KINDS.slice(resumedAt)) await insightsRange("regions", kind, later(addDays(today, -META_SETTLE_DAYS), oldest), today);
       progress.regionsSyncedOn = today;
       result.steps.push("regions");
     }
@@ -214,10 +240,9 @@ export async function syncAccount(input: SyncInput): Promise<SyncResult> {
       while (reached > target) {
         const until = addDays(reached, -1);
         const since = later(addDays(until, -(BACKFILL_SLICE_DAYS - 1)), target);
-        // A slice whose days were read before the last run stopped goes on with its regions.
-        const daysDone = resume?.step === "backfill" && resume.kind === "regions" && resume.since === since && resume.until === until;
-        if (!daysDone) await insightsRange("backfill", "days", since, until);
-        await insightsRange("backfill", "regions", since, until);
+        // A slice the last run stopped in goes on from the read it stopped at.
+        const resumedAt = resume?.step === "backfill" && resume.since === since && resume.until === until ? Math.max(0, INSIGHT_KINDS.indexOf(resume.kind)) : 0;
+        for (const kind of INSIGHT_KINDS.slice(resumedAt)) await insightsRange("backfill", kind, since, until);
         reached = since;
         progress.backfilledFrom = since;
       }

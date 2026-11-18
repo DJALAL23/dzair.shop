@@ -141,6 +141,44 @@ export interface AdsReport {
   wilayas: (ReportPart & { wilayaId: number | null })[];
   /** By product; null when the period has too many order lines to read at once. */
   products?: ProductRow[] | null;
+  /** By placement: Meta's spend there beside the orders whose click came from there; null: orders whose click did not say. */
+  placements?: (ReportPart & { placement: Placement | null })[];
+  /** Meta's split of the spend by video or image, headline and primary text: Meta's count only. */
+  creatives?: Record<CreativeKind, CreativesPart>;
+}
+
+export type Placement =
+  | "facebook_feed"
+  | "facebook_reels"
+  | "facebook_stories"
+  | "facebook_elsewhere"
+  | "instagram_feed"
+  | "instagram_reels"
+  | "instagram_stories"
+  | "instagram_elsewhere"
+  | "messenger"
+  | "audience_network"
+  | "threads"
+  | "whatsapp"
+  | "other";
+
+export type CreativeKind = "media" | "titles" | "bodies";
+
+export interface CreativeRow extends ReportPart {
+  key: string;
+  kind: "video" | "image" | "title" | "body";
+  name: string | null;
+  text: string | null;
+  thumbnailUrl: string | null;
+  /** The ads that showed it in the period. */
+  ads: number;
+}
+
+export interface CreativesPart {
+  rows: CreativeRow[];
+  /** The spend Meta split this way, and all the spend, in dinars. */
+  splitDzd: number;
+  totalDzd: number;
 }
 
 /** A product's orders placed in the period, all channels, and the ad spend its ads' links set against it. */

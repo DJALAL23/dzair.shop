@@ -1,4 +1,6 @@
 import { z } from "@hono/zod-openapi";
+import { PLACEMENTS } from "../../../../cod-shared/marketing/placements";
+import { MARKETING_ASSET_KINDS } from "../../../../cod-shared/db/schema";
 import { CONNECTION_STATUSES, SYNC_CAUSES, SYNC_OUTCOMES } from "../../../../cod-shared/marketing/model";
 
 export const AdsConnectionSchema = z
@@ -120,6 +122,21 @@ export const AdsReportDerivedSchema = z
 
 const PartSchema = z.object({ metrics: AdsReportMetricsSchema, derived: AdsReportDerivedSchema });
 
+const CreativesPartSchema = z.object({
+  rows: z.array(
+    PartSchema.extend({
+      key: z.string().openapi({ description: "One video or image (`video:<id>`, `image:<hash>`), or one headline or primary text by its words" }),
+      kind: z.enum(MARKETING_ASSET_KINDS),
+      name: z.string().nullable().openapi({ description: "A video's or image's name in the ad account's library" }),
+      text: z.string().nullable().openapi({ description: "A headline's or primary text's words" }),
+      thumbnailUrl: z.string().nullable(),
+      ads: z.number().int().openapi({ description: "The ads that showed it in the period" }),
+    }),
+  ),
+  splitDzd: z.number().openapi({ description: "The spend Meta split this way, in dinars" }),
+  totalDzd: z.number().openapi({ description: "All the spend, in dinars: Meta does not split every ad" }),
+});
+
 export const AdsReportRowSchema = z
   .object({
     level: z.enum(["campaign", "adset", "ad"]),
@@ -186,5 +203,11 @@ export const AdsReportSchema = z
     wilayas: z
       .array(PartSchema.extend({ wilayaId: z.number().int().nullable() }))
       .openapi({ description: "By wilaya as Meta draws Algeria (the 48 of 1984): Meta's spend in the region beside the orders from it. A newer wilaya counts in the one it was cut from; null is spend Meta could not place, or orders without a wilaya" }),
+    placements: z
+      .array(PartSchema.extend({ placement: z.enum(PLACEMENTS).nullable() }))
+      .openapi({ description: "By placement: Meta's spend where it showed the ads beside the orders whose click came from there (the link's `{{placement}}`). Null is the orders whose click did not say" }),
+    creatives: z
+      .object({ media: CreativesPartSchema, titles: CreativesPartSchema, bodies: CreativesPartSchema })
+      .openapi({ description: "Meta's split of the spend by the video or image, headline and primary text it showed. Meta's count only: an order cannot be tied to one video of an ad that shows several" }),
   })
   .openapi("AdsReport");

@@ -11,10 +11,15 @@ import { wilayaLabel } from "@/lib/places";
 import { META_URL_TEMPLATE } from "../../../../../cod-shared/marketing/meta/url-template";
 import { getAdsReport } from "../api";
 import { formatIn } from "./RealCostSheet";
+import { formatForeign, formatSpend, Head, MiniStats, numberLocale, percent } from "./table-parts";
+import { CreativeTable, PlacementTable } from "./BreakdownTables";
 import { COLUMN_SETS, healthOf, lastSyncedAt, metaCharged, metaSays, PERIODS, perUnit, periodDays, rowsAt, spendParts, totalsOf, verdictOf, type ColumnKey, type ColumnSet, type HealthItem, type Level, type PeriodKey, type Verdict } from "../report-model";
 import type { AdsReport, ProductRow, ReportPart, ReportRow } from "../types";
 
-type View = Level | "product" | "wilaya";
+type View = Level | "product" | "wilaya" | "placement" | "creative";
+
+/** The views that are a breakdown of the whole period, not Meta's campaigns, ad sets and ads. */
+const BREAKDOWNS: readonly View[] = ["product", "wilaya", "placement", "creative"];
 type Within = { campaignId?: string; campaignName?: string; adsetId?: string; adsetName?: string };
 type T = ReturnType<typeof useT>;
 type Locale = ReturnType<typeof useLocale>;
@@ -148,9 +153,11 @@ function Gated() {
                     { key: "ad", label: t("table.levels.ad"), count: report.ads.length },
                     { key: "product", label: t("table.levels.product"), count: report.products?.length },
                     { key: "wilaya", label: t("table.levels.wilaya") },
+                    { key: "placement", label: t("table.levels.placement") },
+                    { key: "creative", label: t("table.levels.creative") },
                   ]}
                 />
-                {view !== "product" && view !== "wilaya" && (
+                {!BREAKDOWNS.includes(view) && (
                   <Select size="sm" aria-label={t("table.columns")} prefix={<span className="text-muted-foreground">{t("table.columns")}</span>} value={columns} onChange={(event) => chooseColumns(event.currentTarget.value as ColumnSet)}>
                     {(Object.keys(COLUMN_SETS) as ColumnSet[]).map((key) => (
                       <option key={key} value={key}>
@@ -160,7 +167,7 @@ function Gated() {
                   </Select>
                 )}
               </div>
-              {view !== "product" && view !== "wilaya" && within.campaignId && (
+              {!BREAKDOWNS.includes(view) && within.campaignId && (
                 <Breadcrumb
                   within={within}
                   onAll={() => {
@@ -175,6 +182,10 @@ function Gated() {
               )}
               {view === "wilaya" ? (
                 <WilayaTable report={report} />
+              ) : view === "placement" ? (
+                <PlacementTable report={report} />
+              ) : view === "creative" ? (
+                <CreativeTable report={report} />
               ) : view === "product" ? (
                 <ProductTable products={report.products} />
               ) : (
@@ -353,17 +364,6 @@ function Breadcrumb({ within, onAll, onCampaign }: { within: Within; onAll: () =
   );
 }
 
-/** A column's header: its name, and what it means behind an ⓘ. */
-function Head({ label, tip, numeric = true }: { label: string; tip: string; numeric?: boolean }) {
-  return (
-    <TableHead numeric={numeric} wrap className={numeric ? "min-w-24 max-w-32" : undefined}>
-      <span className={`inline-flex items-end gap-1 ${numeric ? "justify-end" : ""}`}>
-        <span className="leading-tight">{label}</span>
-        <InfoTip label={label}>{tip}</InfoTip>
-      </span>
-    </TableHead>
-  );
-}
 
 function cellOf(key: ColumnKey, part: ReportPart, t: T, locale: Locale): ReactNode {
   const { metrics: m, derived: d } = part;
@@ -488,19 +488,6 @@ function LevelTable({ rows, level, columns, onOpen }: { rows: ReportRow[]; level
   );
 }
 
-/** Three labelled numbers under a row's name, on a phone. */
-function MiniStats({ items }: { items: { label: string; value: ReactNode }[] }) {
-  return (
-    <span className="mt-2.5 grid grid-cols-3 gap-2">
-      {items.map(({ label, value }) => (
-        <span key={label} className="min-w-0">
-          <span className="block truncate text-[11px] text-muted-foreground">{label}</span>
-          <span className="block truncate text-sm font-semibold tabular-nums text-foreground">{value}</span>
-        </span>
-      ))}
-    </span>
-  );
-}
 
 const STATUSES = new Set(["ACTIVE", "PAUSED", "ARCHIVED", "DELETED", "CAMPAIGN_PAUSED", "ADSET_PAUSED", "WITH_ISSUES", "DISAPPROVED", "PENDING_REVIEW", "IN_PROCESS"]);
 const statusKey = (status: string) => (STATUSES.has(status) ? status.toLowerCase() : "other");
@@ -796,21 +783,9 @@ function Thumb({ row }: { row: ReportRow }) {
   );
 }
 
-const numberLocale = (locale: string) => (locale === "ar" ? "ar-DZ" : locale);
 
-/** "1,784 DA + 12.40 USD": dinars, then each currency left without a rate, in its own money. */
-function formatSpend(metrics: { spendDzd: number; unratedSpend: { currency: string; amount: number }[] }, locale: Locale): string {
-  const { dinars, foreign } = spendParts(metrics);
-  const own = foreign.map((m) => formatForeign(m, locale));
-  const text = [dinars !== null ? formatDinars(dinars, locale) : null, ...own].filter(Boolean).join(" + ");
-  // One left-to-right unit, so an Arabic sentence or cell never reorders "1,784 DA + 9.50 USD".
-  return own.length > 0 ? `⁦${text}⁩` : text;
-}
 
-const formatForeign = (m: { currency: string; amount: number }, locale: string) =>
-  `${new Intl.NumberFormat(numberLocale(locale), { maximumFractionDigits: 2, minimumFractionDigits: 2 }).format(m.amount)} ${m.currency}`;
 
-const percent = (value: number, locale: string, digits = 0) => new Intl.NumberFormat(numberLocale(locale), { style: "percent", maximumFractionDigits: digits }).format(value);
 
 export default function AdsPageApp() {
   return (

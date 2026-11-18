@@ -326,6 +326,27 @@ describe("the ads report", () => {
     }
   });
 
+  it("sets the spend by placement beside the orders from each, and splits it by video, image and headline, read through the API", async () => {
+    await run("INSERT INTO marketing_daily_placements (platform, adset_id, day, publisher_platform, platform_position, account_id, campaign_id, currency, spend_micros, impressions, link_clicks, purchases, fetched_at) VALUES ('meta', 's1', '2026-11-10', 'facebook', 'feed', 'usd', 'c1', 'USD', 3000000, 600, 30, 2, ?), ('meta', 's1', '2026-11-10', 'facebook', 'facebook_reels', 'usd', 'c1', 'USD', 1000000, 400, 10, 0, ?), ('meta', 's2', '2026-11-05', 'instagram', 'instagram_stories', 'dzd', 'c2', 'DZD', 2000000000, 3000, 0, 0, ?), ('meta', 's1', '2026-10-31', 'facebook', 'feed', 'usd', 'c1', 'USD', 99000000, 1, 0, 0, ?)", T, T, T, T);
+    await run("UPDATE order_attribution SET placement = 'Facebook_Mobile_Feed', site_source = 'fb' WHERE order_id IN ('o1', 'o3')");
+    await run("INSERT INTO marketing_assets (platform, account_id, asset_key, kind, name, text, thumbnail_url, first_seen_at, last_seen_at) VALUES ('meta', 'usd', 'video:1495', 'video', 'Stand.mp4', NULL, 'https://t/1.jpg', ?, ?), ('meta', 'usd', 'title:7', 'title', NULL, 'Un bain plus confortable', NULL, ?, ?)", T, T, T, T);
+    await run("INSERT INTO marketing_daily_assets (platform, ad_id, day, asset_key, kind, account_id, campaign_id, adset_id, currency, spend_micros, impressions, link_clicks, purchases, video_3s_views, fetched_at) VALUES ('meta', 'A', '2026-11-10', 'video:1495', 'video', 'usd', 'c1', 's1', 'USD', 4000000, 1000, 40, 2, 300, ?), ('meta', 'A', '2026-11-10', 'title:7', 'title', 'usd', 'c1', 's1', 'USD', 4000000, 1000, 40, 2, 0, ?)", T, T);
+    const report = await november();
+    expect(report.placements.map((p: { placement: string | null; metrics: { spendDzd: number; orders: number } }) => [p.placement, p.metrics.spendDzd, p.metrics.orders])).toEqual([
+      ["instagram_stories", 2_000, 0],
+      ["facebook_feed", 750, 2],
+      ["facebook_reels", 250, 0],
+      [null, 0, 4],
+    ]);
+    expect(report.placements.every((p: { metrics: { unratedSpend: unknown[] } }) => p.metrics.unratedSpend.length === 0)).toBe(true);
+    expect(report.creatives.media.rows).toEqual([expect.objectContaining({ key: "video:1495", kind: "video", name: "Stand.mp4", thumbnailUrl: "https://t/1.jpg", ads: 1, metrics: expect.objectContaining({ spendDzd: 1_000, metaPurchases: 2, video3sViews: 300 }) })]);
+    expect(report.creatives.media).toMatchObject({ splitDzd: 1_000, totalDzd: report.totals.metrics.spendDzd });
+    expect(report.creatives.titles.rows).toEqual([expect.objectContaining({ key: "title:Un bain plus confortable", text: "Un bain plus confortable" })]);
+    const agent = getMarketingTools(d1.db).getAdsReport as unknown as { execute: (args: unknown) => Promise<any> };
+    expect((await agent.execute({ from: "2026-11-01", to: "2026-11-30", level: "placement" })).rows.map((r: { id: string; orders: number }) => [r.id, r.orders])).toEqual([["instagram_stories", 0], ["facebook_feed", 2], ["facebook_reels", 0], ["unknown", 4]]);
+    expect((await agent.execute({ from: "2026-11-01", to: "2026-11-30", level: "creative" })).rows).toEqual([expect.objectContaining({ level: "creative", id: "video:1495", name: "Stand.mp4", ads: 1, spendDzd: 1_000, metaPurchases: 2, video3sViews: 300 })]);
+  });
+
   it("names the open orders that repeat a customer's purchase of the day before", async () => {
     const shopperPlaced = (orderId: string, at: string) =>
       run("INSERT INTO business_events (id, type, version, subject_type, subject_id, order_id, actor_kind, origin, occurred_at, recorded_at, data) VALUES (?, 'order.created', 1, 'order', ?, ?, 'shopper', 'storefront', ?, ?, '{}')", `e-${orderId}`, orderId, orderId, at, at);
@@ -350,5 +371,7 @@ describe("the ads report", () => {
     expect(lines).toMatch(/SEARCH po USING (COVERING )?INDEX idx_orders_created_id/);
     expect(lines).toMatch(/SEARCH op USING (COVERING )?INDEX/);
     expect(await plan("SELECT * FROM marketing_daily WHERE platform = 'meta' AND day BETWEEN '2026-11-01' AND '2026-11-30'")).not.toMatch(/^SCAN marketing_daily$/);
+    expect(await plan("SELECT * FROM marketing_daily_placements WHERE platform = 'meta' AND day BETWEEN '2026-11-01' AND '2026-11-30'")).toMatch(/USING INDEX marketing_daily_placements_day/);
+    expect(await plan("SELECT * FROM marketing_daily_assets WHERE platform = 'meta' AND day BETWEEN '2026-11-01' AND '2026-11-30'")).toMatch(/USING INDEX marketing_daily_assets_day/);
   });
 });

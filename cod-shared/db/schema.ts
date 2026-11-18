@@ -2686,3 +2686,59 @@ export const marketingAccountRates = sqliteTable("marketing_account_rates", {
   createdBy: text("created_by"),
   createdAt: text("created_at").notNull(),
 }, (t) => [uniqueIndex("marketing_account_rates_from").on(t.platform, t.accountId, t.validFrom)]);
+
+/** Meta's spend and results of one ad set on one of its account's days, by placement (migration 0092). */
+export const marketingDailyPlacements = sqliteTable("marketing_daily_placements", {
+  platform: text("platform", { enum: MARKETING_PLATFORMS }).notNull(),
+  adsetId: text("adset_id").notNull(),
+  day: text("day").notNull(),
+  /** Meta's names: `facebook`, `instagram`, `messenger`, `audience_network`, `threads`, `whatsapp`. */
+  publisherPlatform: text("publisher_platform").notNull(),
+  /** Meta's names: `feed`, `facebook_reels`, `instagram_stories`… */
+  platformPosition: text("platform_position").notNull(),
+  accountId: text("account_id").notNull(),
+  campaignId: text("campaign_id").notNull(),
+  currency: text("currency").notNull(),
+  spendMicros: integer("spend_micros").notNull(),
+  impressions: integer("impressions").notNull(),
+  linkClicks: integer("link_clicks").notNull(),
+  purchases: integer("purchases").notNull(),
+  fetchedAt: text("fetched_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.platform, t.adsetId, t.day, t.publisherPlatform, t.platformPosition] }), index("marketing_daily_placements_day").on(t.platform, t.day)]);
+
+export const MARKETING_ASSET_KINDS = ["video", "image", "title", "body"] as const;
+
+/** A video, image, headline or primary text Meta showed in an ad (migration 0092). */
+export const marketingAssets = sqliteTable("marketing_assets", {
+  platform: text("platform", { enum: MARKETING_PLATFORMS }).notNull(),
+  accountId: text("account_id").notNull(),
+  /** `video:<video id>`, `image:<hash>`, `title:<id>` or `body:<id>`. */
+  assetKey: text("asset_key").notNull(),
+  kind: text("kind", { enum: MARKETING_ASSET_KINDS }).notNull(),
+  /** A video's or image's name in the account's library. */
+  name: text("name"),
+  /** A headline's or primary text's words. */
+  text: text("text"),
+  thumbnailUrl: text("thumbnail_url"),
+  firstSeenAt: text("first_seen_at").notNull(),
+  lastSeenAt: text("last_seen_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.platform, t.accountId, t.assetKey] })]);
+
+/** Meta's split of one ad's day by the video, image, headline or text it showed (migration 0092). */
+export const marketingDailyAssets = sqliteTable("marketing_daily_assets", {
+  platform: text("platform", { enum: MARKETING_PLATFORMS }).notNull(),
+  adId: text("ad_id").notNull(),
+  day: text("day").notNull(),
+  assetKey: text("asset_key").notNull(),
+  kind: text("kind", { enum: MARKETING_ASSET_KINDS }).notNull(),
+  accountId: text("account_id").notNull(),
+  campaignId: text("campaign_id").notNull(),
+  adsetId: text("adset_id").notNull(),
+  currency: text("currency").notNull(),
+  spendMicros: integer("spend_micros").notNull(),
+  impressions: integer("impressions").notNull(),
+  linkClicks: integer("link_clicks").notNull(),
+  purchases: integer("purchases").notNull(),
+  video3sViews: integer("video_3s_views").notNull(),
+  fetchedAt: text("fetched_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.platform, t.adId, t.day, t.assetKey] }), index("marketing_daily_assets_day").on(t.platform, t.day)]);

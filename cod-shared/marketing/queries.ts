@@ -15,12 +15,12 @@
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { getTableConfig, type SQLiteColumn, type SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { AppDb } from "../db/client";
-import { marketingAccountRates, marketingAccounts, marketingConnections, marketingDaily, marketingDailyRegions, marketingObjects, marketingSyncRuns } from "../db/schema";
+import { marketingAccountRates, marketingAccounts, marketingAssets, marketingConnections, marketingDaily, marketingDailyAssets, marketingDailyPlacements, marketingDailyRegions, marketingObjects, marketingSyncRuns } from "../db/schema";
 import { MAX_BOUND_PARAMS } from "../queries/d1-limits";
 import type { AdAccount, TokenCheck } from "./meta/connect";
 import { carriesAdId } from "./meta/url-template";
 import type { MarketingObject } from "./meta/entities";
-import { META_RESULT_KEYS, type AdDay, type RegionDay } from "./meta/insights";
+import { META_RESULT_KEYS, type AdDay, type AssetDay, type PlacementDay, type RegionDay } from "./meta/insights";
 import { wilayaOfRegion } from "./meta/regions";
 import type { MarketingErrorKind, MarketingPlatform, SyncCause, SyncOutcome } from "./model";
 
@@ -407,6 +407,72 @@ export async function upsertRegions(db: AppDb, regions: RegionDay[], currency: s
     fetchedAt: now,
   }));
   return runAll(db, changedOnlyUpserts(db, marketingDailyRegions, rows, { keys: ["platform", "campaignId", "day", "region"], stamps: ["fetchedAt"] }));
+}
+
+/** Keeps placement days of ad sets; returns the rows written. */
+export async function upsertPlacements(db: AppDb, placements: PlacementDay[], currency: string, now: string): Promise<number> {
+  const rows: (typeof marketingDailyPlacements.$inferInsert)[] = placements.map((p) => ({
+    platform: PLATFORM,
+    adsetId: p.adsetId,
+    day: p.day,
+    publisherPlatform: p.publisherPlatform,
+    platformPosition: p.platformPosition,
+    accountId: p.accountId,
+    campaignId: p.campaignId,
+    currency: p.currency || currency,
+    spendMicros: p.spendMicros,
+    impressions: p.impressions,
+    linkClicks: p.linkClicks,
+    purchases: p.purchases,
+    fetchedAt: now,
+  }));
+  return runAll(db, changedOnlyUpserts(db, marketingDailyPlacements, rows, { keys: ["platform", "adsetId", "day", "publisherPlatform", "platformPosition"], stamps: ["fetchedAt"] }));
+}
+
+/** Keeps the assets an ad showed and its days split by them; returns the rows written. */
+export async function upsertAssetDays(db: AppDb, days: AssetDay[], currency: string, now: string): Promise<number> {
+  const assets = new Map<string, typeof marketingAssets.$inferInsert>();
+  for (const d of days) {
+    assets.set(`${d.accountId}|${d.asset.key}`, {
+      platform: PLATFORM,
+      accountId: d.accountId,
+      assetKey: d.asset.key,
+      kind: d.asset.kind,
+      name: d.asset.name,
+      text: d.asset.text,
+      thumbnailUrl: d.asset.thumbnailUrl,
+      firstSeenAt: now,
+      lastSeenAt: now,
+    });
+  }
+  // One video shown under two of Meta's asset ids in one ad is one asset: its rows are added, never written twice in one statement.
+  const merged = new Map<string, AssetDay>();
+  for (const d of days) {
+    const key = `${d.adId}|${d.day}|${d.asset.key}`;
+    const seen = merged.get(key);
+    merged.set(key, seen ? { ...seen, spendMicros: seen.spendMicros + d.spendMicros, impressions: seen.impressions + d.impressions, linkClicks: seen.linkClicks + d.linkClicks, purchases: seen.purchases + d.purchases, video3sViews: seen.video3sViews + d.video3sViews } : d);
+  }
+  const rows: (typeof marketingDailyAssets.$inferInsert)[] = [...merged.values()].map((d) => ({
+    platform: PLATFORM,
+    adId: d.adId,
+    day: d.day,
+    assetKey: d.asset.key,
+    kind: d.asset.kind,
+    accountId: d.accountId,
+    campaignId: d.campaignId,
+    adsetId: d.adsetId,
+    currency: d.currency || currency,
+    spendMicros: d.spendMicros,
+    impressions: d.impressions,
+    linkClicks: d.linkClicks,
+    purchases: d.purchases,
+    video3sViews: d.video3sViews,
+    fetchedAt: now,
+  }));
+  return runAll(db, [
+    ...changedOnlyUpserts(db, marketingAssets, [...assets.values()], { keys: ["platform", "accountId", "assetKey"], keep: ["firstSeenAt"], stamps: ["lastSeenAt"] }),
+    ...changedOnlyUpserts(db, marketingDailyAssets, rows, { keys: ["platform", "adId", "day", "assetKey"], stamps: ["fetchedAt"] }),
+  ]);
 }
 
 /** Ads of an account that have days between two days but are not known as objects yet. */

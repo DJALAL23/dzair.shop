@@ -147,3 +147,20 @@ export function metaCharged(metrics: { spendOwn: { currency: string; amount: num
   if (metrics.spendOwn.length === 1 && only!.currency === "DZD" && Math.abs(only!.amount - metrics.spendDzd) < 0.5) return null;
   return metrics.spendOwn;
 }
+
+/** Link clicks per impression; null before an impression. */
+export function clickRate(metrics: { linkClicks: number; impressions: number }): number | null {
+  return metrics.impressions > 0 ? metrics.linkClicks / metrics.impressions : null;
+}
+
+/** How much of the spend Meta split by creative: the share, and whether that is all of it (to Meta's rounding); null with no spend. */
+export function splitCoverage(part: { splitDzd: number; totalDzd: number }): { share: number; whole: boolean } | null {
+  if (part.totalDzd <= 0) return null;
+  const share = Math.min(1, part.splitDzd / part.totalDzd);
+  return { share, whole: share >= 0.995 };
+}
+
+/** Each row's part of the rows' spend; null with no spend. */
+export function spendShare(row: { metrics: { spendDzd: number } }, total: number): number | null {
+  return total > 0 ? row.metrics.spendDzd / total : null;
+}

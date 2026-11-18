@@ -268,7 +268,9 @@
       "adset": "Ensembles de publicités",
       "ad": "Publicités",
       "wilaya": "Wilayas",
-      "product": "Produits"
+      "product": "Produits",
+      "placement": "Placements",
+      "creative": "Créatifs"
     },
     "all": "Toutes les campagnes",
     "columns": "Colonnes",
@@ -419,5 +421,68 @@
     "row": "Coût réel : {unit} = {value}, depuis le {date}",
     "row_meta_price": "Compté au prix de Meta : 1 DA = 1 DA",
     "row_exchange_rate": "Compté à votre taux de change {currency}"
+  },
+  "placements": {
+    "col": "Placement",
+    "tip": "Où Meta a montré vos publicités : Facebook ou Instagram, dans le fil, les reels ou les stories.",
+    "note": "La dépense est celle de Meta à chaque endroit ; les commandes sont celles dont le clic sur la pub venait de là. Comparez le coût par commande, puis par commande livrée, avant de déplacer le budget.",
+    "share": "Part de la dépense",
+    "share_tip": "La part de cette ligne dans toute la dépense affichée.",
+    "orders_tip": "Commandes passées sur la période dont le clic sur la pub venait de cet endroit, selon vos paramètres d'URL ({{placement}}).",
+    "meta_purchases": "Achats Meta",
+    "meta_purchases_tip": "Le décompte d'achats de Meta à cet endroit (sa fenêtre par défaut). Jamais ajouté à vos commandes.",
+    "unknown": "Endroit inconnu",
+    "unknown_tip": "Commandes dont le lien de la pub ne disait pas où elle était montrée : pubs créées avant les paramètres d'URL.",
+    "empty": "Les placements apparaissent après la prochaine synchronisation de vos comptes publicitaires suivis.",
+    "names": {
+      "facebook_feed": "Facebook · Fil",
+      "facebook_reels": "Facebook · Reels",
+      "facebook_stories": "Facebook · Stories",
+      "facebook_elsewhere": "Facebook · autres emplacements",
+      "instagram_feed": "Instagram · Fil",
+      "instagram_reels": "Instagram · Reels",
+      "instagram_stories": "Instagram · Stories",
+      "instagram_elsewhere": "Instagram · autres emplacements",
+      "messenger": "Messenger",
+      "audience_network": "Audience Network",
+      "threads": "Threads",
+      "whatsapp": "WhatsApp",
+      "other": "Autres emplacements"
+    }
+  },
+  "creatives": {
+    "kind_label": "Répartir par",
+    "kinds": {
+      "media": "Vidéos et images",
+      "titles": "Titres",
+      "bodies": "Textes principaux"
+    },
+    "col": {
+      "media": "Vidéo ou image",
+      "titles": "Titre",
+      "bodies": "Texte principal",
+      "hook": "Taux d'accroche",
+      "ctr": "Taux de clic",
+      "meta_purchases": "Achats Meta",
+      "cost_per_meta": "Coût par achat Meta"
+    },
+    "tip": {
+      "spend": "La dépense de Meta pendant qu'il montrait ceci, à ce qu'elle vous a vraiment coûté.",
+      "share": "Sa part de la dépense que Meta a répartie ainsi.",
+      "hook": "Sur les affichages de la vidéo, combien ont été regardés 3 secondes. Une bonne vidéo accroche 30 % ou plus.",
+      "ctr": "Clics sur le lien par impression.",
+      "meta_purchases": "Le décompte d'achats de Meta pendant qu'il montrait ceci (sa fenêtre par défaut).",
+      "cost_per_meta": "Dépense ÷ achats Meta. Le décompte de Meta, pas vos commandes livrées."
+    },
+    "in_ads_one": "Dans {count} pub",
+    "in_ads_many": "Dans {count} pubs",
+    "in_ads_other": "Dans {count} pubs",
+    "meta_only": "Répartition et achats de Meta : Wocart ne peut pas rattacher une vraie commande à une vidéo d'une pub qui en montre plusieurs. Pour suivre une vidéo jusqu'à la livraison, donnez-lui sa propre pub.",
+    "coverage": "Meta a réparti {share} de la dépense ainsi.",
+    "coverage_part": "Meta a réparti {share} de la dépense ainsi : il ne répartit pas toutes les pubs.",
+    "unnamed_video": "Vidéo",
+    "unnamed_image": "Image",
+    "empty_title": "Rien de réparti ainsi",
+    "empty_body": "Meta répartit la dépense par vidéo, image ou texte après la prochaine synchronisation, pour les pubs qu'il peut répartir."
   }
 }

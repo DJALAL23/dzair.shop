@@ -1,3 +1,4 @@
+import type { AssetFact, AssetInfo, PlacementFact } from "./report";
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { accountRateOn, addOrder, adsOfUnfollowedAccounts, buildAdsReport, spendInDinars, type AccountRateFact, type RegionFact, centimesPerUnit, deliveryCostOf, derive, emptyMetrics, mergeMetrics, outcomeOf, wasConfirmed, type OrderFact, type RateFact, type ReportFacts, type SpendFact } from "./report";
@@ -256,6 +257,103 @@ describe("buildAdsReport names the repeat orders", () => {
       }),
     );
     expect(report.tracking.repeatOrders).toBe(1);
+  });
+});
+
+describe("buildAdsReport by placement", () => {
+  const at = (publisherPlatform: string, platformPosition: string, spend: number, over: Partial<PlacementFact> = {}): PlacementFact => ({
+    accountId: "acc", day: "2026-11-17", currency: "DZD", publisherPlatform, platformPosition, spendMicros: spend * 1_000_000, impressions: 100, linkClicks: 10, purchases: 0, ...over,
+  });
+  const clicked = (placement: string | null, n: number, over: Partial<OrderFact> = {}) =>
+    Array.from({ length: n }, (_, i) => order({ orderId: `${placement}-${i}`, placement, siteSource: placement?.startsWith("Instagram") ? "ig" : "fb", ...over }));
+
+  it("sets Meta's spend where it showed the ads beside the orders whose click came from there, at the account's real cost", () => {
+    const report = buildAdsReport(
+      PERIOD,
+      facts({
+        accounts: [account("acc", true), account("off", false)],
+        accountRates: [{ accountId: "acc", validFrom: "2026-11-16", chargedMicros: 1_000_000_000, paidCentimes: 187_320 }],
+        placements: [
+          at("facebook", "feed", 400, { purchases: 6 }),
+          at("facebook", "facebook_profile_feed", 100, { purchases: 1 }),
+          at("facebook", "facebook_reels", 1_000, { purchases: 10 }),
+          at("instagram", "instagram_stories", 100),
+          at("facebook", "feed", 9_999, { accountId: "off" }),
+        ],
+        orders: [...clicked("Facebook_Mobile_Feed", 10), ...clicked("Facebook_Mobile_Reels", 12), ...clicked("Instagram_Feed", 1), ...clicked(null, 2), order({ orderId: "ig-short", placement: "Mobile_Stories", siteSource: "ig" })],
+      }),
+    );
+    const row = (placement: string | null) => report.placements.find((p) => p.placement === placement)!;
+    expect(report.placements.map((p) => p.placement)).toEqual(["facebook_reels", "facebook_feed", "instagram_stories", "instagram_feed", null]);
+    expect(row("facebook_feed").metrics).toMatchObject({ orders: 10, metaPurchases: 7, impressions: 200 });
+    expect(row("facebook_feed").metrics.spendDzd).toBeCloseTo(936.6, 6);
+    expect(row("facebook_feed").derived.costPerOrder).toBeCloseTo(93.66, 6);
+    expect(row("facebook_reels").metrics).toMatchObject({ orders: 12 });
+    expect(row("facebook_reels").metrics.spendDzd).toBeCloseTo(1_873.2, 6);
+    expect(row("instagram_stories").metrics).toMatchObject({ orders: 1 });
+    expect(row("instagram_feed").metrics).toMatchObject({ spendDzd: 0, orders: 1 });
+    expect(row(null).metrics).toMatchObject({ spendDzd: 0, orders: 2 });
+  });
+
+  it("adds up, orders and spend, to the report's own totals over followed accounts", () => {
+    const report = buildAdsReport(
+      PERIOD,
+      facts({
+        spend: [spend({ spendMicros: 1_500_000_000 })],
+        placements: [at("facebook", "feed", 500), at("facebook", "facebook_reels", 1_000)],
+        orders: [...clicked("Facebook_Mobile_Feed", 3), ...clicked(null, 1)],
+      }),
+    );
+    const sum = report.placements.reduce((m, p) => ({ spend: m.spend + p.metrics.spendDzd, orders: m.orders + p.metrics.orders }), { spend: 0, orders: 0 });
+    expect(sum.orders).toBe(report.totals.metrics.orders);
+    expect(sum.spend).toBeCloseTo(report.totals.metrics.spendDzd, 6);
+  });
+});
+
+describe("buildAdsReport by video, image, headline and text", () => {
+  const shown = (adId: string, assetKey: string, kind: AssetFact["kind"], spend: number, over: Partial<AssetFact> = {}): AssetFact => ({
+    adId, accountId: "acc", day: "2026-11-17", currency: "DZD", assetKey, kind, spendMicros: spend * 1_000_000, impressions: 1_000, linkClicks: 50, purchases: 0, video3sViews: 0, ...over,
+  });
+  const info = new Map<string, AssetInfo>([
+    ["acc|video:1495", { kind: "video", name: "Once your baby can stand.mp4", text: null, thumbnailUrl: "https://t/1.jpg" }],
+    ["acc|video:1340", { kind: "video", name: "Bath time alone.mp4", text: null, thumbnailUrl: null }],
+    ["acc|title:1", { kind: "title", name: null, text: "Un bain plus confortable", thumbnailUrl: null }],
+    ["acc|title:2", { kind: "title", name: null, text: "Un bain plus confortable", thumbnailUrl: null }],
+  ]);
+
+  it("makes one row of a video every ad showed, groups a headline by its words, and says how much Meta split", () => {
+    const report = buildAdsReport(
+      PERIOD,
+      facts({
+        spend: [spend({ adId: "fr", spendMicros: 1_919_160_000 }), spend({ adId: "ar", spendMicros: 43_520_000 }), spend({ adId: "post", spendMicros: 100_000_000 })],
+        assets: [
+          shown("fr", "video:1495", "video", 1_842.38, { purchases: 22, video3sViews: 3_000 }),
+          shown("ar", "video:1495", "video", 29.84),
+          shown("fr", "video:1340", "video", 80.22, { video3sViews: 140 }),
+          shown("fr", "title:1", "title", 446.79),
+          shown("fr", "title:2", "title", 1_479.75, { purchases: 22 }),
+          shown("x", "video:9", "video", 5_000, { accountId: "off" }),
+        ],
+        assetInfo: info,
+        accounts: [account("acc", true), account("off", false)],
+      }),
+    );
+    const media = report.creatives.media;
+    expect(media.rows.map((r) => [r.key, r.name, r.ads])).toEqual([
+      ["video:1495", "Once your baby can stand.mp4", 2],
+      ["video:1340", "Bath time alone.mp4", 1],
+    ]);
+    expect(media.rows[0]!.metrics).toMatchObject({ metaPurchases: 22, video3sViews: 3_000, videoThruplays: 0, impressions: 2_000 });
+    expect(media.rows[0]!.metrics.spendDzd).toBeCloseTo(1_872.22, 6);
+    expect(media.splitDzd).toBeCloseTo(1_952.44, 6);
+    expect(media.totalDzd).toBeCloseTo(2_062.68, 6);
+    expect(report.creatives.titles.rows).toEqual([expect.objectContaining({ key: "title:Un bain plus confortable", text: "Un bain plus confortable", ads: 1, metrics: expect.objectContaining({ metaPurchases: 22 }) })]);
+    expect(report.creatives.bodies).toEqual({ rows: [], splitDzd: 0, totalDzd: media.totalDzd });
+  });
+
+  it("still shows an asset Meta split before its name was read", () => {
+    const report = buildAdsReport(PERIOD, facts({ assets: [shown("fr", "video:77", "video", 10)] }));
+    expect(report.creatives.media.rows[0]).toMatchObject({ key: "video:77", kind: "video", name: null, thumbnailUrl: null });
   });
 });
 

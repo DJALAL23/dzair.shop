@@ -46,6 +46,16 @@ async function syncUntilDone(accountId: string, now: Date, options: { fake?: Ret
   return { runs, fake };
 }
 
+/** What the splits kept for an account: by placement, and by video or image, headline and primary text. */
+const splitSums = async (accountId: string) => ({
+  placements: await one<{ spend: number; impressions: number; duplicates: number }>(
+    "SELECT sum(spend_micros) AS spend, sum(impressions) AS impressions, count(*) - count(DISTINCT adset_id || day || publisher_platform || platform_position) AS duplicates FROM marketing_daily_placements WHERE account_id = ?",
+    accountId,
+  ),
+  assets: await all<{ kind: string; spend: number; rows: number }>("SELECT kind, sum(spend_micros) AS spend, count(*) AS rows FROM marketing_daily_assets WHERE account_id = ? GROUP BY kind ORDER BY kind", accountId),
+  known: await all<{ kind: string; n: number; named: number }>("SELECT kind, count(*) AS n, sum(name IS NOT NULL OR text IS NOT NULL) AS named FROM marketing_assets WHERE account_id = ? GROUP BY kind ORDER BY kind", accountId),
+});
+
 const accountSums = (accountId: string) =>
   one<{ rows: number; spend: number; impressions: number; clicks: number; links: number; purchases: number; leads: number; v3: number; thru: number; duplicates: number }>(
     `SELECT count(*) AS rows, sum(spend_micros) AS spend, sum(impressions) AS impressions, sum(clicks) AS clicks, sum(link_clicks) AS links,
@@ -64,7 +74,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  for (const table of ["marketing_daily", "marketing_daily_regions", "marketing_objects", "marketing_sync_runs", "marketing_accounts", "marketing_connections"]) await d1.raw.prepare(`DELETE FROM ${table}`).run();
+  for (const table of ["marketing_daily", "marketing_daily_regions", "marketing_daily_placements", "marketing_daily_assets", "marketing_assets", "marketing_objects", "marketing_sync_runs", "marketing_accounts", "marketing_connections"]) await d1.raw.prepare(`DELETE FROM ${table}`).run();
 });
 
 describe("checkToken", () => {
@@ -140,6 +150,33 @@ describe("a connection's ad accounts", () => {
   });
 });
 
+/** The fixture account's splits, as Meta gave them: placements add up to its whole spend (to Meta's rounding of a split row); videos, images and texts to the part Meta splits. */
+const USD_SPLITS = {
+  placements: { spend: 66_320_001, impressions: 50_334, duplicates: 0 },
+  assets: [
+    { kind: "body", spend: 42_008_710, rows: expect.any(Number) },
+    { kind: "image", spend: 21_290_000, rows: expect.any(Number) },
+    { kind: "title", spend: 41_799_543, rows: expect.any(Number) },
+    { kind: "video", spend: 13_310_000, rows: expect.any(Number) },
+  ],
+  known: [
+    { kind: "body", n: 26, named: 26 },
+    { kind: "image", n: 12, named: 12 },
+    { kind: "title", n: 25, named: 25 },
+    { kind: "video", n: 6, named: 6 },
+  ],
+};
+
+describe("parseResume", () => {
+  it("goes on only from a step and a read it knows", async () => {
+    const { parseResume } = await import("../../../cod-shared/marketing/meta-sync");
+    expect(parseResume(JSON.stringify({ step: "recent", kind: "placements", since: "2026-10-23", until: "2026-10-24", after: "7" }))).toMatchObject({ kind: "placements" });
+    expect(parseResume(JSON.stringify({ step: "recent", kind: "audiences", since: "2026-10-23", until: "2026-10-24", after: "7" }))).toBeNull();
+    expect(parseResume(JSON.stringify({ step: "entities", level: "ad", after: "7" }))).toMatchObject({ step: "entities" });
+    expect(parseResume("{not json")).toBeNull();
+  });
+});
+
 describe("syncAccount", () => {
   it("keeps the USD sales account's every day, and they add up to Meta's own lifetime totals", async () => {
     await connect("k1");
@@ -159,6 +196,7 @@ describe("syncAccount", () => {
     // None of these ads carried the URL template: their orders cannot be tied to them.
     expect(await one("SELECT count(*) AS n FROM marketing_objects WHERE level = 'ad' AND carries_ad_id = 1")).toEqual({ n: 0 });
     expect(await getAccount(d1.db, USD)).toMatchObject({ backfilledFrom: "2026-08-01", windowSyncedOn: "2026-10-24", regionsSyncedOn: "2026-10-24", errorKind: null });
+    expect(await splitSums(USD)).toEqual(USD_SPLITS);
   });
 
   it("keeps the DZD lead account's every day, and they add up to Meta's own lifetime totals", async () => {
@@ -200,6 +238,40 @@ describe("syncAccount", () => {
     expect(runs.slice(0, -1).every((r) => r.outcome === "partial" && r.calls <= 2)).toBe(true);
     expect(runs.at(-1)!.outcome).toBe("done");
     expect(await accountSums(USD)).toMatchObject({ spend: toMicros(LIFETIME.usdSales.spend), purchases: LIFETIME.usdSales.purchases, duplicates: 0 });
+    expect(await splitSums(USD)).toEqual(USD_SPLITS);
+  });
+
+  it("reads yesterday and today by placement and by video or image every run, headlines and texts once a day", async () => {
+    await connect("k1");
+    await setFollowed(d1.db, USD, { followed: true, backfillFrom: null, now: "2026-10-24T00:00:00.000Z" });
+    const { fake } = await syncUntilDone(USD, USD_NOW);
+    const asked = () => fake.calls.filter((c) => c.path.endsWith("/insights")).map((c) => `${c.params.get("level")}:${c.params.get("breakdowns") ?? "-"}:${JSON.parse(c.params.get("time_range")!).since}`);
+    expect(asked()).toEqual([
+      "ad:-:2026-10-23",
+      "campaign:region:2026-10-23",
+      "adset:publisher_platform,platform_position:2026-10-23",
+      "ad:media_asset:2026-10-23",
+      "ad:-:2026-09-26",
+      "campaign:region:2026-09-26",
+      "adset:publisher_platform,platform_position:2026-09-26",
+      "ad:media_asset:2026-09-26",
+      "ad:title_asset:2026-09-26",
+      "ad:body_asset:2026-09-26",
+    ]);
+    fake.calls.length = 0;
+    await syncUntilDone(USD, new Date(USD_NOW.getTime() + 3_600_000), { fake });
+    expect(asked()).toEqual(["ad:-:2026-10-23", "campaign:region:2026-10-23", "adset:publisher_platform,platform_position:2026-10-23", "ad:media_asset:2026-10-23"]);
+  });
+
+  it("adds up a video Meta gives twice for one ad and day, and keeps the video once", async () => {
+    const { upsertAssetDays } = await import("../../../cod-shared/marketing/queries");
+    const shown = (spendMicros: number, impressions: number) => ({
+      accountId: USD, campaignId: "1", adsetId: "2", adId: "3", day: "2026-10-20", currency: "USD", spendMicros, impressions, linkClicks: 1, purchases: 1, video3sViews: 10,
+      asset: { key: "video:1495", kind: "video" as const, name: "Stand.mp4", text: null, thumbnailUrl: null },
+    });
+    await upsertAssetDays(d1.db, [shown(1_000_000, 100), shown(2_000_000, 50)], "USD", "2026-10-24T00:00:00.000Z");
+    expect(await all("SELECT spend_micros AS spend, impressions, link_clicks AS links, purchases, video_3s_views AS v3 FROM marketing_daily_assets")).toEqual([{ spend: 3_000_000, impressions: 150, links: 2, purchases: 2, v3: 20 }]);
+    expect(await all("SELECT asset_key AS key, name FROM marketing_assets")).toEqual([{ key: "video:1495", name: "Stand.mp4" }]);
   });
 
   it("stops when Meta says a limit is near, and waits what Meta says", async () => {

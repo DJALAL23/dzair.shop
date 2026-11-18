@@ -36,14 +36,16 @@
  */
 
 import { and, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm";
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { AppDb } from "../db/client";
-import { exchangeRates, marketingAccountRates, marketingAccounts, marketingDaily, marketingDailyRegions, marketingObjects, orderAttribution, orders, shipments } from "../db/schema";
+import { exchangeRates, marketingAccountRates, marketingAccounts, marketingAssets, marketingDaily, marketingDailyAssets, marketingDailyPlacements, marketingDailyRegions, marketingObjects, orderAttribution, orders, shipments } from "../db/schema";
 import { addMoney, derive, emptyMetrics, mergeMetrics, type Derived, type Money, type ReportMetrics } from "./metrics";
 export { derive, emptyMetrics, mergeMetrics, type Derived, type Money, type ReportMetrics } from "./metrics";
 import { nextStoreDay, storeDayStart } from "../time/store-day";
 import { displayName } from "./meta/entities";
 import { historicWilaya } from "./meta/regions";
 import { earlierPurchaseSql } from "../orders/repeats";
+import { placementOfBreakdown, placementOfClick, PLACEMENTS, type Placement } from "./placements";
 
 export interface Period {
   /** First and last store day (and ad-account day), both included. */
@@ -96,6 +98,44 @@ export interface OrderFact {
   wilayaId: number | null;
   /** The earlier order of the same customer this one repeats (orders/repeats.ts); null or absent when it is none. */
   repeatOf?: string | null;
+  /** Where Meta showed the ad clicked, as the link's `{{placement}}` said, and the app it was in. */
+  placement?: string | null;
+  siteSource?: string | null;
+}
+
+/** An ad set's spend in one placement on one of its account's days, added over the account's ad sets. */
+export interface PlacementFact {
+  accountId: string;
+  day: string;
+  currency: string;
+  publisherPlatform: string;
+  platformPosition: string;
+  spendMicros: number;
+  impressions: number;
+  linkClicks: number;
+  purchases: number;
+}
+
+/** An ad's spend on one of its account's days, split by one video, image, headline or text. */
+export interface AssetFact {
+  adId: string;
+  accountId: string;
+  day: string;
+  currency: string;
+  assetKey: string;
+  kind: "video" | "image" | "title" | "body";
+  spendMicros: number;
+  impressions: number;
+  linkClicks: number;
+  purchases: number;
+  video3sViews: number;
+}
+
+export interface AssetInfo {
+  kind: "video" | "image" | "title" | "body";
+  name: string | null;
+  text: string | null;
+  thumbnailUrl: string | null;
 }
 
 /** A campaign's spend in one of Meta's regions on one day; `wilayaId` is the 1984 wilaya, null when Meta could not place it. */
@@ -285,6 +325,40 @@ export interface AdsReport {
    * could not place, or orders without a wilaya.
    */
   wilayas: { wilayaId: number | null; metrics: ReportMetrics; derived: Derived }[];
+  /**
+   * By placement: Meta's spend where it showed the ads beside the orders
+   * whose click came from there (the link's `{{placement}}`). `placement`
+   * null is the orders whose click did not say.
+   */
+  placements: { placement: Placement | null; metrics: ReportMetrics; derived: Derived }[];
+  /**
+   * Meta's split of the spend by the video or image, headline and primary
+   * text it showed. Meta's count only: an order cannot be tied to one video
+   * of an ad that shows several. One video in several ads is one row.
+   */
+  creatives: Record<CreativeKind, CreativesPart>;
+}
+
+export type CreativeKind = "media" | "titles" | "bodies";
+
+export interface CreativeRow {
+  /** One video or image (`video:<id>`, `image:<hash>`), or one headline or text by its words. */
+  key: string;
+  kind: AssetInfo["kind"];
+  name: string | null;
+  text: string | null;
+  thumbnailUrl: string | null;
+  /** The ads that showed it in the period. */
+  ads: number;
+  metrics: ReportMetrics;
+  derived: Derived;
+}
+
+export interface CreativesPart {
+  rows: CreativeRow[];
+  /** The spend Meta split this way, against all the spend: Meta does not split every ad. */
+  splitDzd: number;
+  totalDzd: number;
 }
 
 export interface ReportFacts {
@@ -293,6 +367,11 @@ export interface ReportFacts {
   spend: SpendFact[];
   /** Spend by Meta's region; absent before the report read regions. */
   regions?: RegionFact[];
+  /** Spend by placement; absent before the report read placements. */
+  placements?: PlacementFact[];
+  /** Spend by video, image, headline and text, and what each one is; absent before the report read them. */
+  assets?: AssetFact[];
+  assetInfo?: Map<string, AssetInfo>;
   orders: OrderFact[];
   rates: RateFact[];
   /** Each ad account's Real Cost; absent before the report read them. */
@@ -420,6 +499,60 @@ export function buildAdsReport(period: Period, facts: ReportFacts, now: string =
     .map(([wilayaId, metrics]) => ({ wilayaId, metrics, derived: derive(metrics) }))
     .sort((a, b) => b.metrics.spendDzd - a.metrics.spendDzd || b.metrics.orders - a.metrics.orders || (a.wilayaId ?? 99) - (b.wilayaId ?? 99));
 
+  const placeless = (fact: { day: string; currency: string; accountId: string; spendMicros: number; impressions: number; linkClicks: number; purchases: number }, video3sViews = 0): SpendFact => ({
+    ...fact,
+    adId: "",
+    adsetId: "",
+    campaignId: "",
+    landingPageViews: 0,
+    videoPlays: 0,
+    video3sViews,
+    videoThruplays: 0,
+    purchaseValueMicros: 0,
+    leads: 0,
+    messagingStarted: 0,
+  });
+
+  const byPlacement = new Map<Placement | null, ReportMetrics>();
+  const placementMetrics = (key: Placement | null) => {
+    let m = byPlacement.get(key);
+    if (!m) byPlacement.set(key, (m = emptyMetrics()));
+    return m;
+  };
+  for (const fact of facts.placements ?? []) {
+    if (!followedAccounts.has(fact.accountId)) continue;
+    addSpend(placementMetrics(placementOfBreakdown(fact.publisherPlatform, fact.platformPosition)), placeless(fact), facts.rates, accountRates);
+  }
+  for (const order of orders) addOrder(placementMetrics(placementOfClick(order.placement, order.siteSource)), order);
+  const rank = (p: Placement | null) => (p === null ? PLACEMENTS.length : PLACEMENTS.indexOf(p));
+  const placements = [...byPlacement]
+    .filter(([, m]) => !empty(m))
+    .map(([placement, metrics]) => ({ placement, metrics, derived: derive(metrics) }))
+    .sort((a, b) => (a.placement === null) !== (b.placement === null) ? (a.placement === null ? 1 : -1) : b.metrics.spendDzd - a.metrics.spendDzd || b.metrics.orders - a.metrics.orders || rank(a.placement) - rank(b.placement));
+
+  const totalDzd = totals.spendDzd;
+  const creativeParts = { media: new Map(), titles: new Map(), bodies: new Map() } as Record<CreativeKind, Map<string, { info: AssetInfo; ads: Set<string>; metrics: ReportMetrics }>>;
+  const partOf = (kind: AssetFact["kind"]): CreativeKind => (kind === "video" || kind === "image" ? "media" : kind === "title" ? "titles" : "bodies");
+  for (const fact of facts.assets ?? []) {
+    if (!followedAccounts.has(fact.accountId)) continue;
+    const info = facts.assetInfo?.get(`${fact.accountId}|${fact.assetKey}`) ?? { kind: fact.kind, name: null, text: null, thumbnailUrl: null };
+    const group = fact.kind === "title" || fact.kind === "body" ? `${fact.kind}:${info.text ?? fact.assetKey}` : fact.assetKey;
+    const part = creativeParts[partOf(fact.kind)];
+    let row = part.get(group);
+    if (!row) part.set(group, (row = { info, ads: new Set(), metrics: emptyMetrics() }));
+    row.ads.add(fact.adId);
+    addSpend(row.metrics, placeless(fact, fact.video3sViews), facts.rates, accountRates);
+  }
+  const creatives = Object.fromEntries(
+    (Object.keys(creativeParts) as CreativeKind[]).map((kind) => {
+      const rows = [...creativeParts[kind]]
+        .map(([key, { info, ads, metrics }]): CreativeRow => ({ key, kind: info.kind, name: info.name, text: info.text, thumbnailUrl: info.thumbnailUrl, ads: ads.size, metrics, derived: derive(metrics) }))
+        .filter((row) => !empty(row.metrics))
+        .sort((a, b) => b.metrics.spendDzd - a.metrics.spendDzd || b.metrics.impressions - a.metrics.impressions || a.key.localeCompare(b.key));
+      return [kind, { rows, splitDzd: rows.reduce((sum, row) => sum + row.metrics.spendDzd, 0), totalDzd }];
+    }),
+  ) as Record<CreativeKind, CreativesPart>;
+
   const untemplated = [...facts.objects.values()].filter((o) => o.level === "ad" && o.effectiveStatus === "ACTIVE" && o.carriesAdId === false && followedAccounts.has(o.accountId));
   const tracking = {
     activeAdsWithoutTemplate: { count: untemplated.length, names: untemplated.slice(0, 10).map((o) => displayName(o.name)) },
@@ -442,6 +575,8 @@ export function buildAdsReport(period: Period, facts: ReportFacts, now: string =
     accounts: facts.accounts,
     tracking,
     wilayas,
+    placements,
+    creatives,
   };
 }
 
@@ -460,7 +595,8 @@ export async function loadReportFacts(db: AppDb, period: Period): Promise<Report
     .where(sql`po.created_at >= ${start} AND po.created_at < ${end}`)
     .groupBy(sql`op.order_id`)
     .as("goods");
-  const [spend, tied, rates, objects, accounts, regions, untied, accountRates] = await db.batch([
+  const inPeriod = (day: SQLiteColumn) => sql`${day} BETWEEN ${period.from} AND ${period.to}`;
+  const [spend, tied, rates, objects, accounts, regions, untied, accountRates, placements, assets, assetInfo] = await db.batch([
     db
       .select({
         adId: marketingDaily.adId,
@@ -503,6 +639,8 @@ export async function loadReportFacts(db: AppDb, period: Period): Promise<Report
         unknownCostUnits: sql<number>`coalesce(${goods.unknown}, 0)`,
         wilayaId: orders.wilayaId,
         repeatOf: earlierPurchaseSql(sql`${orders.id}`),
+        placement: orderAttribution.placement,
+        siteSource: orderAttribution.siteSource,
       })
       .from(orderAttribution)
       .innerJoin(orders, eq(orders.id, orderAttribution.orderId))
@@ -549,6 +687,46 @@ export async function loadReportFacts(db: AppDb, period: Period): Promise<Report
       .select({ accountId: marketingAccountRates.accountId, validFrom: marketingAccountRates.validFrom, chargedMicros: marketingAccountRates.chargedMicros, paidCentimes: marketingAccountRates.paidCentimes })
       .from(marketingAccountRates)
       .where(and(eq(marketingAccountRates.platform, "meta"), sql`${marketingAccountRates.validFrom} <= ${period.to}`)),
+    db
+      .select({
+        accountId: marketingDailyPlacements.accountId,
+        day: marketingDailyPlacements.day,
+        currency: marketingDailyPlacements.currency,
+        publisherPlatform: marketingDailyPlacements.publisherPlatform,
+        platformPosition: marketingDailyPlacements.platformPosition,
+        spendMicros: sql<number>`sum(${marketingDailyPlacements.spendMicros})`,
+        impressions: sql<number>`sum(${marketingDailyPlacements.impressions})`,
+        linkClicks: sql<number>`sum(${marketingDailyPlacements.linkClicks})`,
+        purchases: sql<number>`sum(${marketingDailyPlacements.purchases})`,
+      })
+      .from(marketingDailyPlacements)
+      .where(and(eq(marketingDailyPlacements.platform, "meta"), inPeriod(marketingDailyPlacements.day)))
+      .groupBy(marketingDailyPlacements.accountId, marketingDailyPlacements.day, marketingDailyPlacements.currency, marketingDailyPlacements.publisherPlatform, marketingDailyPlacements.platformPosition),
+    db
+      .select({
+        adId: marketingDailyAssets.adId,
+        accountId: marketingDailyAssets.accountId,
+        day: marketingDailyAssets.day,
+        currency: marketingDailyAssets.currency,
+        assetKey: marketingDailyAssets.assetKey,
+        kind: marketingDailyAssets.kind,
+        spendMicros: marketingDailyAssets.spendMicros,
+        impressions: marketingDailyAssets.impressions,
+        linkClicks: marketingDailyAssets.linkClicks,
+        purchases: marketingDailyAssets.purchases,
+        video3sViews: marketingDailyAssets.video3sViews,
+      })
+      .from(marketingDailyAssets)
+      .where(and(eq(marketingDailyAssets.platform, "meta"), inPeriod(marketingDailyAssets.day))),
+    db
+      .select({ accountId: marketingAssets.accountId, assetKey: marketingAssets.assetKey, kind: marketingAssets.kind, name: marketingAssets.name, text: marketingAssets.text, thumbnailUrl: marketingAssets.thumbnailUrl })
+      .from(marketingAssets)
+      .where(
+        and(
+          eq(marketingAssets.platform, "meta"),
+          inArray(marketingAssets.assetKey, db.selectDistinct({ key: marketingDailyAssets.assetKey }).from(marketingDailyAssets).where(and(eq(marketingDailyAssets.platform, "meta"), inPeriod(marketingDailyAssets.day)))),
+        ),
+      ),
   ]);
   return {
     spend: spend as SpendFact[],
@@ -559,5 +737,8 @@ export async function loadReportFacts(db: AppDb, period: Period): Promise<Report
     regions: regions as RegionFact[],
     adOrdersWithoutAdId: Number((untied as { n: number }[])[0]?.n ?? 0),
     accountRates: accountRates as AccountRateFact[],
+    placements: (placements as PlacementFact[]).map((p) => ({ ...p, spendMicros: Number(p.spendMicros), impressions: Number(p.impressions), linkClicks: Number(p.linkClicks), purchases: Number(p.purchases) })),
+    assets: assets as AssetFact[],
+    assetInfo: new Map((assetInfo as Array<AssetInfo & { accountId: string; assetKey: string }>).map(({ accountId, assetKey, ...info }) => [`${accountId}|${assetKey}`, info])),
   };
 }

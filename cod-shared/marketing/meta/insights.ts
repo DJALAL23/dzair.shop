@@ -234,3 +234,136 @@ export function regionDayOf(row: Record<string, unknown>): RegionDay | null {
     linkClicks: toCount(row.inline_link_clicks) ?? 0,
   };
 }
+
+/** The Insights fields a placement row asks for (ad set level, one day, `breakdowns=publisher_platform,platform_position`). */
+export const PLACEMENT_DAY_FIELDS = ["account_id", "account_currency", "campaign_id", "adset_id", "date_start", "date_stop", "spend", "impressions", "inline_link_clicks", "actions"] as const;
+export const PLACEMENT_BREAKDOWNS = "publisher_platform,platform_position";
+
+export interface PlacementDay {
+  accountId: string;
+  campaignId: string;
+  adsetId: string;
+  day: string;
+  currency: string;
+  /** Meta's names, as written: `facebook`, `instagram`… */
+  publisherPlatform: string;
+  /** Meta's names, as written: `feed`, `facebook_reels`, `instagram_stories`… */
+  platformPosition: string;
+  spendMicros: number;
+  impressions: number;
+  linkClicks: number;
+  /** Meta's purchases in its default window. */
+  purchases: number;
+}
+
+const NAME = /^[a-z0-9_]{1,60}$/;
+
+/** One placement row, or null when it lacks what identifies it. */
+export function placementDayOf(row: Record<string, unknown>): PlacementDay | null {
+  const accountId = String(row.account_id ?? "");
+  const campaignId = String(row.campaign_id ?? "");
+  const adsetId = String(row.adset_id ?? "");
+  const day = String(row.date_start ?? "");
+  const publisherPlatform = typeof row.publisher_platform === "string" ? row.publisher_platform.trim() : "";
+  const platformPosition = typeof row.platform_position === "string" ? row.platform_position.trim() : "";
+  if (![accountId, campaignId, adsetId].every((id) => ID.test(id)) || !DAY.test(day) || !NAME.test(publisherPlatform) || !NAME.test(platformPosition)) return null;
+  if (row.date_stop !== undefined && row.date_stop !== row.date_start) return null;
+  return {
+    accountId,
+    campaignId,
+    adsetId,
+    day,
+    currency: typeof row.account_currency === "string" ? row.account_currency : "",
+    publisherPlatform,
+    platformPosition,
+    spendMicros: toMicros(row.spend) ?? 0,
+    impressions: toCount(row.impressions) ?? 0,
+    linkClicks: toCount(row.inline_link_clicks) ?? 0,
+    purchases: countOf(find(stats(row.actions), META_RESULTS.purchases)),
+  };
+}
+
+/** The Insights fields an asset row asks for (ad level, one day, one asset breakdown). */
+export const ASSET_DAY_FIELDS = ["account_id", "account_currency", "campaign_id", "adset_id", "ad_id", "date_start", "date_stop", "spend", "impressions", "inline_link_clicks", "actions"] as const;
+
+/** Meta's asset breakdowns Wocart reads: videos and images together, headlines, primary texts. */
+export const ASSET_BREAKDOWNS = { media: "media_asset", titles: "title_asset", bodies: "body_asset" } as const;
+export type AssetBreakdown = keyof typeof ASSET_BREAKDOWNS;
+
+export type AssetKind = "video" | "image" | "title" | "body";
+
+export interface AssetInfo {
+  /** `video:<video id>`, `image:<hash>`, `title:<id>` or `body:<id>`: one video is one key in every ad that shows it. */
+  key: string;
+  kind: AssetKind;
+  name: string | null;
+  text: string | null;
+  thumbnailUrl: string | null;
+}
+
+export interface AssetDay {
+  accountId: string;
+  campaignId: string;
+  adsetId: string;
+  adId: string;
+  day: string;
+  currency: string;
+  asset: AssetInfo;
+  spendMicros: number;
+  impressions: number;
+  linkClicks: number;
+  purchases: number;
+  /** 3-second video views. Meta gives no ThruPlays on an asset row: a video's hold rate cannot be known. */
+  video3sViews: number;
+}
+
+const ASSET_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const text = (value: unknown, max: number): string | null => (typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null);
+const httpsUrl = (value: unknown): string | null => (typeof value === "string" && /^https:\/\//.test(value) && value.length <= 2048 ? value : null);
+
+/** The asset a row is split by, or null when Meta named none Wocart knows. */
+export function assetOf(breakdown: AssetBreakdown, value: unknown): AssetInfo | null {
+  if (!value || typeof value !== "object") return null;
+  const asset = value as Record<string, unknown>;
+  if (breakdown === "media") {
+    if (asset.asset_type === "video_asset" && ASSET_ID.test(String(asset.video_id ?? ""))) {
+      return { key: `video:${asset.video_id}`, kind: "video", name: text(asset.video_name, 300), text: null, thumbnailUrl: httpsUrl(asset.thumbnail_url) };
+    }
+    if (asset.asset_type === "image_asset" && ASSET_ID.test(String(asset.hash ?? ""))) {
+      return { key: `image:${asset.hash}`, kind: "image", name: text(asset.name, 300), text: null, thumbnailUrl: httpsUrl(asset.url) };
+    }
+    return null;
+  }
+  const words = text(asset.text, 5000);
+  if (!words || !ASSET_ID.test(String(asset.id ?? ""))) return null;
+  const kind = breakdown === "titles" ? "title" : "body";
+  return { key: `${kind}:${asset.id}`, kind, name: null, text: words, thumbnailUrl: null };
+}
+
+/** One asset row of an ad's day, or null when it lacks what identifies it. */
+export function assetDayOf(breakdown: AssetBreakdown, row: Record<string, unknown>): AssetDay | null {
+  const accountId = String(row.account_id ?? "");
+  const campaignId = String(row.campaign_id ?? "");
+  const adsetId = String(row.adset_id ?? "");
+  const adId = String(row.ad_id ?? "");
+  const day = String(row.date_start ?? "");
+  if (![accountId, campaignId, adsetId, adId].every((id) => ID.test(id)) || !DAY.test(day)) return null;
+  if (row.date_stop !== undefined && row.date_stop !== row.date_start) return null;
+  const asset = assetOf(breakdown, row[ASSET_BREAKDOWNS[breakdown]]);
+  if (!asset) return null;
+  const actions = stats(row.actions);
+  return {
+    accountId,
+    campaignId,
+    adsetId,
+    adId,
+    day,
+    currency: typeof row.account_currency === "string" ? row.account_currency : "",
+    asset,
+    spendMicros: toMicros(row.spend) ?? 0,
+    impressions: toCount(row.impressions) ?? 0,
+    linkClicks: toCount(row.inline_link_clicks) ?? 0,
+    purchases: countOf(find(actions, META_RESULTS.purchases)),
+    video3sViews: countOf(find(actions, THREE_SECOND_VIEW)),
+  };
+}

@@ -4,15 +4,17 @@
  *
  * It answers what the sync and the connect check ask: `me`,
  * `me/permissions`, `debug_token`, `me/adaccounts`, an account's
- * campaigns / ad sets / ads, and its insights per ad per day or per
- * campaign, region and day, filtered by the asked time range and paged by
+ * campaigns / ad sets / ads, and its insights per ad per day, per
+ * campaign, region and day, per ad set, placement and day, and per ad, day
+ * and video, image, headline or primary text, filtered by the asked time
+ * range and paged by
  * cursor as Meta does. `shiftDays` moves every recorded day (and nothing
  * else), so old recordings can play as this week's. Faults and usage
  * headers can be injected per call.
  */
 
 import { addDays } from "../account-day";
-import { recording, rowsOf, type RecordedPage } from "./fixtures";
+import { hasRecording, recording, rowsOf, type RecordedPage } from "./fixtures";
 
 /** The last day each recorded account spent on, as recorded. */
 export const FAKE_LAST_DAYS = { "9000000000000001": "2026-10-23", "90000000000000002": "2026-06-06" } as const;
@@ -69,6 +71,16 @@ function pick(row: Record<string, unknown>, fields: string | null): Record<strin
   return Object.fromEntries(Object.entries(row).filter(([key]) => wanted.has(key) || key === "region"));
 }
 
+/** Each Insights read the fake answers: its breakdown, the level Meta answers it at, and the recording it plays. */
+const SPLITS: Record<string, { level: string; recording: string }> = {
+  "": { level: "ad", recording: "ad-days" },
+  region: { level: "campaign", recording: "regions" },
+  "publisher_platform,platform_position": { level: "adset", recording: "placements" },
+  media_asset: { level: "ad", recording: "media" },
+  title_asset: { level: "ad", recording: "titles" },
+  body_asset: { level: "ad", recording: "bodies" },
+};
+
 export function fakeGraph(options: FakeGraphOptions) {
   const calls: FakeCall[] = [];
   const shiftOf = (accountId: string) => (typeof options.shiftDays === "number" ? options.shiftDays : options.shiftDays?.[accountId] ?? 0);
@@ -122,10 +134,10 @@ export function fakeGraph(options: FakeGraphOptions) {
     }
 
     const range = params.get("time_range") ? (JSON.parse(params.get("time_range")!) as { since: string; until: string }) : null;
-    const regions = params.get("breakdowns") === "region";
-    const level = params.get("level");
-    if (!regions && level !== "ad") return graphError(400, 100, "The fake answers ad-level days and campaign regions only");
-    const source = rowsOf(regions ? `${set}-regions` : `${set}-ad-days`).map((row) => shifted(row, shiftOf(accountId)));
+    const split = SPLITS[params.get("breakdowns") ?? ""];
+    if (!split || params.get("level") !== split.level) return graphError(400, 100, "The fake answers ad days, campaign regions, ad set placements and ad assets only");
+    const name = `${set}-${split.recording}`;
+    const source = (hasRecording(name) ? rowsOf(name) : []).map((row) => shifted(row, shiftOf(accountId)));
     const rows = source.filter((row) => !range || ((row.date_start as string) >= range.since && (row.date_start as string) <= range.until));
     return json(200, paged(rows, params), usage);
   }) as typeof globalThis.fetch;

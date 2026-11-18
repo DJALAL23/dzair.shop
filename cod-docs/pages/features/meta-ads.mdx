@@ -1,5 +1,5 @@
 ---
-description: Read what your Meta ads spent and set it beside the orders they really brought, followed to delivery — by campaign, ad, wilaya and product, with each product's break-even cost per order.
+description: Read what your Meta ads spent and set it beside the orders they really brought, followed to delivery — by campaign, ad, wilaya, placement and product, with Meta's split by video, image and text, and each product's break-even cost per order.
 ---
 
 # Meta ads reporting
@@ -64,6 +64,8 @@ the orders placed in a period:
 | --- | --- |
 | Campaigns, ad sets, ads | Spend in dinars, the orders each ad's click brought, how many were confirmed, delivered and returned, the cost per delivered order, and what is left after ads |
 | Wilayas | Meta's spend in each region beside the orders from that wilaya |
+| Placements | Meta's spend in each place (Facebook Feed, Facebook Reels, Instagram Stories…) beside the orders whose ad click came from there |
+| Creatives | Meta's split of the spend by video or image, headline and primary text, with Meta's own counts |
 | Products | Each product's orders, its ad spend, and its break-even cost per order |
 
 What each figure means:
@@ -93,6 +95,21 @@ What each figure means:
   you set on the **Costs** page for that day, and spend in dinars at face
   value (the page reminds you). Without any rate, spend is shown in its own
   currency and left out of the dinar figures; Wocart never guesses a rate.
+- **Placements** set Meta's spend in a place beside the orders whose click
+  came from there, read from the `{{placement}}` in your URL parameters. Orders
+  from ads created before the parameters show as "Place not known".
+- **Creatives** are Meta's split, and only Meta's count: when an ad shows
+  several videos, Wocart cannot tie a real order to one of them. The hook
+  rate is the share of the video's showings watched for 3 seconds. Meta gives
+  no ThruPlays per video, so there is no hold rate there. One video used in
+  several ads is one row. Meta does not split every ad, and the page says how
+  much of the spend it split. To follow one video to delivery, give it its
+  own ad.
+- **Repeat orders**: an open order that repeats the same customer's order of
+  the same product within 24 hours is named in Data health, with a link to
+  those orders. The orders list marks every order of such a phone, and the
+  order page lists the phone's other orders of that day, so one call decides
+  which to keep. Meta was told of the first order only.
 - Synced Meta spend is counted from Meta. Use the Costs page's "Ads"
   category only for ads Wocart cannot read, or the same spend counts twice.
 
@@ -122,10 +139,11 @@ its delivery costs by line value.
 The hourly cron reads each followed account:
 
 - its campaigns, ad sets and ads every 6 hours;
-- yesterday and today on every run;
-- the last 28 days once a day, because Meta keeps correcting them;
-- spend by region once a day;
-- older days, 30 at a time, back to the day you asked for.
+- yesterday and today on every run, with their split by region, by
+  placement and by video or image;
+- the last 28 days once a day, because Meta keeps correcting them, with every
+  split (headlines and primary texts too);
+- older days, 30 at a time, back to the day you asked for, with every split.
 
 A run uses at most 20 Meta calls, and stops once Meta says 75 % of any of
 its rate limits is used. A run cut short continues from where it stopped on
@@ -150,8 +168,9 @@ The same data is available from the API:
 A report covers at most 400 days. See the API reference for each response's
 fields.
 
-The MCP tool `getAdsReport` gives an AI agent the same numbers, read-only:
-"which ad lost money last week?" See [MCP](/mcp).
+The MCP tool `getAdsReport` gives an AI agent the same numbers, read-only,
+by campaign, ad set, ad, placement or video and image: "which ad lost money
+last week?" See [MCP](/mcp).
 
 ## Self-hosting
 

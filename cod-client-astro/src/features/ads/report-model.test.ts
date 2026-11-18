@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { healthOf, lastSyncedAt, MATURE_SHARE, metaCharged, metaSays, perUnit, periodDays, rowsAt, spendParts, totalsOf, verdictOf } from "./report-model";
+import { clickRate, splitCoverage, spendShare, healthOf, lastSyncedAt, MATURE_SHARE, metaCharged, metaSays, perUnit, periodDays, rowsAt, spendParts, totalsOf, verdictOf } from "./report-model";
 import type { AdsReport, ReportMetrics, ReportPart, ReportRow } from "./types";
 
 const metrics = (over: Partial<ReportMetrics> = {}): ReportMetrics => ({
@@ -160,5 +160,26 @@ describe("metaCharged", () => {
     expect(metaCharged({ spendOwn: [{ currency: "USD", amount: 20 }], spendDzd: 5_600, unratedSpend: [] })).toEqual([{ currency: "USD", amount: 20 }]);
     expect(metaCharged({ spendOwn: [{ currency: "EUR", amount: 2 }], spendDzd: 0, unratedSpend: [{ currency: "EUR", amount: 2 }] })).toBeNull();
     expect(metaCharged({ spendOwn: [], spendDzd: 0, unratedSpend: [] })).toBeNull();
+  });
+});
+
+describe("creatives and placements", () => {
+  it("reads the click rate, never dividing by no impression", () => {
+    expect(clickRate({ linkClicks: 514, impressions: 9_521 })).toBeCloseTo(0.054, 3);
+    expect(clickRate({ linkClicks: 10, impressions: 500 })).toBe(0.02);
+    expect(clickRate({ linkClicks: 0, impressions: 0 })).toBeNull();
+  });
+
+  it("says how much Meta split, whole from 99.5 %", () => {
+    expect(splitCoverage({ splitDzd: 34.6, totalDzd: 66.32 })).toEqual({ share: 34.6 / 66.32, whole: false });
+    expect(splitCoverage({ splitDzd: 995, totalDzd: 1_000 })).toEqual({ share: 0.995, whole: true });
+    expect(splitCoverage({ splitDzd: 950, totalDzd: 1_000 })).toEqual({ share: 0.95, whole: false });
+    expect(splitCoverage({ splitDzd: 1_000.01, totalDzd: 1_000 })).toEqual({ share: 1, whole: true });
+    expect(splitCoverage({ splitDzd: 0, totalDzd: 0 })).toBeNull();
+  });
+
+  it("gives each row its part of the spend", () => {
+    expect(spendShare({ metrics: { spendDzd: 250 } }, 1_000)).toBe(0.25);
+    expect(spendShare({ metrics: { spendDzd: 0 } }, 0)).toBeNull();
   });
 });

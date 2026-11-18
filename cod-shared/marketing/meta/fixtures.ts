@@ -6,7 +6,7 @@
  * For tests only.
  */
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -26,6 +26,11 @@ export interface Recording {
 
 export function recording(name: string): Recording {
   return JSON.parse(readFileSync(join(HERE, "__fixtures__", `${name}.json`), "utf8")) as Recording;
+}
+
+/** Whether a recording exists: an account recorded before a split was read has none for it. */
+export function hasRecording(name: string): boolean {
+  return existsSync(join(HERE, "__fixtures__", `${name}.json`));
 }
 
 /** Every row of every page of a recorded list. */

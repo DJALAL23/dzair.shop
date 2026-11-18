@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { adDayOf, AD_DAY_FIELDS, META_RESULTS, regionDayOf, toCount, toMicros, type AdDay } from "./insights";
+import { adDayOf, AD_DAY_FIELDS, ASSET_DAY_FIELDS, assetDayOf, assetOf, META_RESULTS, PLACEMENT_DAY_FIELDS, placementDayOf, regionDayOf, toCount, toMicros, type AdDay } from "./insights";
 import { LIFETIME, rowsOf } from "./fixtures";
 
 describe("toMicros", () => {
@@ -178,5 +178,79 @@ describe("regionDayOf", () => {
     expect(regionDayOf({ ...good, region: " " })).toBeNull();
     expect(regionDayOf({ ...good, date_stop: "2026-11-03" })).toBeNull();
     expect(regionDayOf({ ...good, campaign_id: "x" })).toBeNull();
+  });
+});
+
+describe("placementDayOf on the real sales account", () => {
+  const rows = rowsOf("usd-sales-placements").map(placementDayOf);
+
+  it("reads every row, and the placements add up to Meta's whole spend and impressions", () => {
+    expect(rows.every((r) => r !== null)).toBe(true);
+    expect(rows.reduce((s, r) => s + r!.spendMicros, 0)).toBe(toMicros(LIFETIME.usdSales.spend)! + 1);
+    expect(rows.reduce((s, r) => s + r!.impressions, 0)).toBe(LIFETIME.usdSales.impressions);
+    expect(rows.reduce((s, r) => s + r!.purchases, 0)).toBe(LIFETIME.usdSales.purchases);
+    expect([...new Set(rows.map((r) => r!.publisherPlatform))]).toEqual(expect.arrayContaining(["facebook", "instagram"]));
+  });
+
+  it("keeps Meta's names and ids as written, one ad set and day per row", () => {
+    const row = rows.find((r) => r!.platformPosition === "feed")!;
+    expect(row).toMatchObject({ accountId: "9000000000000001", currency: "USD", publisherPlatform: expect.stringMatching(/^(facebook|instagram)$/) });
+    expect(row.adsetId).toMatch(/^\d+$/);
+  });
+
+  it("refuses a row without its ad set, day or placement", () => {
+    const good = rowsOf("usd-sales-placements")[0]!;
+    expect(placementDayOf({ ...good, adset_id: undefined })).toBeNull();
+    expect(placementDayOf({ ...good, platform_position: "" })).toBeNull();
+    expect(placementDayOf({ ...good, publisher_platform: "Face book" })).toBeNull();
+    expect(placementDayOf({ ...good, date_stop: "2099-01-01" })).toBeNull();
+  });
+});
+
+describe("assetDayOf on the real sales account", () => {
+  const media = rowsOf("usd-sales-media").map((row) => assetDayOf("media", row));
+  const titles = rowsOf("usd-sales-titles").map((row) => assetDayOf("titles", row));
+
+  it("reads videos and images, one key per video in every ad that shows it", () => {
+    expect(media.every((r) => r !== null)).toBe(true);
+    const kinds = new Set(media.map((r) => r!.asset.kind));
+    expect(kinds).toEqual(new Set(["video", "image"]));
+    const video = media.find((r) => r!.asset.kind === "video")!;
+    expect(video.asset).toMatchObject({ key: expect.stringMatching(/^video:\d+$/), name: "Video 1", text: null, thumbnailUrl: expect.stringMatching(/^https:\/\//) });
+    expect(media.find((r) => r!.asset.kind === "image")!.asset.key).toMatch(/^image:fakehash\d+$/);
+  });
+
+  it("splits only part of the spend: Meta does not split every ad", () => {
+    const split = media.reduce((s, r) => s + r!.spendMicros, 0);
+    expect(split).toBe(34_600_000);
+    expect(split).toBeLessThan(toMicros(LIFETIME.usdSales.spend)!);
+  });
+
+  it("reads headlines by their words", () => {
+    expect(titles.every((r) => r !== null && r.asset.kind === "title" && r.asset.text !== null && r.asset.key.startsWith("title:"))).toBe(true);
+  });
+
+  it("counts Meta's purchases and 3-second views from the row", () => {
+    const row = assetDayOf("media", {
+      account_id: "1", campaign_id: "2", adset_id: "3", ad_id: "4", date_start: "2026-11-17", date_stop: "2026-11-17", spend: "1545.0708", impressions: "7649", inline_link_clicks: "417",
+      actions: [{ action_type: "omni_purchase", value: "99" }, { action_type: META_RESULTS.purchases, value: "21" }, { action_type: "video_view", value: "2600" }],
+      media_asset: { asset_type: "video_asset", video_id: "1495221962704083", video_name: "Once your baby can stand.mp4", thumbnail_url: "https://scontent.example/t.jpg" },
+    });
+    expect(row).toMatchObject({ spendMicros: 1_545_070_800, impressions: 7649, linkClicks: 417, purchases: 21, video3sViews: 2600, asset: { key: "video:1495221962704083", kind: "video" } });
+  });
+
+  it("knows no asset it cannot name", () => {
+    expect(assetOf("media", { asset_type: "carousel_asset", id: "1" })).toBeNull();
+    expect(assetOf("media", { asset_type: "video_asset" })).toBeNull();
+    expect(assetOf("titles", { text: "  ", id: "1" })).toBeNull();
+    expect(assetOf("bodies", { text: "Words", id: "a b" })).toBeNull();
+    expect(assetOf("media", { asset_type: "image_asset", hash: "abc", url: "http://not-https" })?.thumbnailUrl).toBeNull();
+  });
+});
+
+describe("the split fields asked", () => {
+  it("are fields Meta knows: a field it does not refuses the whole call", () => {
+    expect(PLACEMENT_DAY_FIELDS).toEqual(["account_id", "account_currency", "campaign_id", "adset_id", "date_start", "date_stop", "spend", "impressions", "inline_link_clicks", "actions"]);
+    expect(ASSET_DAY_FIELDS).toEqual(["account_id", "account_currency", "campaign_id", "adset_id", "ad_id", "date_start", "date_stop", "spend", "impressions", "inline_link_clicks", "actions"]);
   });
 });
