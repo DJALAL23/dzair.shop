@@ -12,7 +12,7 @@ import type { AppContext } from "@/types";
 import { createTestD1, type TestD1 } from "@/test-utils/d1";
 import { accounts, rateLimits, sessions, users } from "@/db/schema";
 import { signingKeysIn, verifySessionJwt } from "@/lib/session-auth";
-import { signForwardedRequest, FORWARDED_CLIENT_IP_HEADER } from "../../../cod-shared/lib/forwarded-request";
+import { signForwardedRequest, FORWARDED_CLIENT_IP_HEADER, SIGN_IN_ANSWER_HEADER } from "../../../cod-shared/lib/forwarded-request";
 import { verifyLoginTicket } from "../../../cod-shared/lib/login-ticket";
 import { pruneSignInRateLimits, SIGN_IN_RATE_LIMIT_KEPT_MS } from "../../../cod-shared/queries/sign-in-rate-limits";
 import { signInRoutes } from "./routes";
@@ -115,6 +115,13 @@ describe("the sign-in door", () => {
     const res = await forwarded("/api/auth/sign-in/email", { body: { email: "owner@shop.dz", password: PASSWORD }, origin: "https://attacker.example", ip: freshIp() });
     expect(res.status).toBe(403);
     expect((await replyOf(res))?.code).toBe("INVALID_ORIGIN");
+  });
+  it("marks every answer it gives, refusals included", async () => {
+    const closed = await forwarded("/api/auth/get-session", {}, { ...ENV, BETTER_AUTH_SECRET: undefined });
+    const refused = await app().request(new Request(`${API}/api/auth/get-session`));
+    const answered = await forwarded("/api/auth/get-session");
+    const relayed = await forwarded("/api/auth/mcp-login");
+    for (const res of [closed, refused, answered, relayed]) expect(res.headers.get(SIGN_IN_ANSWER_HEADER), String(res.status)).toBe("v1");
   });
 });
 

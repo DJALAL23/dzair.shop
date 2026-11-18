@@ -11,12 +11,19 @@ import { Hono } from "hono";
 import type { AppContext } from "@/types";
 import { getDb } from "@/db";
 import { ERROR_CODES } from "../../../cod-shared/errors/codes";
-import { FORWARDED_SIGNATURE_HEADER, verifyForwardedRequest } from "../../../cod-shared/lib/forwarded-request";
+import { FORWARDED_SIGNATURE_HEADER, SIGN_IN_ANSWER_HEADER, verifyForwardedRequest } from "../../../cod-shared/lib/forwarded-request";
 import { readSignInConfig } from "./config";
 import { MCP_LOGIN_PATH, mcpLogin } from "./mcp-login";
 import { createSignIn } from "./sign-in";
 
 export const signInRoutes = new Hono<AppContext>();
+
+signInRoutes.use("*", async (c, next) => {
+  await next();
+  const marked = new Response(c.res.body, c.res);
+  marked.headers.set(SIGN_IN_ANSWER_HEADER, "v1");
+  c.res = marked;
+});
 
 signInRoutes.all("*", async (c) => {
   const config = readSignInConfig(c.env);

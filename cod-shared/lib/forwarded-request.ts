@@ -22,6 +22,8 @@ export const FORWARD_SECRET_MIN_BYTES = 32;
 export const FORWARD_MAX_AGE_SECONDS = 60;
 export const FORWARDED_CLIENT_IP_HEADER = "x-wocart-client-ip";
 export const FORWARDED_SIGNATURE_HEADER = "x-wocart-forwarded";
+/** Marks every answer cod-server's sign-in gives: an answer without it came from something else (an older server, a wrong address). */
+export const SIGN_IN_ANSWER_HEADER = "x-wocart-sign-in";
 
 const VERSION = "v1";
 const DOMAIN = "wocart-forwarded-request.v1";
