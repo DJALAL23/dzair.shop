@@ -54,6 +54,8 @@ function uid() {
   return randomBytes(16).toString("hex");
 }
 
+const SERVER_CONFIG = "../cod-server/wrangler.toml";
+
 function run(cmd, opts = {}) {
   console.log(`\n$ ${cmd}`);
   execSync(cmd, { stdio: "inherit", ...opts });
@@ -111,11 +113,11 @@ WHERE user_id = (SELECT id FROM users WHERE email = '${email}') AND provider_id 
 
   try {
     console.log("\n=== Seeding admin (local) ===");
-    run(`npx wrangler d1 execute ${dbName} --local --persist-to ${persistTo} --file "${tmpFile}"`);
+    run(`npx wrangler d1 execute ${dbName} --config ${SERVER_CONFIG} --local --persist-to ${persistTo} --file "${tmpFile}"`);
 
     if (remote) {
       console.log("\n=== Seeding admin (remote) ===");
-      run(`npx wrangler d1 execute ${dbName} --remote --file "${tmpFile}"`);
+      run(`npx wrangler d1 execute ${dbName} --config ${SERVER_CONFIG} --remote --file "${tmpFile}"`);
     }
   } finally {
     unlinkSync(tmpFile);

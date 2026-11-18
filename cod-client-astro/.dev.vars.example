@@ -4,16 +4,13 @@
 
 # ── Required for local dev ────────────────────────────────────────────────────
 
-# Better Auth signing secret: the dashboard's alone (cod-server checks its
-# tokens against the public keys at /api/auth/jwks). Generate with:
-#   openssl rand -hex 32
-# BETTER_AUTH_SECRET=
+# Sign-in runs on cod-server; the dashboard forwards it there, signed with
+# AUTH_FORWARD_SECRET. Set the SAME value in cod-server's .dev.vars.
+# Generate with:  openssl rand -hex 32
+# AUTH_FORWARD_SECRET=
+# COD_SERVER_URL=http://localhost:8787
 
-# HMAC key shared with cod-server for MCP OAuth login tickets (must be >= 32
-# bytes). Set the SAME value on cod-server. Generate with:  openssl rand -hex 32
-# MCP_LOGIN_TICKET_SECRET=
-
-# In production both values are set with `wrangler secret put`, never in code.
+# In production the secret is set with `wrangler secret put`, never in code.
 
 # ── Build-time client value (not a secret) ────────────────────────────────────
 

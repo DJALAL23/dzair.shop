@@ -27,14 +27,7 @@ describe("dev-server dependency pre-bundling", () => {
   });
 
   it("declares the server modules a cold start would otherwise discover late", () => {
-    for (const module of [
-      "astro/assets/services/noop",
-      "astro/logger/console",
-      "drizzle-orm/d1",
-      "better-auth",
-      "better-auth/plugins",
-      "better-auth-cloudflare",
-    ]) {
+    for (const module of ["astro/assets/services/noop", "astro/logger/console"]) {
       expect(config).toContain(`"${module}"`);
     }
   });

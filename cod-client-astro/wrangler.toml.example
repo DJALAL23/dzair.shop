@@ -1,13 +1,13 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # CodFlow dashboard (Astro) — wrangler config template.
-# Copy to wrangler.toml and fill in YOUR Cloudflare resource IDs:
+# Copy to wrangler.toml and fill in your addresses:
 #   cp wrangler.toml.example wrangler.toml
-# (wrangler.toml is gitignored — your real IDs never get committed.)
+# (wrangler.toml is gitignored.)
 #
 # The dashboard is static-first: pages are prerendered assets served from
-# [assets]; the Worker runs only for /api/auth/* and /mcp/oauth/login.
-# It shares cod-server's D1 database (auth users/scopes live there) and
-# needs one KV namespace for auth rate limiting + sessions.
+# [assets]; the Worker runs only for /api/auth/*, /mcp/oauth/login and the
+# reset link, and only to forward sign-in to cod-server, where it runs on the
+# store's database. The dashboard binds no database and no KV namespace.
 # ─────────────────────────────────────────────────────────────────────────────
 
 name = "codflow-dashboard"
@@ -33,26 +33,11 @@ run_worker_first = [
   "/reset-password/*",
 ]
 
-[[d1_databases]]
-# MUST be the same D1 database cod-server binds to — the dashboard's
-# better-auth tables live in cod-server's schema (users, accounts, sessions...).
-binding       = "DB"
-database_name = "codflow-db"
-database_id   = "<your-d1-database-id>"
-
-[[kv_namespaces]]
-binding = "RATE_LIMIT_KV"
-id      = "<your-kv-namespace-id>"
-
 [vars]
-# Your deployed dashboard origin (also add it to cod-server's TRUSTED_ORIGINS).
-PUBLIC_APP_URL = "https://dashboard.example.com"
-# Your deployed cod-server origin.
+# Your deployed cod-server origin: the browser calls the API there.
 PUBLIC_API_URL = "https://api.example.com"
-# Comma-separated: every origin allowed to use the auth cookies (dashboard
-# workers.dev URL + custom domain; localhost origins are added automatically
-# in development).
-PUBLIC_TRUSTED_ORIGINS = "https://codflow-dashboard.<your-subdomain>.workers.dev,https://dashboard.example.com"
+# The same origin, read at run time: where sign-in is forwarded.
+COD_SERVER_URL = "https://api.example.com"
 
 [observability]
 enabled = true
@@ -61,10 +46,10 @@ enabled = true
 port = 8788
 
 # ── Secrets (never in this file) ─────────────────────────────────────────────
-# wrangler secret put BETTER_AUTH_SECRET        # the dashboard's own
-# wrangler secret put MCP_LOGIN_TICKET_SECRET   # must MATCH cod-server's
+# wrangler secret put AUTH_FORWARD_SECRET   # must MATCH cod-server's
 #
-# Local development: copy .dev.vars.example → .dev.vars and set both there.
+# BETTER_AUTH_SECRET and MCP_LOGIN_TICKET_SECRET belong to cod-server now.
+# Local development: copy .dev.vars.example → .dev.vars and set it there.
 #
 # PUBLIC_API_URL above is the value the production browser bundle is built with.
 # Local development overrides it from .dev.vars, which outranks every .env file

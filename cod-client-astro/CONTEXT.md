@@ -71,12 +71,14 @@ _Avoid_: inline fetches, unpaged list requests, raw error strings
 
 ### Auth surface
 
-`src/lib/auth/*` — the ported better-auth instance plus its catch-all route.
-Configuration mirrors production `cod-client/lib/auth.ts`; the only permitted
-SSR surface of this worker. Secrets contract: exactly one secret,
-`BETTER_AUTH_SECRET`.
+`src/lib/auth/*` — the sign-in forwarder. The browser signs in at the
+dashboard's own address; the forwarder passes `/api/auth/*` and
+`/mcp/oauth/login` to cod-server, where sign-in (Better Auth) runs on the
+store's database. The only server surface of the dashboard, on every host.
+Contract: `COD_SERVER_URL` and one secret, `AUTH_FORWARD_SECRET`; no database,
+no session, no host-only module.
 
-_Avoid_: second auth mechanism, new env-var shapes, cookie logic outside this module
+_Avoid_: sign-in logic in the dashboard, calling sign-in on another domain, cookie logic outside cod-server
 
 ## Boundaries
 
