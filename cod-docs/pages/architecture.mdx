@@ -4,7 +4,8 @@ description: What Wocart is made of, where each part runs, and how an order trav
 
 # Architecture
 
-Wocart is three applications on Cloudflare Workers, sharing one D1 database:
+Wocart is three applications sharing one D1 database. The API server runs on
+Cloudflare Workers; the dashboard and the storefront on Cloudflare or Vercel:
 
 ```text
 Storefront (Astro) ──/store/*──▶ API server (Hono) ◀──/api/*── Dashboard (Astro)
@@ -17,7 +18,7 @@ Storefront (Astro) ──/store/*──▶ API server (Hono) ◀──/api/*─�
 | Application | Folder | What it does | Runs on |
 | --- | --- | --- | --- |
 | API server | `cod-server` | Every rule: orders, prices, delivery, carriers, events. The merchant API (`/api/*`), the storefront API (`/store/*`), carrier callbacks (`/webhooks/*`), media (`/media/*`) and the MCP server (`/mcp`) | Cloudflare Workers, D1, KV, Queues, and R2 for a store that keeps its media there |
-| Dashboard | `cod-client-astro` | The merchant's back office. Its pages are static; a small Worker handles sign-in | Cloudflare Workers |
+| Dashboard | `cod-client-astro` | The merchant's back office. Its pages are static; one small server route forwards sign-in to the API server, where it runs on the store's database | Cloudflare Workers or Vercel |
 | Storefront | `cod-astro/theme-00` | The shop shoppers see, rendered per request | Cloudflare Workers or Vercel |
 
 A fourth folder, `cod-shared`, holds the database schema, permissions and
