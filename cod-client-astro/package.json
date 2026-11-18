@@ -14,6 +14,7 @@
     "seed:admin:remote": "node scripts/seed-admin.mjs --remote",
     "typecheck": "astro check",
     "test": "vitest --run",
+    "test:auth-contract": "node --test scripts/auth-contract.test.mjs",
     "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
