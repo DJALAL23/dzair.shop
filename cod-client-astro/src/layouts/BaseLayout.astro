@@ -10,7 +10,7 @@ interface Props {
   lang?: "ar" | "en" | "fr";
 }
 
-const { title = "Wocart", lang = "ar" } = Astro.props;
+const { title = "", lang = "ar" } = Astro.props;
 const dir = lang === "ar" ? "rtl" : "ltr";
 ---
 
@@ -18,7 +18,7 @@ const dir = lang === "ar" ? "rtl" : "ltr";
 <html lang={lang} dir={dir}>
   <head>
     <meta charset="utf-8" />
-    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="data:," />
     <ClientRouter />
     <script is:inline>
       // Locale + theme live client-side, but prerendered shells ship ar/rtl/light
@@ -40,11 +40,22 @@ const dir = lang === "ar" ? "rtl" : "ltr";
           document.documentElement.style.colorScheme = t;
         } catch (e) {}
       };
+      var applyStoreIdentity = function () {
+        try {
+          var saved = JSON.parse(localStorage.getItem("store-identity") || "null");
+          var name = saved && saved.name;
+          if (!document.title || name) document.title = name || location.hostname.replace(/^(app|admin|dashboard)\./, "");
+          var link = document.querySelector('link[rel="icon"]');
+          if (link && saved && saved.icon) link.href = saved.icon;
+        } catch (e) {}
+      };
       applyDocumentPrefs();
+      applyStoreIdentity();
       // is:inline scripts re-execute on every swap — bind the listener once.
       if (!window.__codflowPrefsBound) {
         window.__codflowPrefsBound = true;
         document.addEventListener("astro:after-swap", applyDocumentPrefs);
+        document.addEventListener("astro:after-swap", applyStoreIdentity);
       }
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
