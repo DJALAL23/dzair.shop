@@ -1,7 +1,7 @@
 import { betterAuth } from "better-auth";
 import { withCloudflare } from "better-auth-cloudflare";
 import { APIError } from "better-auth/api";
-import { customSession, jwt } from "better-auth/plugins";
+import { customSession, getJwtToken, jwt, type JwtOptions } from "better-auth/plugins";
 import { getDb } from "../../../../cod-shared/db/client";
 import { users, userScopes } from "../../../../cod-shared/db/schema";
 import { getStore } from "../../../../cod-shared/queries/stores";
@@ -42,6 +42,18 @@ interface AuthCloudflareContext {
 // better-auth-on-Workers failure mode).
 export function createAuth(env: AuthEnv, cloudflare?: AuthCloudflareContext) {
   const db = getDb(env.DB);
+
+  const jwtOptions = {
+    disableSettingJwtHeader: true,
+    jwt: {
+      audience: env.PUBLIC_API_URL,
+      definePayload: ({ user }: { user: { id: string; email: string; role?: string | null } }) => ({
+        id: user.id,
+        email: user.email,
+        role: user.role ?? "staff",
+      }),
+    },
+  } satisfies JwtOptions;
 
   const kv = env.RATE_LIMIT_KV;
   const secondaryStorage = {    get: (key: string) => kv.get(key),
@@ -103,10 +115,6 @@ export function createAuth(env: AuthEnv, cloudflare?: AuthCloudflareContext) {
         },
         session: {
           storeSessionInDatabase: true,
-          cookieCache: {
-            enabled: true,
-            maxAge: 5 * 60,
-          },
         },
         advanced: {
           ipAddress: {
@@ -177,7 +185,7 @@ export function createAuth(env: AuthEnv, cloudflare?: AuthCloudflareContext) {
              */
             role:     { type: "string", defaultValue: "staff",  required: false, input: false },
             status:   { type: "string", defaultValue: "active", required: false, input: false },
-            apiKey:   { type: "string", required: false, input: false },
+            apiKey:   { type: "string", required: false, input: false, returned: false },
             /** Email language preference — the one field users may self-edit. */
             language: { type: "string", defaultValue: "en", required: false },
           },
@@ -197,29 +205,20 @@ export function createAuth(env: AuthEnv, cloudflare?: AuthCloudflareContext) {
               throw APIError.from("UNAUTHORIZED", { message: "This account is turned off", code: "USER_INACTIVE" });
             }
 
-            // Strip sensitive fields from user object before sending to browser
             const { apiKey, ...safeUser } = user as typeof user & { apiKey?: string };
+            const identity = { ...safeUser, role: current.role, status: current.status };
+            ctx.setHeader(
+              "set-auth-jwt",
+              await getJwtToken({ ...ctx, context: { ...ctx.context, session: { session, user: identity } } }, jwtOptions)
+            );
 
             return {
-              user: { ...safeUser, role: current.role, status: current.status },
+              user: identity,
               session,
               scopes: current.role === "admin" ? ["*"] : rows.map((r) => r.scope),
             };
           }),
-          jwt({
-            jwt: {
-              // Tokens are issued FOR the API resource, matching cod-server's
-              // sessionAuth audience check (docs: "Modify Issuer, Audience…").
-              audience: env.PUBLIC_API_URL,
-              // Default payload embeds the ENTIRE user row — including the
-              // plaintext apiKey additionalField. Whitelist instead.
-              definePayload: ({ user }) => ({
-                id: user.id,
-                email: user.email,
-                role: (user as { role?: string }).role ?? "staff",
-              }),
-            },
-          }),
+          jwt(jwtOptions),
         ],
       }
     ),
