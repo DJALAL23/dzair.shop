@@ -257,3 +257,29 @@ describe("the MCP sign-in relay", () => {
     expect(res.status).toBe(503);
   });
 });
+
+describe("a store whose sign-in secret was lost", () => {
+  const RESET_SQL = "UPDATE jwkss SET expires_at = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE expires_at IS NULL";
+  const NEW_ENV = { ...ENV, BETTER_AUTH_SECRET: "n".repeat(64) };
+  const verify = (jwt: string) => verifySessionJwt(jwt, { BETTER_AUTH_URL: ENV.BETTER_AUTH_URL, WORKER_SELF_URL: ENV.WORKER_SELF_URL }, signingKeysIn(d1.db));
+
+  it("cannot issue tokens under a new secret until the old keys are retired; then every member signs in once more", async () => {
+    const { cookie: before } = await signIn("owner@shop.dz");
+    const oldJwt = (await forwarded("/api/auth/get-session", { cookie: before })).headers.get("set-auth-jwt")!;
+    expect(oldJwt).toBeTruthy();
+
+    const blocked = await forwarded("/api/auth/sign-in/email", { body: { email: "owner@shop.dz", password: PASSWORD }, ip: freshIp() }, NEW_ENV);
+    const blockedCookie = cookieOf(blocked);
+    const blockedSession = await forwarded("/api/auth/get-session", { cookie: blockedCookie }, NEW_ENV);
+    expect(blockedSession.headers.get("set-auth-jwt")).toBeNull();
+
+    await d1.raw.prepare(RESET_SQL).run();
+
+    expect(await replyOf(await forwarded("/api/auth/get-session", { cookie: before }, NEW_ENV))).toBeNull();
+    const again = await forwarded("/api/auth/sign-in/email", { body: { email: "owner@shop.dz", password: PASSWORD }, ip: freshIp() }, NEW_ENV);
+    expect(again.status).toBe(200);
+    const newJwt = (await forwarded("/api/auth/get-session", { cookie: cookieOf(again) }, NEW_ENV)).headers.get("set-auth-jwt")!;
+    expect((await verify(newJwt)).sub).toBe("owner");
+    expect((await verify(oldJwt)).sub).toBe("owner");
+  });
+});
