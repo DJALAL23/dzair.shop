@@ -4,8 +4,8 @@ description: >-
   Setup runbook for a self-hosted Wocart store (formerly CodFlow). An AI agent
   following it creates the store's Cloudflare resources in the developer's
   account, fills the gitignored configuration with their real IDs, sets the
-  secrets, migrates and seeds the database, deploys the API server and the
-  dashboard to Cloudflare Workers and the storefront to Cloudflare or Vercel,
+  secrets, migrates and seeds the database, deploys the API server to
+  Cloudflare Workers and the dashboard and the storefront to Cloudflare or Vercel,
   puts them on the developer's domains, and verifies the result. Use when a
   developer wants to set up or deploy Wocart (or CodFlow) for the first time.
   For an install that already exists, use the wocart-update skill instead.
@@ -14,12 +14,13 @@ description: >-
 # Wocart setup — agent runbook
 
 Wocart (formerly CodFlow) is a cash-on-delivery commerce platform for Algeria.
-One store is three Cloudflare Workers sharing one D1 database:
+One store is three parts around one D1 database, which only the API server
+binds:
 
 | Part | Folder | Runs on |
 | --- | --- | --- |
 | API server | `cod-server/` | Cloudflare Workers |
-| Merchant dashboard | `cod-client-astro/` | Cloudflare Workers |
+| Merchant dashboard | `cod-client-astro/` | Cloudflare Workers or Vercel |
 | Storefront (Theme-00) | `cod-astro/theme-00/` | Cloudflare Workers or Vercel |
 
 Folder names, package names, environment variables (`COD_*`) and some
@@ -51,7 +52,7 @@ same in more detail: `cod-docs/pages/self-hosting/` (`local.mdx`,
 
 ## Before starting — state this to the developer
 
-> "I will create a D1 database, three KV namespaces and a queue (and an R2
+> "I will create a D1 database, two KV namespaces and a queue (and an R2
 > bucket only if you keep your images on R2) in your Cloudflare account, fill your configuration files with their IDs,
 > migrate and seed the database, and deploy the API server, the dashboard and
 > the storefront. The API and the storefront need your own domain on
@@ -108,11 +109,10 @@ npx wrangler d1 create <p>-db                              # note database_id
 npx wrangler r2 bucket create <p>-media                    # only for images on R2
 npx wrangler kv namespace create <p>-rate-limit            # API server: RATE_LIMIT
 npx wrangler kv namespace create <p>-oauth                 # API server: OAUTH_KV (MCP sign-in)
-npx wrangler kv namespace create <p>-dashboard-rate-limit  # dashboard: RATE_LIMIT_KV
 npx wrangler queues create <p>-events
 ```
 
-Record the D1 `database_id` (a UUID) and the three KV `id`s (32 hex
+Record the D1 `database_id` (a UUID) and the two KV `id`s (32 hex
 characters). If a name is taken, choose another; never reuse the existing
 resource. If an ID cannot be read from the output, stop and show the output
 to the developer.
@@ -172,20 +172,22 @@ ALLOWED_ORIGINS = "https://dashboard.<domain>,https://<domain>"
 STOREFRONT_URL = "https://<domain>"
 ```
 
-`BETTER_AUTH_URL` must be the dashboard's address: the API server checks every
-dashboard request against the dashboard's public keys there. `ENVIRONMENT =
+`BETTER_AUTH_URL` must be the dashboard's address followed by `/api/auth`:
+sign-in runs on the API server, but the browser reaches it at the dashboard's
+address, so cookies and tokens are issued for it. If the dashboard is also
+opened on another address (its `workers.dev` one), list it in
+`AUTH_TRUSTED_ORIGINS`. `ENVIRONMENT =
 "production"` turns on the `ALLOWED_ORIGINS` check; without it the API answers
 any website. The media values come in step 5.
 
 **`cod-client-astro/wrangler.toml`:**
 
 - `name = "<p>-dashboard"`;
-- `[[d1_databases]]`: the same `database_name` and `database_id`;
-- `[[kv_namespaces]]` `RATE_LIMIT_KV`: the `<p>-dashboard-rate-limit` ID;
-- `[vars]`: `PUBLIC_APP_URL = "https://dashboard.<domain>"`,
-  `PUBLIC_API_URL = "https://api.<domain>"`, and `PUBLIC_TRUSTED_ORIGINS`
-  listing every address the dashboard is opened from (its custom domain, and
-  its `workers.dev` address if used).
+- `[vars]`: `PUBLIC_API_URL = "https://api.<domain>"` and
+  `COD_SERVER_URL = "https://api.<domain>"`.
+
+The dashboard binds no database and no KV namespace: its one server route
+forwards sign-in to the API server.
 
 `PUBLIC_API_URL` is written into the dashboard's code when it is built: set it
 in `wrangler.toml` (production) and in `cod-client-astro/.dev.vars` (local,
@@ -243,8 +245,9 @@ Generate each once and keep it for the credentials file (step 10):
 
 ```bash
 openssl rand -hex 32      # STORE_API_KEY           the storefront's key to the API
-openssl rand -hex 32      # BETTER_AUTH_SECRET      the dashboard's sign-in secret
-openssl rand -hex 32      # MCP_LOGIN_TICKET_SECRET the same on the API server and the dashboard
+openssl rand -hex 32      # BETTER_AUTH_SECRET      the API server's sign-in secret
+openssl rand -hex 32      # AUTH_FORWARD_SECRET     the same on the API server and the dashboard
+openssl rand -hex 32      # MCP_LOGIN_TICKET_SECRET the API server's AI-agent sign-in
 openssl rand -hex 32      # REVIEW_UPLOAD_SECRET    the API server's review uploads
 (cd cod-astro/theme-00 && npx astro create-key)   # ASTRO_KEY the storefront build's key
 ```
@@ -280,18 +283,38 @@ Then its secrets, on the same Worker:
 
 ```bash
 printf '%s' '<value>' > ~/.wocart-secret && chmod 600 ~/.wocart-secret
-npx wrangler secret put MCP_LOGIN_TICKET_SECRET --env production < ~/.wocart-secret
-# repeat for REVIEW_UPLOAD_SECRET, and IMAGEKIT_PRIVATE_KEY with ImageKit
+npx wrangler secret put BETTER_AUTH_SECRET --env production < ~/.wocart-secret
+# repeat for AUTH_FORWARD_SECRET, MCP_LOGIN_TICKET_SECRET, REVIEW_UPLOAD_SECRET,
+# and IMAGEKIT_PRIVATE_KEY with ImageKit
 rm ~/.wocart-secret
 ```
 
-**The dashboard.**
+**The dashboard.** Ask: Cloudflare or Vercel. It holds no data either way:
+it serves its pages and forwards sign-in to the API server.
+
+- **Cloudflare:**
+
+  ```bash
+  cd ../cod-client-astro
+  npm run deploy
+  npx wrangler secret put AUTH_FORWARD_SECRET < ~/.wocart-secret   # same file pattern, the API server's value
+  ```
+
+- **Vercel:** from `cod-client-astro`, link a project, set the two values the
+  dashboard reads when it runs, then deploy. The build runs on this machine
+  and the finished build is uploaded:
+
+  ```bash
+  cd ../cod-client-astro
+  npx vercel link
+  printf '%s' 'https://api.<domain>' | npx vercel env add COD_SERVER_URL production
+  npx vercel env add AUTH_FORWARD_SECRET production --sensitive < ~/.wocart-secret   # the API server's value
+  PUBLIC_API_URL=https://api.<domain> npm run deploy -- --vercel
+  ```
+
+Then, for either host, create the admin:
 
 ```bash
-cd ../cod-client-astro
-npm run deploy
-npx wrangler secret put BETTER_AUTH_SECRET < ~/.wocart-secret        # same file pattern
-npx wrangler secret put MCP_LOGIN_TICKET_SECRET < ~/.wocart-secret   # the API server's value
 ADMIN_EMAIL=<email> ADMIN_NAME=<name> npm run seed:admin:remote
 ```
 
@@ -340,13 +363,17 @@ domain**:
 | `<p>-dashboard` | `dashboard.<domain>` (its `workers.dev` address also works) |
 | `<p>-storefront` | `<domain>` (required on Cloudflare) |
 
+A dashboard or storefront on Vercel gets its domain in its Vercel project
+instead: **Settings → Domains → Add**, then the DNS record Vercel shows.
+
 If an address changed from what step 4 assumed, update it everywhere and
 redeploy what changed:
 
 | File | Values | Redeploy |
 | --- | --- | --- |
 | `cod-server/wrangler.toml` `[env.production]` | `WORKER_URL`, `WORKER_SELF_URL`, `BETTER_AUTH_URL`, `ALLOWED_ORIGINS`, `STOREFRONT_URL` | `npm run deploy -- --env production` |
-| `cod-client-astro/wrangler.toml` | `PUBLIC_APP_URL`, `PUBLIC_API_URL`, `PUBLIC_TRUSTED_ORIGINS` | `npm run deploy` (rebuilds) |
+| `cod-client-astro/wrangler.toml` | `PUBLIC_API_URL`, `COD_SERVER_URL` | `npm run deploy` (rebuilds) |
+| the dashboard's Vercel project | `COD_SERVER_URL` (`npx vercel env`) | `PUBLIC_API_URL=… npm run deploy -- --vercel` |
 | root `.env` | `COD_SERVER_URL` | the storefront's deploy |
 
 ## Step 9 — Verify
@@ -370,7 +397,7 @@ browsers are refused. While a check fails, read the Worker's errors:
 Write a credentials file **outside the repository**, readable only by the
 developer (`chmod 600`, for example `~/wocart-<p>-credentials.md`), with every
 value in its own code block: the admin email and password, the merchant API
-key, `STORE_API_KEY`, `BETTER_AUTH_SECRET`, `MCP_LOGIN_TICKET_SECRET`,
+key, `STORE_API_KEY`, `BETTER_AUTH_SECRET`, `AUTH_FORWARD_SECRET`, `MCP_LOGIN_TICKET_SECRET`,
 `REVIEW_UPLOAD_SECRET`, `ASTRO_KEY`, and the three addresses. Read values from
 the files and command output, never retype them. Show secrets in the chat at
 most once, and tell the developer to move them to a password manager.
@@ -379,10 +406,9 @@ Then print what was created:
 
 | Resource | Name | ID | Where it is bound |
 | --- | --- | --- | --- |
-| D1 | `<p>-db` | `<uuid>` | both `wrangler.toml` files |
+| D1 | `<p>-db` | `<uuid>` | `cod-server/wrangler.toml` |
 | R2 | `<p>-media` | — | `cod-server/wrangler.toml` |
 | KV | `<p>-rate-limit`, `<p>-oauth` | `<ids>` | `cod-server/wrangler.toml` |
-| KV | `<p>-dashboard-rate-limit` | `<id>` | `cod-client-astro/wrangler.toml` |
 | Queue | `<p>-events` | — | `cod-server/wrangler.toml` |
 | Workers | `<p>-server-production`, `<p>-dashboard`, `<p>-storefront` | — | their domains |
 
@@ -421,7 +447,10 @@ is the usual reason the local dashboard "does not work".
 | Deploy fails on a binding | An example value is left | Re-run the step 4 check |
 | Deploy fails: a queue already exists | The name belongs to another store in the account | Use this store's prefix (step 2) |
 | Sign-in answers 500 | The deployed database is not migrated | `npm run db:migrate:remote` in `cod-server` |
-| Sign-in answers `403 INVALID_ORIGIN` | The dashboard's address is not in `PUBLIC_TRUSTED_ORIGINS` | Add it, `npm run deploy` in `cod-client-astro` |
+| Sign-in answers `403 INVALID_ORIGIN` | The dashboard is opened on an address the API server does not know | `BETTER_AUTH_URL` names the dashboard's address; any other goes in `AUTH_TRUSTED_ORIGINS`; redeploy the API |
+| Sign-in answers `503 SIGN_IN_NOT_CONFIGURED` | A sign-in secret is missing or short | `BETTER_AUTH_SECRET` and `AUTH_FORWARD_SECRET` on the API server, `AUTH_FORWARD_SECRET` and `COD_SERVER_URL` on the dashboard |
+| Sign-in answers `502 SIGN_IN_UNREACHABLE` | The dashboard cannot reach the API's sign-in | `COD_SERVER_URL` must be the API's own domain (not `workers.dev`); deploy the API before the dashboard |
+| Sign-in answers `403 SIGN_IN_NOT_FORWARDED` | The two `AUTH_FORWARD_SECRET` values differ | Set the same value on both |
 | Signed in, but every screen fails with 401 | The API server cannot check the dashboard's sign-in | `BETTER_AUTH_URL` must be the dashboard's `/api/auth` address and `WORKER_SELF_URL` the API's own, in `[env.production]`; redeploy the API |
 | The dashboard calls `localhost` | It was built with the local `PUBLIC_API_URL` | `npm run deploy` in `cod-client-astro` (it rebuilds) |
 | The storefront shows an unavailable store | It cannot reach the API | `COD_SERVER_URL` must be the API's domain (not `workers.dev`, not `localhost`), and `STORE_API_KEY` the key given to `db:seed:remote` |
