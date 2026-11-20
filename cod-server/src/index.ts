@@ -73,6 +73,7 @@ import { OAuthProvider, type OAuthProviderOptions, type TokenExchangeCallbackOpt
 import { createCodMcpHandler } from "@/mcp/server-factory";
 import { authorizeGet, authorizePost } from "@/mcp/authorize";
 import { recordMcpLastUsed } from "@/mcp/last-used";
+import { mcpResourceMetadata } from "@/mcp/resource-metadata";
 import { ALL_SCOPES } from "../../cod-shared/rbac/scopes";
 
 // OpenAPIHono extends Hono: existing routes/middleware keep working, and
@@ -189,7 +190,6 @@ app.notFound((c) => {
 let oauthProviderInstance: OAuthProvider<Env> | undefined;
 
 function oauthProviderOptions(env: Env): OAuthProviderOptions<Env> {
-  const resourceOrigin = new URL(env.WORKER_SELF_URL);
   return {
     apiRoute: "/mcp",
     apiHandler: {
@@ -203,12 +203,7 @@ function oauthProviderOptions(env: Env): OAuthProviderOptions<Env> {
     clientRegistrationEndpoint: "/oauth/register",
     clientIdMetadataDocumentEnabled: true,
     scopesSupported: ALL_SCOPES,
-    resourceMetadata: {
-      resource: new URL("/mcp", resourceOrigin).toString(),
-      authorization_servers: [resourceOrigin.origin],
-      scopes_supported: ALL_SCOPES,
-      resource_name: "CodFlow MCP",
-    },
+    resourceMetadata: mcpResourceMetadata(env.WORKER_SELF_URL),
     accessTokenTTL: 60 * 60,
     refreshTokenTTL: 60 * 60 * 24 * 30,
     tokenExchangeCallback: (options: TokenExchangeCallbackOptions) =>
