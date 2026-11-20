@@ -28,7 +28,6 @@
     "test:ci": "vitest --run --coverage --reporter=json --reporter=html"
   },
   "dependencies": {
-    "@better-auth/oauth-provider": "^1.7.20",
     "@cloudflare/workers-oauth-provider": "^0.10.3",
     "@modelcontextprotocol/client": "2.4.0",
     "@modelcontextprotocol/server": "2.4.0",
