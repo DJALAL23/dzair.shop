@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Build and deploy the dashboard Worker.
+ * Build and deploy the dashboard, to Cloudflare or Vercel.
  *
  * `PUBLIC_API_URL` is a build-time client value: `astro:env/client` inlines it
  * into the browser bundle, so whatever is present when `astro build` runs is
@@ -19,120 +19,91 @@
  * ships.
  *
  * Usage:
- *   npm run deploy
- *   npm run deploy -- --force-local   # deploy a loopback URL on purpose
+ *   npm run deploy                     # Cloudflare (wrangler deploy)
+ *   npm run deploy -- --vercel         # Vercel (vercel deploy --prebuilt)
+ *   npm run deploy -- --force-local    # deploy a loopback URL on purpose
  */
 
 import { execSync } from "node:child_process";
 import { existsSync, readFileSync, renameSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { getCloudEnv } from "../../cod-server/scripts/cloud-env.mjs";
+import { TARGETS, apiUrlFor, isLoopbackUrl, loopbacksIn, targetFrom } from "./deploy-plan.mjs";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const DEV_VARS = `${ROOT}.dev.vars`;
 const DEV_VARS_PARKED = `${ROOT}.dev.vars.deploying`;
-const CLIENT_DIR = `${ROOT}dist/client`;
+const WRANGLER_TOML = `${ROOT}wrangler.toml`;
 
 const forceLocal = process.argv.includes("--force-local");
+const target = targetFrom(process.argv);
+const where = target === "vercel" ? "the shell's PUBLIC_API_URL or wrangler.toml [vars]" : "wrangler.toml [vars]";
 
-/** Loopback hosts a deployed Worker can never reach. */
-function isLoopbackUrl(value) {
-  let hostname;
-  try {
-    ({ hostname } = new URL(value));
-  } catch {
-    return false;
-  }
-  return (
-    hostname === "localhost" ||
-    hostname === "127.0.0.1" ||
-    hostname === "0.0.0.0" ||
-    hostname === "[::1]" ||
-    hostname === "::1" ||
-    hostname.endsWith(".localhost")
-  );
+function stop(message) {
+  console.error(`\n${message}\n`);
+  process.exit(1);
 }
 
-/** The PUBLIC_API_URL wrangler.toml publishes — the value a build will use. */
-function wranglerApiUrl() {
-  const toml = readFileSync(`${ROOT}wrangler.toml`, "utf8");
-  return toml.match(/^\s*PUBLIC_API_URL\s*=\s*["']([^"']+)["']/m)?.[1];
-}
-
-/** Every URL `astro:env/client` inlined into the browser bundle. */
-function inlinedApiUrls() {
-  const files = execSync(`find ${CLIENT_DIR} -name '*.js'`, { encoding: "utf8" })
+function inlinedLoopbacks() {
+  const files = execSync(`find ${ROOT}${TARGETS[target].bundle} -name '*.js'`, { encoding: "utf8" })
     .split("\n")
     .filter(Boolean);
-  const found = new Set();
-  for (const file of files) {
-    for (const m of readFileSync(file, "utf8").matchAll(
-      /https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?/g,
-    )) {
-      found.add(m[0]);
-    }
-  }
-  return found;
+  return new Set(files.flatMap((file) => loopbacksIn(readFileSync(file, "utf8"))));
 }
 
-const apiUrl = wranglerApiUrl();
+const toml = existsSync(WRANGLER_TOML) ? readFileSync(WRANGLER_TOML, "utf8") : undefined;
+const apiUrl = apiUrlFor(target, { env: process.env, toml });
 if (!apiUrl) {
-  console.error(`
-Error: wrangler.toml has no PUBLIC_API_URL under [vars].
+  stop(`Error: no PUBLIC_API_URL in ${where}.
 
-That is the value the browser bundle is built with. Add it:
-
-  [vars]
-  PUBLIC_API_URL = "https://api.yourdomain.com"
-`);
-  process.exit(1);
+That is the value the browser bundle is built with. ${
+    target === "vercel"
+      ? "Run:\n\n  PUBLIC_API_URL=https://api.yourdomain.com npm run deploy -- --vercel"
+      : 'Add it:\n\n  [vars]\n  PUBLIC_API_URL = "https://api.yourdomain.com"'
+  }`);
 }
 
 if (isLoopbackUrl(apiUrl) && !forceLocal) {
-  console.error(`
-Error: wrangler.toml PUBLIC_API_URL is a local address (${apiUrl}).
+  stop(`Error: PUBLIC_API_URL is a local address (${apiUrl}), from ${where}.
 
 A deployed dashboard cannot reach your machine, so every API call would fail.
-Set the deployed cod-server origin in cod-client-astro/wrangler.toml, then:
-
-  npm run deploy
-
-To deploy the local value anyway (rarely what you want):
-
-  npm run deploy -- --force-local
-`);
-  process.exit(1);
+Set the deployed cod-server origin, then deploy again. To deploy the local
+value anyway (rarely what you want), add --force-local.`);
 }
 
-// Drift check against the repo-wide source of truth used by cod-server and
-// the storefront deploy. Not fatal — a dashboard may legitimately target another origin —
-// but silent disagreement between the two is worth saying out loud.
+if (target === "vercel" && !existsSync(`${ROOT}.vercel/project.json`)) {
+  stop(`Error: this folder is not linked to a Vercel project.
+
+  npx vercel link
+
+Then set COD_SERVER_URL and AUTH_FORWARD_SECRET on that project (see the
+self-hosting deploy guide) and deploy again.`);
+}
+
 const { serverUrl } = getCloudEnv();
 if (serverUrl && serverUrl !== apiUrl) {
-  console.warn(
-    `Warning: wrangler.toml PUBLIC_API_URL (${apiUrl}) differs from COD_SERVER_URL in the repo-root .env (${serverUrl}).`,
-  );
+  console.warn(`Warning: PUBLIC_API_URL (${apiUrl}) differs from COD_SERVER_URL in the repo-root .env (${serverUrl}).`);
 }
 
 const parked = existsSync(DEV_VARS);
 if (parked) renameSync(DEV_VARS, DEV_VARS_PARKED);
 try {
-  console.log(`Building dashboard against ${apiUrl} ...`);
-  execSync("npm run build", { stdio: "inherit", cwd: ROOT });
+  console.log(`Building the dashboard for ${target} against ${apiUrl} ...`);
+  execSync("npm run build", {
+    stdio: "inherit",
+    cwd: ROOT,
+    env: { ...process.env, DEPLOY_TARGET: target, ...(target === "vercel" ? { PUBLIC_API_URL: apiUrl } : {}) },
+  });
 } finally {
   if (parked) renameSync(DEV_VARS_PARKED, DEV_VARS);
 }
 
-// The whole point of this script: never ship a bundle that calls localhost.
-const loopbacks = inlinedApiUrls();
+const loopbacks = inlinedLoopbacks();
 if (loopbacks.size > 0 && !forceLocal) {
-  console.error(`
-Error: the built client bundle still contains ${[...loopbacks].join(", ")}.
+  stop(`Error: the built client bundle still contains ${[...loopbacks].join(", ")}.
 
-Something re-introduced a local value at build time. Deployment stopped — the
-bundle was NOT uploaded. Check for PUBLIC_API_URL in .dev.vars or .env.
-`);
-  process.exit(1);
+Something re-introduced a local value at build time. Deployment stopped: the
+bundle was NOT uploaded. Check for PUBLIC_API_URL in .dev.vars or .env.`);
 }
 
-execSync("npx wrangler deploy", { stdio: "inherit", cwd: ROOT });
+execSync(target === "vercel" ? "npx vercel deploy --prebuilt --prod" : "npx wrangler deploy", { stdio: "inherit", cwd: ROOT });

@@ -116,12 +116,22 @@ Theme-00 also builds for Vercel (`npm run build:vercel`) with the same three
 values; see [Production and upgrades](/sdk/theme/production) for a theme of
 your own.
 
-**The dashboard on Vercel, instead.** Import the repository in Vercel with
-`cod-client-astro` as the root directory, and set its environment variables:
-`DEPLOY_TARGET=vercel`, `PUBLIC_API_URL` and `COD_SERVER_URL` (the API's
-origin) and `AUTH_FORWARD_SECRET` (the API server's value, marked sensitive).
-The build (`npm run build`) answers the dashboard's detail pages with its app
-shell on Vercel. Give it the address `BETTER_AUTH_URL` names.
+**The dashboard on Vercel, instead.** Link `cod-client-astro` to a Vercel
+project, give it the two values it reads when it runs, then deploy. The deploy
+builds on your machine and uploads the finished build:
+
+```bash
+cd cod-client-astro
+npx vercel link
+printf '%s' 'https://api.yourdomain.com' | npx vercel env add COD_SERVER_URL production
+npx vercel env add AUTH_FORWARD_SECRET production --sensitive   # the same value as the API server's
+PUBLIC_API_URL=https://api.yourdomain.com npm run deploy -- --vercel
+ADMIN_EMAIL=you@yourdomain.com ADMIN_NAME=You npm run seed:admin:remote
+```
+
+Like the Cloudflare deploy, it refuses a `localhost` `PUBLIC_API_URL` and a
+build that would call one, and answers the dashboard's detail pages with its
+app shell. Give the project the address `BETTER_AUTH_URL` names.
 
 ## 5. Domains
 
