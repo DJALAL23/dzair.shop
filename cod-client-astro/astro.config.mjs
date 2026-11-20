@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { defineConfig, envField } from "astro/config";
+import { defineConfig, envField, passthroughImageService } from "astro/config";
 import react from "@astrojs/react";
 import tailwindcss from "@tailwindcss/vite";
 import { isDetailPath } from "./detail-routes.mjs";
@@ -55,10 +55,13 @@ const adapter =
 
 export default defineConfig({
   output: "static",
-  // No Astro.session usage (auth is better-auth + its own KV) — docs:
+  // No Astro.session usage (sign-in is forwarded to cod-server) — docs:
   // session:false skips SESSION KV provisioning and drops the session
   // runtime from the Worker bundle.
   session: false,
+  // No page resizes an image on any host: no image service ships in the
+  // server code (on Vercel, the default one would carry sharp's native code).
+  image: { service: passthroughImageService() },
   redirects: {
     "/whatsapp": "/apps/whatsapp-button",
   },

@@ -36,6 +36,12 @@ describe("a dashboard for any host", () => {
     expect(found).toEqual([]);
   });
 
+  it("ships no image service in its server code, on any host", () => {
+    const config = readFileSync(join(SRC, "..", "astro.config.mjs"), "utf8");
+    expect(config).toMatch(/^\s*image:\s*\{\s*service:\s*passthroughImageService\(\)\s*\}/m);
+    expect(config).not.toMatch(/sharpImageService/);
+  });
+
   it("has exactly the three server routes it needs, and they hold no logic of their own", () => {
     const routes = sources(join(SRC, "pages")).filter((file) => /export const prerender = false/.test(readFileSync(file, "utf8")));
     expect(routes.map((file) => relative(join(SRC, "pages"), file)).sort()).toEqual(["api/auth/[...all].ts", "mcp/oauth/login.ts", "reset-password/[token].ts"]);
