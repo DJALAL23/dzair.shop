@@ -30,8 +30,9 @@ error codes the other three import. It is not deployed on its own.
   key, on the server. It never touches the database, and the key never
   reaches a shopper's browser. Themes are built on the
   [Storefront SDK](/sdk/storefront) and the [Theme SDK](/sdk/theme).
-- **The dashboard** signs a user in and gives the browser a short-lived token;
-  every screen then calls `/api/*` with it. Permissions are checked by the API
+- **The dashboard** is where a user signs in: it forwards sign-in to the API
+  server, which gives the browser a short-lived token; every screen then calls
+  `/api/*` with it. Permissions are checked by the API
   server, never by the dashboard.
 - **Your own code** calls `/api/*` with a merchant API key
   ([Authentication](/authentication)).

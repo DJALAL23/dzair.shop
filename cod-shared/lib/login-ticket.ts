@@ -1,15 +1,15 @@
 /**
  * Cross-worker login ticket for the MCP OAuth authorize flow.
  *
- * CodFlow's identity lives in Better Auth sessions on the Astro dashboard
- * (the dashboard origin), but the MCP OAuth authorization endpoint runs on
- * cod-server (the cod-server origin). The dashboard cannot share its session
- * cookie across origins, so after a successful sign-in it mints a short-lived,
- * single-use, HMAC-signed ticket proving "this user is authenticated", which
- * cod-server verifies before rendering consent.
+ * The session cookie belongs to the dashboard's origin, but the MCP OAuth
+ * authorization endpoint answers on cod-server's. After a successful sign-in,
+ * the relay (`/mcp/oauth/login` on the dashboard, forwarded to cod-server's
+ * `/api/auth/mcp-login`) mints a short-lived, single-use, HMAC-signed ticket
+ * proving "this user is authenticated", which `/authorize` verifies before
+ * rendering consent.
  *
- * Shared by both workers (mint on the dashboard, verify on cod-server) via the
- * same secret `MCP_LOGIN_TICKET_SECRET` (>= 32 bytes). The ticket is signed,
+ * Both ends run in cod-server, under `MCP_LOGIN_TICKET_SECRET` (>= 32 bytes).
+ * The ticket is signed,
  * not encrypted: it carries only the user id, an expiry, and a single-use
  * nonce — no session data.
  *

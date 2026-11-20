@@ -7,7 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Signing out, or turning a team member off, ends the session at once: the
+  dashboard's five-minute session cookie cache is gone. The merchant's API
+  key never reaches a cookie, and a member who is turned off gets no token.
+- Sign-in answers only requests the dashboard forwarded, each one signed
+  with `AUTH_FORWARD_SECRET`; anything else gets 403. Its rate limits count
+  each visitor's own address, for every Worker instance together, in the
+  database (migration 0093). They used to be counted per instance.
+
+### Fixed
+
+- A local API server on the template's `http://localhost` address answered
+  500 to every request: the OAuth library accepts only https issuers.
+
 ### Changed
+
+- **Sign-in runs on the API server** (migration 0093; self-hosters change
+  their configuration, see the upgrading guide). The browser still signs in
+  at the dashboard's address, which forwards `/api/auth/*` and
+  `/mcp/oauth/login` to `COD_SERVER_URL`. The dashboard binds no database
+  or KV namespace and builds for Cloudflare or Vercel (`DEPLOY_TARGET`;
+  `npm run deploy -- --vercel`). `BETTER_AUTH_SECRET` moves to the API
+  server with the dashboard's value, which `npm run auth:check-secret`
+  proves first; members stay signed in.
+- The API server checks dashboard tokens against the signing keys in its own
+  database, instead of fetching them from the dashboard.
 
 - What a browser is told about tracking is the pixel only: `/store/config`
   and a landing page's `tracking` no longer send `conversionEvent`, and

@@ -82,12 +82,11 @@ The canonical schema — **all table definitions, grouped by domain** (46 tables
 | **Stock** | `stockMovements` |
 | **Analytics / Audit** | `activityLogs`, `capiEventLog`, `webhookEvents` |
 
-Both apps re-export the shared schema so feature code never imports raw
+cod-server re-exports the shared schema so feature code never imports raw
 `cod-shared` paths:
 
 ```ts
 // cod-server:       src/db/schema.ts  →  export * from "../../../cod-shared/db/schema";
-// cod-client-astro: consumes cod-shared/db/client + schema via relative imports in src/lib/auth/server.ts
 
 // in feature code, via the "@/" alias:
 import { users } from "@/db/schema";
@@ -200,11 +199,11 @@ Everything is plain relative imports — no bundler trickery, no publish step:
   // cod-server/src/db/index.ts
   export * from "../../../cod-shared/db/client";
   ```
-- **`cod-client-astro`** — imports `cod-shared/db/client` + `cod-shared/db/schema`
-  in the auth surface (`src/lib/auth/server.ts`). All business data goes
-  through the cod-server REST API seam (`src/lib/api.ts`), not direct queries.
+- **`cod-client-astro`** — binds no database. Sign-in is forwarded to
+  cod-server, and all business data goes through the cod-server REST API seam
+  (`src/lib/api.ts`).
 
-Both apps also expose convenience aliases (`@/db`, `@/db/schema`) so feature
+cod-server also exposes convenience aliases (`@/db`, `@/db/schema`) so feature
 code rarely imports `cod-shared` paths directly.
 
 ---

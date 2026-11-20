@@ -8,10 +8,12 @@ renaming would break existing stores; keep them.
 ## Layout
 
 - `cod-server/` — the API (Hono on Workers, D1 through Drizzle): merchant
-  `/api/*`, public `/store/*`, `/webhooks`, `/media`, `/mcp`.
-- `cod-client-astro/` — the merchant dashboard (Astro 7): prerendered pages,
-  plus a Worker for `/api/auth/*` and the MCP OAuth login. React islands call
-  cod-server only through `src/lib/api.ts`.
+  `/api/*`, public `/store/*`, `/webhooks`, `/media`, `/mcp`, and sign-in
+  (Better Auth, `src/auth/`).
+- `cod-client-astro/` — the merchant dashboard (Astro 7, Cloudflare or Vercel
+  by `DEPLOY_TARGET`): prerendered pages, plus a forwarder that passes
+  `/api/auth/*` and the MCP OAuth login to cod-server. It binds nothing. React
+  islands call cod-server only through `src/lib/api.ts`.
 - `cod-shared/` — the D1 schema, queries, permission scopes and error codes,
   imported by relative path (`../../cod-shared/...`). Not published.
 - `cod-astro/theme-00/` — the reference storefront theme. It installs
@@ -170,19 +172,26 @@ A docs build fetches `/api/openapi.json` from a local cod-server, or from
 - **`PUBLIC_API_URL` is baked in at build time.** It does not go in
   `cod-client-astro/.env`, which the build ignores
   (`.dev.vars` > `wrangler.toml [vars]` > `process.env` > `.env`). Set it in
-  `.dev.vars` locally and in `wrangler.toml [vars]` for production;
-  `npm run deploy` refuses a bundle that contains a loopback URL.
-- `MCP_LOGIN_TICKET_SECRET` must be identical on cod-server and the
-  dashboard. `BETTER_AUTH_SECRET` is the dashboard's alone: cod-server checks
-  the dashboard's tokens against its public keys at `BETTER_AUTH_URL`, so a
-  401 on every call means `BETTER_AUTH_URL` or `WORKER_SELF_URL` is wrong.
-- The dashboard ships its own KV `secondaryStorage`
-  (`src/lib/auth/server.ts`) because `better-auth-cloudflare` 0.3.1 lacks the
-  `increment` its rate limiter needs; do not switch back to its `kv:`
-  shortcut.
-- The OAuth provider tables predate Better Auth 1.7 and lack some of its
-  columns and tables; MCP client token flows may need that alignment before
-  heavy use.
+  `.dev.vars` locally and in `wrangler.toml [vars]` for production (on
+  Vercel, in the shell of `npm run deploy -- --vercel`); `npm run deploy`
+  refuses a bundle that contains a loopback URL.
+- **Sign-in runs in cod-server, reached at the dashboard's address**
+  (ADR 0027). The browser never calls sign-in on another domain: cookies stay
+  first-party, including on `vercel.app` and `workers.dev`. The forwarder's
+  target is `COD_SERVER_URL`, never the request's host, and each forwarded
+  request is signed with `AUTH_FORWARD_SECRET` (the same value on both); a
+  sign-in request without that proof is refused with 403.
+- **`BETTER_AUTH_SECRET` encrypts the store's JWT signing keys** (`jwkss`).
+  Changing it on a live store signs everyone out and stops tokens being
+  issued; `npm run auth:check-secret` (cod-server) proves a value first.
+  `BETTER_AUTH_URL` is the dashboard's address: a 401 on every call means it
+  or `WORKER_SELF_URL` is wrong.
+- Sign-in rate limits live in D1 (`rateLimits`, pruned hourly), counted per
+  client address across every Worker instance. There is no cookie cache:
+  signing out or turning a member off ends their session at once.
+- The `oauthClients`/`oauthAccessTokens`/`oauthConsents` tables are legacy and
+  no longer written; MCP OAuth state lives in `OAUTH_KV`
+  (`@cloudflare/workers-oauth-provider`).
 - **Cloud configuration** comes from the root `.env` through
   `cod-server/scripts/cloud-env.mjs` (`process.env` > `.env` > default). A new
   key goes in its `DEFAULTS` and in `.env.example` together.

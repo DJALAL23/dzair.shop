@@ -3,8 +3,8 @@ import type { APIRoute } from "astro";
 /**
  * Email-link landing: /reset-password/<token> → /reset-password?token=<token>.
  *
- * The emailed URL is `${PUBLIC_APP_URL}/reset-password/<token>` (better-auth
- * builds it from baseURL) — this route hands the token to the prerendered
+ * The emailed URL is `<dashboard>/reset-password/<token>` (Better Auth, on
+ * cod-server, builds it from BETTER_AUTH_URL) — this route hands the token to the prerendered
  * form page. The `callbackURL` query param is deliberately ignored: the
  * redirect target is fixed, so no untrusted URL ever reaches a redirect.
  */
