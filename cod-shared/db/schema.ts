@@ -470,7 +470,8 @@ export const orders = sqliteTable("orders", {
   stationCode: text("station_code"),
   /**
    * Delivery fee charged to the customer (from the store's shipping profile).
-   * Set at order creation and NEVER changed after that.
+   * Set at order creation; changed only by the merchant editing the order's
+   * lines before its handoff (`editOrderLines`).
    */
   deliveryFee: real("delivery_fee").notNull().default(0),
   /** What the customer owes on delivery: the price and the delivery fee, set at creation. */

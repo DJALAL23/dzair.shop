@@ -198,6 +198,8 @@ export {
   // Response data schemas
   OrderCreatedDataSchema,
   ReturnProductDataSchema,
+  DeliveryQuoteSchema,
+  OrderLinesQuoteSchema,
   
   // Types
   type OrderStatus,

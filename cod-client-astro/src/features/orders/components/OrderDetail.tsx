@@ -22,6 +22,7 @@ import { OrderEventsButton } from "@/features/events/components/OrderEventsSheet
 import { orderEventsAccess } from "@/features/events/model";
 import { OrderMobileActionBar } from "@/features/orders/components/OrderMobileActionBar";
 import { EditOrderDialog } from "@/features/orders/components/EditOrderDialog";
+import { EditOrderLinesDialog } from "@/features/orders/components/EditOrderLinesDialog";
 import { HandoffDialog } from "@/features/orders/components/HandoffDialog";
 import { useStatusMove } from "@/features/orders/components/useStatusMove";
 
@@ -45,6 +46,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [editingLines, setEditingLines] = useState(false);
   const [shipping, setShipping] = useState(false);
   const kinds = may("delivery:read") ? handoffKinds(may) : [];
   const attempt = useOrderAttempt(orderId);
@@ -208,7 +210,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-[auto_1fr]">
         <div className="min-w-0 space-y-5">
           <OrderCustomerCard order={order} />
-          <OrderProductsCard order={order} locale={locale} canRecordRefused={may("orders:update") && canRecordRefusedUnits(order.stage)} onChanged={load} />
+          <OrderProductsCard order={order} locale={locale} canRecordRefused={may("orders:update") && canRecordRefusedUnits(order.stage)} onChanged={load} onEdit={may("orders:update") && canEditOrder(facts) ? () => setEditingLines(true) : undefined} />
           <OrderCustomAnswersCard customFieldsJson={order.customFieldsJson} />
           {order.notes && (
             <Card title={t("detail.notes")}>
@@ -242,6 +244,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
       <OrderMobileActionBar moves={moves} status={order.status} calls={order.unansweredCalls} canShip={canShip} busy={busy} onMove={(status) => void changeStatus(status)} onShip={() => setShipping(true)} />
 
       {editing && <EditOrderDialog order={order} onClose={() => setEditing(false)} onChanged={load} onError={setError} />}
+      {editingLines && <EditOrderLinesDialog order={order} locale={locale} onClose={() => setEditingLines(false)} onChanged={load} />}
       {shipping && <HandoffDialog order={order} kinds={kinds} companies={companies} drivers={drivers} onClose={() => setShipping(false)} onDone={load} />}
     </div>
   );

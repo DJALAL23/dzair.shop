@@ -5,6 +5,7 @@
 
 import { BusinessLogicError, ConflictError, NotFoundError, ValidationError } from "@/lib/errors/classes";
 import type { LineReturn } from "../../../../cod-shared/queries/orders";
+import type { LinesEdit, LinesQuoting } from "../../../../cod-shared/queries/order-lines";
 import { ERROR_CODES } from "../../../../cod-shared/errors/codes";
 
 /** The order has a shipment: its delivery is the shipment's, and its processing is finished. */
@@ -69,5 +70,43 @@ export function lineReturnRefusal(outcome: Extract<LineReturn, { ok: false }>, o
       );
     case "changed":
       return new ConflictError("The line changed meanwhile; reload the order and try again", ERROR_CODES.ORDER_CHANGED, context);
+  }
+}
+
+/** Why an order's lines could not be edited (or quoted). */
+export function linesEditRefusal(outcome: Extract<LinesEdit | LinesQuoting, { ok: false }>, orderId: string) {
+  switch (outcome.reason) {
+    case "not_found":
+      return new NotFoundError("Order", orderId);
+    case "cancelled":
+      return new BusinessLogicError("Cannot edit a cancelled order — it was already reconciled.", ERROR_CODES.INVALID_STATUS_TRANSITION, { orderId });
+    case "has_shipment":
+      return orderHasShipment(orderId, "its products are the parcel's");
+    case "changed":
+      return orderChanged(orderId);
+    case "insufficient_stock":
+      return new BusinessLogicError("The stock cannot cover what the edit adds", ERROR_CODES.INSUFFICIENT_STOCK, { orderId, shortfalls: outcome.shortfalls });
+    case "refused": {
+      const refusal = outcome.refusal;
+      const context = { orderId, ...refusal };
+      switch (refusal.reason) {
+        case "no_lines":
+          return new ValidationError("An order keeps at least one paid line", ERROR_CODES.REQUIRED_FIELD_MISSING, context);
+        case "too_many_lines":
+          return new ValidationError(`An order has at most ${refusal.max} lines`, ERROR_CODES.VALUE_OUT_OF_RANGE, context);
+        case "line_not_found":
+          return new NotFoundError("Order line", refusal.lineId);
+        case "locked_line":
+          return new BusinessLogicError("A gift, or a line whose product was removed, can be kept or removed, not changed", ERROR_CODES.ORDER_LINE_LOCKED, context);
+        case "duplicate_line":
+          return new ValidationError("A product and variant appear on one line: change that line's quantity instead", ERROR_CODES.DUPLICATE_ENTITY, context);
+        case "product_not_found":
+          return new NotFoundError("Product", refusal.productId);
+        case "variant_required":
+          return new ValidationError("This product is sold by variant: choose one", ERROR_CODES.VARIANT_REQUIRED, context);
+        case "variant_not_found":
+          return new BusinessLogicError(`Variant ${refusal.variantId} is not an active variant of this product`, ERROR_CODES.VARIANT_NOT_FOUND, context);
+      }
+    }
   }
 }

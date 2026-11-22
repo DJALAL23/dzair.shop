@@ -70,6 +70,8 @@ export const en: MessageLanguage = {
     customerEmail: "email",
     destination: "address",
     notes: "notes",
+    lines: "products",
+    deliveryFee: "delivery fee",
   },
   connected: "✅ Connected. This chat will now receive your store's notifications.",
   test: "🔔 Test message: your store can reach this chat.",

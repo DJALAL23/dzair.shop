@@ -46,7 +46,7 @@ import {
   noteShipmentStep,
   releaseUnknownHandoff,
   reserveCarrierShipment,
-  type OrderRefusal,
+  type CarrierReservationRefusal,
 } from "../../../../cod-shared/shipments/handoff";
 import type { ShipmentEventSource } from "../../../../cod-shared/shipments/model";
 import { buildProductDescription, DEFAULT_MAX_DESCRIPTION, exceedsAmountCeiling, sumParcelWeight } from "./parcel-limits";
@@ -123,6 +123,7 @@ type OrderRow = Pick<
   | "price"
   | "deliveryFee"
   | "notes"
+  | "updatedAt"
 >;
 
 interface Prepared {
@@ -165,6 +166,7 @@ async function loadHandoffData(db: AppDb, company: DeliveryCompanyRow, orderIds:
         price: orders.price,
         deliveryFee: orders.deliveryFee,
         notes: orders.notes,
+        updatedAt: orders.updatedAt,
       })
       .from(orders)
       .where(inArray(orders.id, orderIds)),
@@ -313,7 +315,7 @@ function prepare(
 
 // ─── 2. Reserve ───────────────────────────────────────────────────────────────
 
-function reservationRefusal(reason: OrderRefusal, order: OrderRow): AppError {
+function reservationRefusal(reason: CarrierReservationRefusal, order: OrderRow): AppError {
   const context = { orderId: order.id, orderNumber: order.orderNumber };
   switch (reason) {
     case "order_not_found":
@@ -322,6 +324,8 @@ function reservationRefusal(reason: OrderRefusal, order: OrderRow): AppError {
       return new ConflictError(`Order ${order.orderNumber} already has a shipment`, ERROR_CODES.ORDER_HAS_SHIPMENT, context);
     case "order_not_ready":
       return new BusinessLogicError(`Order ${order.orderNumber} is no longer ready to hand off`, ERROR_CODES.ORDER_NOT_READY_FOR_HANDOFF, context);
+    case "order_changed":
+      return new ConflictError(`Order ${order.orderNumber} changed while it was being handed off; reload it and try again`, ERROR_CODES.ORDER_CHANGED, context);
   }
 }
 
@@ -490,6 +494,7 @@ export async function handOffToCarrier(
       isFragile: prepared.fragile,
       ...prepared.cost,
       createdBy: acting.staff?.id ?? null,
+      readAt: prepared.order.updatedAt,
     });
     if (!reservation.ok) {
       results.set(request.orderId, { orderId: request.orderId, orderNumber: prepared.order.orderNumber, outcome: "refused", error: reservationRefusal(reservation.reason, prepared.order) });

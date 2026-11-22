@@ -401,6 +401,71 @@ export const ReturnProductDataSchema = z
   })
   .openapi("ReturnProductData");
 
+// ─── Delivery quote ───────────────────────────────────────────────────────────
+
+/** What the store charges for delivery of some lines at a destination, and why it is free when it is. */
+export const DeliveryQuoteSchema = z
+  .union([
+    z.object({ available: z.literal(false) }),
+    z.object({
+      available: z.literal(true),
+      rate: z.number().openapi({ description: "The store's rate there, before anything makes it free" }),
+      fee: z.number().openapi({ description: "What the order charges for delivery" }),
+      free: z
+        .union([
+          z.object({ by: z.literal("threshold"), threshold: z.number() }),
+          z.object({ by: z.literal("offer"), offerId: z.string(), offerName: z.string().nullable() }),
+        ])
+        .nullable(),
+    }),
+  ])
+  .openapi("DeliveryQuote");
+
+// ─── Editing an order's lines ─────────────────────────────────────────────────
+
+const StockChangeSchema = z
+  .object({
+    productId: z.string(),
+    variantId: z.string().nullable(),
+    delta: z.number().int().openapi({ description: "How the stock moves: positive, units back in stock; negative, units taken out" }),
+    available: z.number().int().openapi({ description: "What the stock holds now" }),
+  })
+  .openapi("OrderLinesStockChange");
+
+export const OrderLinesQuoteSchema = z
+  .object({
+    lines: z.array(
+      z.object({
+        id: z.string().nullable().openapi({ description: "The line's id; null for a line the edit adds" }),
+        change: z.enum(["kept", "changed", "added"]).openapi({ description: "What the edit does to the line" }),
+        variantChanged: z.boolean(),
+        productId: z.string().nullable(),
+        variantId: z.string().nullable(),
+        productName: z.string(),
+        variantLabel: z.string().nullable(),
+        sku: z.string().nullable(),
+        quantity: z.number().int(),
+        pricePerUnit: z.number(),
+        lineTotal: z.number(),
+        discount: z.number().int(),
+        offerId: z.string().nullable(),
+        offerName: z.string().nullable(),
+        reward: z.boolean(),
+      }),
+    ),
+    removed: z.array(z.object({ id: z.string(), productName: z.string(), variantLabel: z.string().nullable(), quantity: z.number().int() }).passthrough()),
+    price: z.number().openapi({ description: "What the lines cost together: the order's price" }),
+    couponDiscount: z.number().int(),
+    deliveryFee: z.number(),
+    total: z.number().openapi({ description: "What the customer will owe: the price and the delivery fee" }),
+    before: z.object({ price: z.number(), couponDiscount: z.number().int(), deliveryFee: z.number(), total: z.number() }).openapi({ description: "The order as it is now" }),
+    stock: z.array(StockChangeSchema),
+    shortfalls: z.array(StockChangeSchema).openapi({ description: "Items whose stock cannot cover what the edit takes out: saving is refused (INSUFFICIENT_STOCK) while there are any" }),
+    changed: z.boolean().openapi({ description: "False when the lines come out as they are" }),
+    deliveryQuote: DeliveryQuoteSchema.nullable().openapi({ description: "What the store charges for delivery of these lines there; null when the order has no wilaya yet" }),
+  })
+  .openapi("OrderLinesQuote");
+
 // ─── Re-exports ───────────────────────────────────────────────────────────────
 
 export type OrderStatus = z.infer<typeof OrderStatusEnum>;

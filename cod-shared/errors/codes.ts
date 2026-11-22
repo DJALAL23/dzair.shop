@@ -89,6 +89,10 @@ export const ERROR_CODES = {
   ORDER_HAS_SHIPMENT: "ORDER_HAS_SHIPMENT",
   ORDER_NOT_FINISHED: "ORDER_NOT_FINISHED",
   ORDER_CHANGED: "ORDER_CHANGED",
+  /** A gift, or a line whose product was removed, can be kept or removed, never changed. */
+  ORDER_LINE_LOCKED: "ORDER_LINE_LOCKED",
+  /** A product sold by variant: its line names one of its active variants. */
+  VARIANT_REQUIRED: "VARIANT_REQUIRED",
   /** A checkout key already placed an order for another phone: it is never merged into it. */
   CHECKOUT_KEY_IN_USE: "CHECKOUT_KEY_IN_USE",
   MISSING_WILAYA_COMMUNE: "MISSING_WILAYA_COMMUNE",

@@ -324,7 +324,7 @@ An event delivered again keeps its id, so your endpoint recognises it.
 | Event Type | When |
 | --- | --- |
 | `order.created` | An order was placed: on the store, in the dashboard, through the API or by an AI agent. |
-| `order.updated` | An order's customer, destination or notes were edited. |
+| `order.updated` | An order's customer, destination, notes, lines or delivery fee were edited. |
 | `order.confirmed` | The customer confirmed the order, usually on the phone. |
 | `order.unreachable` | A call to confirm the order had no answer; it is sent again for each further call without an answer, and the order's unansweredCalls says which call it was. |
 | `order.preparing` | The order is being prepared. |

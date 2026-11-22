@@ -554,7 +554,9 @@
           "customerPhone",
           "customerEmail",
           "destination",
-          "notes"
+          "notes",
+          "lines",
+          "deliveryFee"
         ]
       }
     }

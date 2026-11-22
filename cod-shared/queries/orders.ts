@@ -553,7 +553,9 @@ function handlingOf(newStatus: OrderStatus, author: Author, now: string) {
  * a cancel racing a handoff loses to it (an order with a shipment has no
  * status change). With `seen`, it applies only while the order still is as
  * its author saw it: a call without an answer is counted once, and a move on
- * an order someone else confirmed or cancelled meanwhile is refused.
+ * an order someone else confirmed or cancelled meanwhile is refused. A cancel
+ * puts back the lines it read, so it applies only while the order is unchanged
+ * since: an edit of its lines in between makes it `changed`.
  */
 export async function updateOrderStatus(
   db: AppDb,
@@ -580,6 +582,7 @@ export async function updateOrderStatus(
         and(
           eq(orders.id, orderId),
           eq(orders.status, order.status),
+          newStatus === "cancelled" ? eq(orders.updatedAt, order.updatedAt) : undefined,
           seen === undefined ? undefined : eq(orders.unansweredCalls, seen.unansweredCalls),
           sql`not exists (select 1 from ${shipments} where ${shipments.orderId} = ${orderId})`,
         ),
@@ -633,7 +636,7 @@ export interface UpdateOrderData {
 /**
  * Partial edit of an order's customer/destination fields. Identity (id,
  * orderNumber), pricing, and dispatch state are deliberately not patchable —
- * pricing is fixed at creation. Once the order has a shipment its delivery
+ * the lines and what they cost change only through `editOrderLines`. Once the order has a shipment its delivery
  * details are refused here (`has_shipment`): the parcel carries them, so they
  * change through the shipment, which edits the carrier first and then calls
  * this with `throughShipment`.

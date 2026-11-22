@@ -70,6 +70,8 @@ export const fr: MessageLanguage = {
     customerEmail: "e-mail",
     destination: "adresse",
     notes: "notes",
+    lines: "articles",
+    deliveryFee: "frais de livraison",
   },
   connected: "✅ Connecté. Cette discussion recevra désormais les notifications de votre boutique.",
   test: "🔔 Message de test : votre boutique peut joindre cette discussion.",

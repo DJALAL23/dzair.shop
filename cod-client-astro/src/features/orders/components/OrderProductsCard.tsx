@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Package } from "lucide-react";
+import { Package, Pencil } from "lucide-react";
 import { Button, Card, Input } from "@/components/ui";
 import { useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
@@ -57,16 +57,29 @@ export function OrderProductsCard({
   locale,
   canRecordRefused,
   onChanged,
+  onEdit,
 }: {
   order: Pick<OrderDetail, "id" | "stage" | "products" | "price" | "deliveryFee" | "couponCode" | "couponDiscount" | "deliveryOfferId" | "deliveryOfferName">;
   locale: Locale;
   canRecordRefused: boolean;
   onChanged: () => void | Promise<void>;
+  /** Given while the lines can still change: before the handoff, on an order not cancelled. */
+  onEdit?: () => void;
 }) {
   const t = useT("orders");
 
   return (
-    <Card title={t("form.products_section")}>
+    <Card
+      title={t("form.products_section")}
+      action={
+        onEdit && (
+          <Button type="button" size="sm" variant="secondary" onClick={onEdit}>
+            <Pencil size={14} aria-hidden="true" />
+            {t("lines_edit.open")}
+          </Button>
+        )
+      }
+    >
       <div className="divide-y divide-border">
         {order.products.map((product) => {
           const free = product.reward;
@@ -101,7 +114,7 @@ export function OrderProductsCard({
           <span>{t("detail.subtotal")}</span>
           <span className="tabular-nums">{formatMoney(subtotalBeforeCoupon(order), locale)}</span>
         </div>
-        {order.couponCode && (
+        {order.couponCode && (order.couponDiscount > 0 || order.deliveryFee === 0) && (
           <div className="flex justify-between text-success">
             <span>{t("detail.coupon_row", { code: order.couponCode })}</span>
             <span className="tabular-nums">{order.couponDiscount > 0 ? `−${formatMoney(order.couponDiscount, locale)}` : t("detail.coupon_free_delivery")}</span>

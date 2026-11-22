@@ -84,6 +84,8 @@ export const ar: MessageLanguage = {
     customerEmail: "البريد الإلكتروني",
     destination: "العنوان",
     notes: "الملاحظات",
+    lines: "المنتجات",
+    deliveryFee: "سعر التوصيل",
   },
   connected: "✅ تم الربط. ستصل إشعارات متجرك إلى هذه المحادثة من الآن.",
   test: "🔔 رسالة تجريبية: متجرك يستطيع الوصول إلى هذه المحادثة.",

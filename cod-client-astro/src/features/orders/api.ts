@@ -276,6 +276,62 @@ export async function quoteDelivery(body: {
   return (await apiFetch<DataEnvelope<DeliveryQuote>>("/api/orders/delivery-quote", json({ method: "POST", body: JSON.stringify(body) }))).data;
 }
 
+/** A line an order's lines edit asks for: one of its lines by `id`, or a product to add. */
+export type LineEditRequest = { id: string; variantId?: string | null; quantity: number } | { productId: string; variantId: string | null; quantity: number };
+
+export interface LinesQuoteLine {
+  /** Null for a line the edit adds. */
+  id: string | null;
+  change: "kept" | "changed" | "added";
+  variantChanged: boolean;
+  productId: string | null;
+  variantId: string | null;
+  productName: string;
+  variantLabel: string | null;
+  sku: string | null;
+  quantity: number;
+  pricePerUnit: number;
+  lineTotal: number;
+  discount: number;
+  offerId: string | null;
+  offerName: string | null;
+  reward: boolean;
+}
+
+/** How one item's stock would move: + back in stock, − taken out. */
+export interface LinesStockChange {
+  productId: string;
+  variantId: string | null;
+  delta: number;
+  available: number;
+}
+
+/** What editing an order's lines would give, priced by the server. */
+export interface LinesQuote {
+  /** In the order asked. */
+  lines: LinesQuoteLine[];
+  removed: Array<{ id: string; productName: string; variantLabel: string | null; quantity: number; reward: boolean }>;
+  price: number;
+  couponDiscount: number;
+  deliveryFee: number;
+  total: number;
+  before: { price: number; couponDiscount: number; deliveryFee: number; total: number };
+  stock: LinesStockChange[];
+  shortfalls: LinesStockChange[];
+  changed: boolean;
+  /** The store's fee for these lines at the order's destination; null without a wilaya. */
+  deliveryQuote: DeliveryQuote | null;
+}
+
+export async function quoteOrderLines(orderId: string, body: { lines: LineEditRequest[]; deliveryFee?: number }): Promise<LinesQuote> {
+  return (await apiFetch<DataEnvelope<LinesQuote>>(`/api/orders/${encodeURIComponent(orderId)}/lines/quote`, json({ method: "POST", body: JSON.stringify(body) }))).data;
+}
+
+/** `seen`: the order as shown and the total quoted; an order that changed since is refused (ORDER_CHANGED). */
+export async function editOrderLines(orderId: string, body: { lines: LineEditRequest[]; deliveryFee?: number; seen: { updatedAt: string; total: number } }): Promise<OrderDetail> {
+  return (await apiFetch<DataEnvelope<OrderDetail>>(`/api/orders/${encodeURIComponent(orderId)}/lines`, json({ method: "PUT", body: JSON.stringify(body) }))).data;
+}
+
 export async function createOrder(body: Record<string, unknown>) {
   return (await apiFetch<DataEnvelope<{ id: string; orderNumber: string }>>("/api/orders", json({ method: "POST", body: JSON.stringify(body) }))).data;
 }
