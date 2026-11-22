@@ -114,7 +114,9 @@
     "delivery_free_offer": "مجاني — من عرض",
     "line_offer_named": "عرض: {name}",
     "line_reward_named": "🎁 مجاني — {name}",
-    "delivery_free_named": "مجاني — {name}"
+    "delivery_free_named": "مجاني — {name}",
+    "station": "المكتب {code}",
+    "not_given": "غير مُدخل"
   },
   "form": {
     "title_add": "طلب جديد",

@@ -110,7 +110,9 @@
     "delivery_free_offer": "Free — from an offer",
     "line_offer_named": "Offer: {name}",
     "line_reward_named": "🎁 Free — {name}",
-    "delivery_free_named": "Free — {name}"
+    "delivery_free_named": "Free — {name}",
+    "station": "Desk {code}",
+    "not_given": "Not given"
   },
   "form": {
     "title_add": "New order",

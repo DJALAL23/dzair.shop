@@ -111,7 +111,9 @@
     "delivery_free_offer": "Offerte — par une offre",
     "line_offer_named": "Offre : {name}",
     "line_reward_named": "🎁 Offert — {name}",
-    "delivery_free_named": "Offerte — {name}"
+    "delivery_free_named": "Offerte — {name}",
+    "station": "Point {code}",
+    "not_given": "Non renseigné"
   },
   "form": {
     "title_add": "Nouvelle commande",

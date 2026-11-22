@@ -157,7 +157,7 @@ export function EditOrderLinesDialog({
                     {priced ? (
                       <>
                         <span className={priced.reward ? "text-success" : "font-semibold"}>{priced.reward ? t("form.free") : money(priced.lineTotal)}</span>
-                        {sold && priced.change === "changed" && sold.lineTotal !== priced.lineTotal && <span className="block text-xs text-muted-foreground line-through">{money(sold.lineTotal)}</span>}
+                        {sold && priced.change === "changed" && sold.lineTotal !== priced.lineTotal && <bdi className="block text-xs text-muted-foreground line-through">{money(sold.lineTotal)}</bdi>}
                         {priced.offerName && !priced.reward && <span className="block text-xs text-success">{priced.offerName}</span>}
                       </>
                     ) : (
@@ -193,7 +193,7 @@ export function EditOrderLinesDialog({
                         ))}
                       </Select>
                     )}
-                    <div className="ms-auto flex items-center gap-1">
+                    <div className="ms-auto flex shrink-0 items-center gap-1 [&_input]:w-16">
                       <Button type="button" size="sm" variant="ghost" className="size-8 px-0" aria-label={t("lines_edit.less")} disabled={line.quantity <= 1} onClick={() => setDraft((current) => setQuantity(current, line.key, line.quantity - 1))}>
                         <Minus size={14} />
                       </Button>
@@ -204,7 +204,7 @@ export function EditOrderLinesDialog({
                         aria-label={t("lines_edit.quantity", { product: line.productName })}
                         value={line.quantity}
                         onChange={(event) => setDraft((current) => setQuantity(current, line.key, Number(event.currentTarget.value)))}
-                        className="h-8 w-16 text-center"
+                        className="h-8 text-center"
                       />
                       <Button type="button" size="sm" variant="ghost" className="size-8 px-0" aria-label={t("lines_edit.more")} onClick={() => setDraft((current) => setQuantity(current, line.key, line.quantity + 1))}>
                         <Plus size={14} />
@@ -305,9 +305,11 @@ function Total({ label, before, after, money, strong = false }: { label: string;
   return (
     <div className={`flex justify-between gap-3 ${strong ? "border-t border-border pt-3 font-semibold" : "text-muted-foreground"}`}>
       <dt>{label}</dt>
-      <dd className="tabular-nums" dir="ltr">
-        {before !== after && <span className="me-2 text-xs font-normal text-muted-foreground line-through">{money(before)}</span>}
-        <span className={before !== after ? "text-foreground" : ""}>{money(after)}</span>
+      <dd className="flex items-baseline gap-2 tabular-nums">
+        {before !== after && (
+          <bdi className="text-xs font-normal text-muted-foreground line-through">{money(before)}</bdi>
+        )}
+        <bdi className={before !== after ? "text-foreground" : ""}>{money(after)}</bdi>
       </dd>
     </div>
   );
