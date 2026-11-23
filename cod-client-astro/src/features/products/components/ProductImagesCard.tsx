@@ -1,6 +1,7 @@
 import { Card } from "@/components/ui";
 import { useT } from "@/i18n/react";
 import type { ProductImage } from "@/features/products/types";
+import { ProductPicture } from "./ProductPicture";
 
 export function ProductImagesCard({
   productName,
@@ -21,11 +22,7 @@ export function ProductImagesCard({
             key={image.id}
             className="relative aspect-square overflow-hidden rounded-lg border border-border bg-muted"
           >
-            <img
-              src={image.url}
-              alt={image.altText || `${productName} - ${index + 1}`}
-              className="size-full object-cover"
-            />
+            <ProductPicture src={image.url} alt={image.altText || `${productName} - ${index + 1}`} />
             <span className="absolute bottom-2 start-2 rounded-md bg-black/60 px-2 py-1 text-[11px] font-semibold text-white">
               #{index + 1}
             </span>

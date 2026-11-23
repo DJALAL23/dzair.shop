@@ -1,8 +1,9 @@
-import { Package, Pencil, Trash2 } from "lucide-react";
+import { Copy, Package, Pencil, Trash2 } from "lucide-react";
 import { Badge, CellEmpty, IconButton, RowActions, RowTitle, TableCell, TableRow, openRowOnClick } from "@/components/ui";
 import { useLocale, useT } from "@/i18n/react";
 import { formatMoneyValue, needsSku, productStockTone } from "@/features/products/model";
 import type { Product, ProductCategory } from "@/features/products/types";
+import { ProductPicture } from "./ProductPicture";
 
 /** One status per product: what a shopper can do with it right now. */
 export function ProductStatusBadge({ product }: { product: Product }) {
@@ -29,7 +30,7 @@ function Thumbnail({ product, size }: { product: Product; size: "sm" | "md" }) {
       className={`grid shrink-0 place-items-center overflow-hidden rounded-lg bg-muted shadow-card ${size === "sm" ? "size-9" : "size-11"}`}
     >
       {product.primaryImage ? (
-        <img src={product.primaryImage.url} alt="" className="size-full object-cover" />
+        <ProductPicture src={product.primaryImage.url} />
       ) : (
         <Package size={size === "sm" ? 15 : 18} aria-hidden="true" className="text-subtle-foreground" />
       )}
@@ -42,13 +43,14 @@ interface RowProps {
   categoryMap: Map<string, ProductCategory>;
   canManage: boolean;
   onDelete: (product: Product) => void;
+  onDuplicate: (product: Product) => void;
 }
 
 function productHref(product: Product) {
   return `/products/${encodeURIComponent(product.id)}`;
 }
 
-export function ProductDesktopRow({ product, categoryMap, canManage, onDelete }: RowProps) {
+export function ProductDesktopRow({ product, categoryMap, canManage, onDelete, onDuplicate }: RowProps) {
   const t = useT("products");
   const locale = useLocale();
   const category = product.categoryId ? categoryMap.get(product.categoryId) : undefined;
@@ -78,6 +80,9 @@ export function ProductDesktopRow({ product, categoryMap, canManage, onDelete }:
             >
               <Pencil size={15} aria-hidden="true" />
             </a>
+            <IconButton type="button" aria-label={t("actions.duplicate")} title={t("actions.duplicate")} onClick={() => onDuplicate(product)}>
+              <Copy size={15} aria-hidden="true" />
+            </IconButton>
             <IconButton
               type="button"
               aria-label={t("actions.delete")}

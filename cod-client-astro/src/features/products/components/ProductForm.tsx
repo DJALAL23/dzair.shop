@@ -51,10 +51,17 @@ import {
   type VariantRow,
 } from "@/features/products/components/ProductVariantsCard";
 import { ProductSettingsCard } from "@/features/products/components/ProductSettingsCard";
+import { ProductTagsCard } from "./ProductTagsCard";
 import { ProductCollectionsCard } from "@/features/products/components/ProductCollectionsCard";
 import { ProductSeoCard } from "@/features/products/components/ProductSeoCard";
 import { listCollections } from "@/features/collections/api";
 import type { CollectionSummary } from "@/features/collections/types";
+
+/** The alert threshold as typed: 0 is a real choice (no alert); only an empty box takes the default. */
+function thresholdOf(text: string): number {
+  const value = Math.floor(Number(text));
+  return text.trim() === "" || !Number.isFinite(value) || value < 0 ? 5 : value;
+}
 
 export function ProductForm({ productId }: { productId?: string }) {
   const t = useT("products");
@@ -84,6 +91,7 @@ export function ProductForm({ productId }: { productId?: string }) {
   const [status, setStatus] = useState<ProductStatus>("ACTIVE");
   const [trackInventory, setTrackInventory] = useState(true);
   const [showInStore, setShowInStore] = useState(true);
+  const [tags, setTags] = useState<string[]>([]);
   const [inventory, setInventory] = useState("0");
   const [lowStockThreshold, setLowStockThreshold] = useState("5");
 
@@ -183,6 +191,7 @@ export function ProductForm({ productId }: { productId?: string }) {
         setStatus(product.status);
         setTrackInventory(product.trackInventory);
         setShowInStore(product.showInStore);
+        setTags(product.tags ?? []);
         setCollectionIds(product.collectionIds ?? []);
         setInventory(String(product.inventory));
         setLowStockThreshold(String(product.lowStockThreshold ?? 5));
@@ -355,13 +364,12 @@ export function ProductForm({ productId }: { productId?: string }) {
         status,
         trackInventory,
         showInStore,
+        tags,
         ...(collections ? { collectionIds } : {}),
         ...(editing
           ? {}
           : { inventory: hasVariants ? 0 : Number(inventory) || 0 }),
-        lowStockThreshold: hasVariants
-          ? undefined
-          : Number(lowStockThreshold) || 5,
+        lowStockThreshold: hasVariants ? undefined : thresholdOf(lowStockThreshold),
         hasVariants,
         variantOptions: hasVariants ? apiOptions : null,
       };
@@ -389,7 +397,7 @@ export function ProductForm({ productId }: { productId?: string }) {
               costPrice: row.cost.trim() === "" ? null : Math.max(0, Math.round(Number(row.cost) || 0)),
               sku: row.sku.trim(),
               inventory: Number(row.inventory) || 0,
-              lowStockThreshold: Number(row.lowStockThreshold) || 5,
+              lowStockThreshold: thresholdOf(row.lowStockThreshold),
               active: row.active,
               imageId: row.imageId ?? null,
             };
@@ -412,7 +420,7 @@ export function ProductForm({ productId }: { productId?: string }) {
         await saveImages(savedId);
         failedStep = null;
         notify.flashSuccess(t(editing ? "form.success_edit" : "form.success_add"));
-        window.location.assign("/products");
+        window.location.assign(`/products/${encodeURIComponent(savedId)}`);
         return;
       } catch (cause) {
         const detail = productErrorMessage(cause, t);
@@ -487,6 +495,7 @@ export function ProductForm({ productId }: { productId?: string }) {
           busy={busy}
         />
         {collections && <ProductCollectionsCard collections={collections} selected={collectionIds} onChange={setCollectionIds} busy={busy} />}
+        <ProductTagsCard tags={tags} onChange={setTags} busy={busy} />
         </>
       }
     >

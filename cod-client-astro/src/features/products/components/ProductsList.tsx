@@ -38,6 +38,7 @@ import type {
   ProductStatus,
 } from "@/features/products/types";
 import { ProductDesktopRow, ProductMobileCard } from "@/features/products/components/ProductRow";
+import { DuplicateProductDialog } from "@/features/products/components/DuplicateProductDialog";
 
 const EMPTY_FILTERS: ProductFilters = {
   query: "",
@@ -89,6 +90,7 @@ export function ProductsList() {
   const [sortKey, setSortKey] = useState<ProductSortKey>("createdAt");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(1);
+  const [duplicating, setDuplicating] = useState<Product | null>(null);
   const deferredFilters = useDeferredValue(filters);
 
   async function load() {
@@ -169,6 +171,7 @@ export function ProductsList() {
     categoryMap,
     canManage,
     onDelete,
+    onDuplicate: setDuplicating,
   };
 
   return (
@@ -324,6 +327,7 @@ export function ProductsList() {
           </>
         )}
       </Card>
+      {duplicating && <DuplicateProductDialog product={duplicating} onClose={() => setDuplicating(null)} />}
     </div>
   );
 }

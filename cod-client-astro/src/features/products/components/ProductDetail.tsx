@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import {
+  Copy,
   History,
   Layers,
   Package,
   Pencil,
+  PiggyBank,
   Trash2,
   TrendingUp,
   X,
@@ -14,7 +16,6 @@ import {
 } from "@/features/auth/components/RequireAuth";
 import {
   Button,
-  IconButton,
   LinkButton,
   Alert,
   PageHeader,
@@ -24,6 +25,7 @@ import {
 import { useLocale, useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
 import { useRemoveProduct } from "@/features/products/components/useRemoveProduct";
+import { DuplicateProductDialog } from "@/features/products/components/DuplicateProductDialog";
 import { SCOPES } from "../../../../../cod-shared/rbac/scopes";
 import {
   getProduct,
@@ -44,6 +46,9 @@ import { ProductVariantsTableCard } from "@/features/products/components/Product
 import { ProductMobileActionBar } from "@/features/products/components/ProductMobileActionBar";
 import { ProductImagesCard } from "@/features/products/components/ProductImagesCard";
 import { TranslationsCard } from "@/features/translations/components/TranslationsCard";
+import { ProductPicture } from "./ProductPicture";
+import { ProductAboutCard } from "./ProductAboutCard";
+import { listCollections } from "@/features/collections/api";
 
 function Loading() {
   return (
@@ -75,24 +80,28 @@ export function ProductDetail({ productId }: { productId: string }) {
   });
   const [product, setProduct] = useState<Product | null>(null);
   const [categories, setCategories] = useState<ProductCategory[]>([]);
+  const [collections, setCollections] = useState<{ id: string; title: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<{
     open: boolean;
     variantId?: string;
     variantLabel?: string | null;
   }>({ open: false });
+  const [duplicating, setDuplicating] = useState(false);
 
   const canManage = canScope(identity, SCOPES.PRODUCTS_MANAGE);
 
   async function load() {
     setError(null);
     try {
-      const [nextProduct, nextCategories] = await Promise.all([
+      const [nextProduct, nextCategories, nextCollections] = await Promise.all([
         getProduct(productId),
         listProductGroups().catch(() => []),
+        listCollections().catch(() => []),
       ]);
       setProduct(nextProduct);
       setCategories(nextCategories);
+      setCollections(nextCollections.map((collection) => ({ id: collection.id, title: collection.title })));
     } catch (cause) {
       setError(productErrorMessage(cause, t));
     }
@@ -120,6 +129,9 @@ export function ProductDetail({ productId }: { productId: string }) {
 
   const category = categories.find((item) => item.id === product.categoryId);
   const totalInventory = product.totalInventory ?? product.inventory ?? 0;
+  const cover = product.primaryImage?.url ?? product.images?.[0]?.url ?? null;
+  const margin = product.costPrice == null ? null : product.price - product.costPrice;
+  const lowStock = product.trackInventory && totalInventory > 0 && totalInventory <= (product.lowStockThreshold ?? 0);
 
   async function removeProduct(productToDelete: Product) {
     if (!(await remove(productToDelete))) return;
@@ -134,8 +146,8 @@ export function ProductDetail({ productId }: { productId: string }) {
         subtitle={[product.sku, category?.name].filter(Boolean).join(" · ") || product.handle}
         media={
           <span className="grid size-12 place-items-center overflow-hidden rounded-lg bg-muted shadow-card">
-            {product.primaryImage ? (
-              <img src={product.primaryImage.url} alt="" className="size-full object-cover" />
+            {cover ? (
+              <ProductPicture src={cover} />
             ) : (
               <Package size={20} aria-hidden="true" className="text-muted-foreground" />
             )}
@@ -150,25 +162,28 @@ export function ProductDetail({ productId }: { productId: string }) {
         backHref="/products"
         backLabel={t("page_title")}
         actions={
-          canManage ? (
-            <div className="hidden gap-2 lg:flex">
-              <LinkButton
-                href={`/products/${encodeURIComponent(product.id)}/edit`}
-                variant="secondary"
-              >
-                <Pencil size={16} />
-                {t("actions.edit")}
-              </LinkButton>
-              <Button
-                type="button"
-                variant="dangerOutline"
-                onClick={() => void removeProduct(product)}
-              >
-                <Trash2 size={16} />
-                {t("actions.delete")}
-              </Button>
-            </div>
-          ) : undefined
+          <div className="hidden gap-2 lg:flex">
+            <Button type="button" variant="ghost" onClick={() => setHistory({ open: true })}>
+              <History size={16} />
+              {t("actions.stock_history")}
+            </Button>
+            {canManage && (
+              <>
+                <LinkButton href={`/products/${encodeURIComponent(product.id)}/edit`} variant="secondary">
+                  <Pencil size={16} />
+                  {t("actions.edit")}
+                </LinkButton>
+                <Button type="button" variant="secondary" onClick={() => setDuplicating(true)}>
+                  <Copy size={16} />
+                  {t("actions.duplicate")}
+                </Button>
+                <Button type="button" variant="dangerOutline" onClick={() => void removeProduct(product)}>
+                  <Trash2 size={16} />
+                  {t("actions.delete")}
+                </Button>
+              </>
+            )}
+          </div>
         }
       />
       {error && (
@@ -184,35 +199,54 @@ export function ProductDetail({ productId }: { productId: string }) {
         </Alert>
       )}
       {needsSku(product) && <Alert tone="warning">{t("detail_no_sku")}</Alert>}
-      <div className="flex items-start gap-2">
-      <StatGroup columns={3} compact className="flex-1">
+      <StatGroup columns={4}>
         <StatCard
           label={t("table.price")}
           value={formatMoneyValue(product.price, locale)}
           icon={<TrendingUp size={20} />}
+          hint={
+            product.compareAtPrice && product.compareAtPrice > product.price ? (
+              <span>
+                {t("detail.was")} <s>{formatMoneyValue(product.compareAtPrice, locale)}</s>
+              </span>
+            ) : undefined
+          }
+        />
+        <StatCard
+          label={t("form.margin_label")}
+          value={margin === null ? "—" : formatMoneyValue(margin, locale)}
+          icon={<PiggyBank size={20} />}
+          tone={margin !== null && margin < 0 ? "critical" : "neutral"}
+          hint={
+            product.costPrice == null
+              ? t("detail.no_cost")
+              : t("detail.cost", { amount: formatMoneyValue(product.costPrice, locale), rate: product.price > 0 ? Math.round((margin! / product.price) * 100) : 0 })
+          }
+        />
+        <StatCard
+          label={t("stock.in_stock")}
+          value={product.trackInventory ? totalInventory : "—"}
+          icon={<Package size={20} />}
+          tone={!product.trackInventory ? "neutral" : totalInventory === 0 ? "critical" : lowStock ? "warning" : "neutral"}
+          hint={
+            !product.trackInventory
+              ? t("detail.not_tracked")
+              : totalInventory === 0
+                ? t("detail.out_of_stock")
+                : lowStock
+                  ? t("status.low_stock")
+                  : t("detail.low_alert", { count: product.lowStockThreshold ?? 0 })
+          }
         />
         <StatCard
           label={t("table.variants")}
           value={product.variantsCount ?? product.variants?.length ?? 0}
           icon={<Layers size={20} />}
-        />
-        <StatCard
-          label={t("stock.in_stock")}
-          value={totalInventory}
-          icon={<Package size={20} />}
+          hint={(product.variantOptions ?? []).map((option) => option.name).join(" · ") || t("detail.no_options")}
         />
       </StatGroup>
-        <div className="hidden items-center justify-end gap-2 lg:flex">
-          <IconButton
-            type="button"
-            aria-label={t("actions.stock_history")}
-            title={t("actions.stock_history")}
-            onClick={() => setHistory({ open: true })}
-          >
-            <History size={15} />
-          </IconButton>
-        </div>
-      </div>
+
+      <ProductAboutCard product={product} category={category?.name ?? null} collections={collections.filter((collection) => product.collectionIds?.includes(collection.id))} />
 
       <ProductVariantsTableCard
         productId={product.id}
@@ -242,7 +276,9 @@ export function ProductDetail({ productId }: { productId: string }) {
         canManage={canManage}
         onHistory={() => setHistory({ open: true })}
         onDelete={() => void removeProduct(product)}
+        onDuplicate={() => setDuplicating(true)}
       />
+      {duplicating && <DuplicateProductDialog product={product} onClose={() => setDuplicating(false)} />}
 
       <StockHistoryDrawer
         productId={product.id}

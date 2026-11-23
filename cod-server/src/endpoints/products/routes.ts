@@ -12,6 +12,7 @@ import {
   createProductSchema,
   updateProductSchema,
   updateStatusSchema,
+  duplicateProductSchema,
   productFiltersSchema,
 } from "./validation";
 import { createVariantSchema, updateVariantSchema } from "../variants/validation";
@@ -213,6 +214,27 @@ const updateProductStatusRoute = defineRoute({
   handler: h.updateProductStatus,
 });
 
+const duplicateProductRoute = defineRoute({
+  method: "post",
+  path: "/{id}/duplicate",
+  auth: { scope: SCOPES.PRODUCTS_MANAGE },
+  tags: ["Products"],
+  summary: "Duplicate product as a draft",
+  description:
+    "Copies a product — description, prices and costs, options and variants, images, category, tags, shipping profile, SEO, collections and translations — as a new `DRAFT` that is not published. The copy's stock is 0 on the product and every variant, so the same units are never counted twice. Its handle and SKUs are the original's with `-copy` / `-COPY` (then `-copy-2`, `-COPY-2`, …), the first suffix no product or variant holds. Its images are new rows showing the same files. Reviews, offers, coupons, landing pages, orders and stock history are not copied. `name` sets the copy's name; left out, it is the original's with \" (copy)\". Returns the copy.",
+  operationId: "duplicateProduct",
+  params: idParams,
+  body: duplicateProductSchema,
+  responses: {
+    201: {
+      description: "The copy, as a draft",
+      content: jsonContent(SuccessResponseSchema(ProductDetailSchema)),
+    },
+    404: { description: "Product not found" },
+  },
+  handler: h.duplicateProduct,
+});
+
 // ─── /{id} param routes ────────────────────────────────────────────────────────
 
 const getProductRoute = defineRoute({
@@ -400,6 +422,7 @@ router.openapi(attachProductImageRoute.route, attachProductImageRoute.handler);
 router.openapi(reorderProductImagesRoute.route, reorderProductImagesRoute.handler);
 router.openapi(removeProductImageRoute.route, removeProductImageRoute.handler);
 router.openapi(updateProductStatusRoute.route, updateProductStatusRoute.handler);
+router.openapi(duplicateProductRoute.route, duplicateProductRoute.handler);
 
 router.openapi(getProductRoute.route, getProductRoute.handler);
 router.openapi(updateProductRoute.route, updateProductRoute.handler);
