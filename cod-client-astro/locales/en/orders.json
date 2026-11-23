@@ -646,7 +646,9 @@
     "error_variant_required": "Choose a variant for each product sold by variant.",
     "error_unavailable": "A product or variant is no longer available.",
     "error_no_lines": "The order needs at least one product.",
-    "error_fee": "Enter a delivery fee of 0 or more."
+    "error_fee": "Enter a delivery fee in whole dinars, 0 or more.",
+    "search_product": "Search by name or SKU",
+    "no_product_found": "No active product matches"
   },
   "meta_purchase": {
     "title": "Meta",

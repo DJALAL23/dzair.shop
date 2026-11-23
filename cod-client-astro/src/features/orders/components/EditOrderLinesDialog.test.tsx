@@ -6,7 +6,8 @@ import type { LinesQuote } from "@/features/orders/api";
 import type { OrderDetail, OrderProduct, Product } from "@/features/orders/types";
 
 const api = vi.hoisted(() => ({
-  listProducts: vi.fn(),
+  productsByIds: vi.fn(),
+  searchProducts: vi.fn(),
   quoteOrderLines: vi.fn(),
   editOrderLines: vi.fn(),
   setLineReturn: vi.fn(),
@@ -66,7 +67,8 @@ function quoteFor(quantity: number, over: Partial<LinesQuote> = {}): LinesQuote 
 beforeEach(() => {
   vi.useFakeTimers();
   window.localStorage.setItem("locale", "en");
-  api.listProducts.mockResolvedValue(products);
+  api.productsByIds.mockResolvedValue(products);
+  api.searchProducts.mockResolvedValue(products);
   api.quoteOrderLines.mockImplementation(async (_id: string, body: { lines: Array<{ quantity: number }>; deliveryFee?: number }) => ({
     ...quoteFor(body.lines[0]!.quantity),
     deliveryFee: body.deliveryFee ?? 400,
@@ -138,6 +140,59 @@ describe("editing an order's products", () => {
     await settle();
     expect(document.body.textContent).toContain("Not enough stock: 0 in stock");
     expect(button("Save products").disabled).toBe(true);
+  });
+
+  it("loads the order's own products by id, and finds a product to add by searching the catalog", async () => {
+    await open();
+    expect(api.productsByIds).toHaveBeenCalledWith(["p1"]);
+    const search = document.body.querySelector<HTMLInputElement>('input[role="combobox"][aria-label="Select product"]');
+    expect(search).not.toBeNull();
+    await act(async () => search!.focus());
+    await settle();
+    expect(api.searchProducts).toHaveBeenCalled();
+  });
+
+  it("while a change waits for its price, shows no stale price and cannot be saved", async () => {
+    await open();
+    act(() => button("One more").click());
+    expect(button("Save products").disabled).toBe(true);
+    expect(document.body.textContent).not.toContain("4,400");
+    await settle();
+    expect(button("Save products").disabled).toBe(false);
+  });
+
+  it("a quantity typed in the box is quoted; the box can be emptied while typing without losing the line", async () => {
+    await open();
+    const box = document.body.querySelector<HTMLInputElement>('input[aria-label="Quantity of Robe"]')!;
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    const type = (text: string) =>
+      act(() => {
+        setValue.call(box, text);
+        box.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    type("");
+    expect(box.value).toBe("");
+    type("3");
+    await settle();
+    expect(api.quoteOrderLines).toHaveBeenLastCalledWith("o1", { lines: [{ id: "l1", variantId: null, quantity: 3 }], deliveryFee: 400 });
+    type("0");
+    await settle();
+    expect(api.quoteOrderLines).toHaveBeenLastCalledWith("o1", { lines: [{ id: "l1", variantId: null, quantity: 3 }], deliveryFee: 400 });
+    act(() => box.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+    expect(box.value).toBe("3");
+  });
+
+  it("a delivery fee in fractions of a dinar is not quoted", async () => {
+    await open();
+    const fee = [...document.body.querySelectorAll<HTMLInputElement>('input[type="number"]')].find((input) => input.value === "400")!;
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    act(() => {
+      setValue.call(fee, "400.5");
+      fee.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await settle();
+    expect(api.quoteOrderLines).not.toHaveBeenCalledWith("o1", expect.objectContaining({ deliveryFee: 400.5 }));
+    expect(document.body.textContent).toContain("whole dinars");
   });
 
   it("an order that changed meanwhile is refused in the merchant's words", async () => {

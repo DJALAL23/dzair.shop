@@ -55,7 +55,7 @@ export interface LinesQuote extends LinesPlan {
 export type LinesQuoting = { ok: true; quote: LinesQuote } | { ok: false; reason: LinesEditClosed } | { ok: false; reason: "refused"; refusal: LinesRefusal };
 
 export type LinesEdit =
-  | { ok: true; changed: boolean }
+  | { ok: true; changed: boolean; changedFields: OrderField[] }
   | { ok: false; reason: LinesEditClosed | "changed" }
   | { ok: false; reason: "refused"; refusal: LinesRefusal }
   | { ok: false; reason: "insufficient_stock"; shortfalls: StockChange[] };
@@ -212,7 +212,7 @@ async function attemptEdit(db: AppDb, orderId: string, input: LinesEditInput, au
   if (result.shortfalls.length > 0) return { ok: false, reason: "insufficient_stock", shortfalls: result.shortfalls };
 
   const feeChanged = deliveryFee !== order.deliveryFee;
-  if (!result.changed && !feeChanged) return { ok: true, changed: false };
+  if (!result.changed && !feeChanged) return { ok: true, changed: false, changedFields: [] };
 
   const revision = crypto.randomUUID();
   const claimed = sql`exists (select 1 from ${orders} where ${orders.id} = ${orderId} and ${orders.revision} = ${revision})`;
@@ -313,7 +313,7 @@ async function attemptEdit(db: AppDb, orderId: string, input: LinesEditInput, au
     if (isStockShortfall(error)) return "stock_raced";
     throw error;
   }
-  if (((results[0] as { meta?: { changes?: number } }).meta?.changes ?? 0) > 0) return { ok: true, changed: true };
+  if (((results[0] as { meta?: { changes?: number } }).meta?.changes ?? 0) > 0) return { ok: true, changed: true, changedFields };
   const after = await loadOrder(db, orderId);
   return { ok: false, reason: "closed" in after ? after.closed! : "changed" };
 }

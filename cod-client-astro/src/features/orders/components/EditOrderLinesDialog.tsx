@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Gift, Minus, Package, Plus, Trash2 } from "lucide-react";
-import { Alert, Button, Dialog, Field, Input, Select } from "@/components/ui";
+import { Alert, Button, Dialog, Field, Input, SearchPicker, Select, type PickerOption } from "@/components/ui";
 import { useT } from "@/i18n/react";
 import { notify } from "@/lib/notify";
-import { editOrderLines, listProducts, quoteOrderLines, type LinesQuote } from "@/features/orders/api";
+import { editOrderLines, productsByIds, quoteOrderLines, searchProducts, type LineEditRequest, type LinesQuote } from "@/features/orders/api";
 import { formatMoney } from "@/features/orders/model";
 import { addToDraft, draftOf, linesEditError, linesRequest, removeFromDraft, setQuantity, swapVariant, type DraftLine } from "@/features/orders/line-draft";
 import type { OrderDetail, Product } from "@/features/orders/types";
 import type { Locale } from "@/i18n/config";
+import { MAX_LINE_UNITS } from "../../../../../cod-shared/orders/line-edit";
 
 const variantName = (variations: Record<string, string>) => Object.values(variations).join(" / ");
 
@@ -32,28 +33,43 @@ export function EditOrderLinesDialog({
   const common = useT("common");
   const [draft, setDraft] = useState<DraftLine[]>(() => draftOf(order.products));
   const [fee, setFee] = useState(String(order.deliveryFee));
-  const [products, setProducts] = useState<Product[]>([]);
-  const [quote, setQuote] = useState<LinesQuote | null>(null);
+  const [catalog, setCatalog] = useState<ReadonlyMap<string, Product>>(new Map());
+  const [quoted, setQuoted] = useState<{ quote: LinesQuote; request: LineEditRequest[]; fee: number } | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [quoting, setQuoting] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [adding, setAdding] = useState({ productId: "", variantId: "", quantity: 1 });
+  const [adding, setAdding] = useState<{ product: PickerOption | null; variantId: string; quantity: number }>({ product: null, variantId: "", quantity: 1 });
   const ticket = useRef(0);
   const nextKey = useRef(0);
 
+  const remember = (found: readonly Product[]) =>
+    setCatalog((current) => {
+      const next = new Map(current);
+      for (const product of found) next.set(product.id, product);
+      return next;
+    });
+
   useEffect(() => {
-    listProducts().then(setProducts).catch(() => setProducts([]));
-  }, []);
+    const ids = order.products.flatMap((line) => (line.productId && !line.reward ? [line.productId] : []));
+    if (ids.length > 0) void productsByIds(ids).then(remember);
+  }, [order.id]);
+
+  async function findProducts(query: string): Promise<PickerOption[]> {
+    const found = await searchProducts(query);
+    remember(found);
+    return found.map((product) => ({ id: product.id, label: product.name, detail: money(product.price) }));
+  }
 
   const feeValue = fee.trim() === "" ? NaN : Number(fee);
-  const feeValid = Number.isFinite(feeValue) && feeValue >= 0;
+  const feeValid = Number.isInteger(feeValue) && feeValue >= 0;
   const feeChanged = feeValid && feeValue !== order.deliveryFee;
   const request = useMemo(() => linesRequest(draft), [draft]);
 
   useEffect(() => {
     const mine = ++ticket.current;
     if (draft.length === 0 || !feeValid) {
-      setQuote(null);
+      setQuoted(null);
+      setQuoting(false);
       setQuoteError(draft.length === 0 ? t("lines_edit.error_no_lines") : null);
       return;
     }
@@ -62,12 +78,12 @@ export function EditOrderLinesDialog({
       quoteOrderLines(order.id, { lines: request, deliveryFee: feeValue })
         .then((next) => {
           if (mine !== ticket.current) return;
-          setQuote(next);
+          setQuoted({ quote: next, request, fee: feeValue });
           setQuoteError(null);
         })
         .catch((cause) => {
           if (mine !== ticket.current) return;
-          setQuote(null);
+          setQuoted(null);
           setQuoteError(linesEditError(cause, t));
         })
         .finally(() => mine === ticket.current && setQuoting(false));
@@ -75,8 +91,10 @@ export function EditOrderLinesDialog({
     return () => clearTimeout(timer);
   }, [request, feeValue, feeValid]);
 
-  const productOf = (id: string | null) => products.find((product) => product.id === id);
-  const addingProduct = productOf(adding.productId);
+  const quote = quoted && quoted.request === request && quoted.fee === feeValue ? quoted.quote : null;
+  const lastQuote = quoted?.quote ?? null;
+  const productOf = (id: string | null) => (id ? catalog.get(id) : undefined);
+  const addingProduct = productOf(adding.product?.id ?? null);
   const addingVariants = addingProduct?.variants.filter((variant) => variant.active) ?? [];
   const canAdd = !!addingProduct && (addingVariants.length === 0 || addingVariants.some((variant) => variant.id === adding.variantId)) && adding.quantity >= 1;
   const storeFee = quote?.deliveryQuote?.available ? quote.deliveryQuote.fee : null;
@@ -93,7 +111,7 @@ export function EditOrderLinesDialog({
         `new-${nextKey.current++}`,
       ),
     );
-    setAdding({ productId: "", variantId: "", quantity: 1 });
+    setAdding({ product: null, variantId: "", quantity: 1 });
   }
 
   async function save() {
@@ -197,14 +215,10 @@ export function EditOrderLinesDialog({
                       <Button type="button" size="sm" variant="ghost" className="size-8 px-0" aria-label={t("lines_edit.less")} disabled={line.quantity <= 1} onClick={() => setDraft((current) => setQuantity(current, line.key, line.quantity - 1))}>
                         <Minus size={14} />
                       </Button>
-                      <Input
-                        type="number"
-                        min="1"
-                        inputMode="numeric"
-                        aria-label={t("lines_edit.quantity", { product: line.productName })}
-                        value={line.quantity}
-                        onChange={(event) => setDraft((current) => setQuantity(current, line.key, Number(event.currentTarget.value)))}
-                        className="h-8 text-center"
+                      <QuantityInput
+                        quantity={line.quantity}
+                        label={t("lines_edit.quantity", { product: line.productName })}
+                        onChange={(quantity) => setDraft((current) => setQuantity(current, line.key, quantity))}
                       />
                       <Button type="button" size="sm" variant="ghost" className="size-8 px-0" aria-label={t("lines_edit.more")} onClick={() => setDraft((current) => setQuantity(current, line.key, line.quantity + 1))}>
                         <Plus size={14} />
@@ -219,10 +233,10 @@ export function EditOrderLinesDialog({
           })}
         </ul>
 
-        {quote && quote.removed.length > 0 && (
+        {lastQuote && lastQuote.removed.length > 0 && (
           <div className="space-y-1 text-xs text-muted-foreground">
             <p className="font-semibold">{t("lines_edit.removed_title")}</p>
-            {quote.removed.map((line) => (
+            {lastQuote.removed.map((line) => (
               <p key={line.id} className="line-through">
                 {line.quantity} × {line.productName}
                 {line.variantLabel ? ` · ${line.variantLabel}` : ""}
@@ -234,14 +248,15 @@ export function EditOrderLinesDialog({
         <section className="space-y-3 rounded-md border border-border p-3">
           <h3 className="text-sm font-semibold">{t("lines_edit.add_title")}</h3>
           <Field label={t("form.select_product")}>
-            <Select value={adding.productId} onChange={(event) => setAdding({ productId: event.currentTarget.value, variantId: "", quantity: adding.quantity })}>
-              <option value="">{t("form.select_product")}</option>
-              {products.map((product) => (
-                <option key={product.id} value={product.id}>
-                  {product.name} · {money(product.price)}
-                </option>
-              ))}
-            </Select>
+            <SearchPicker
+              key={nextKey.current}
+              value={adding.product}
+              onChange={(product) => setAdding({ product, variantId: "", quantity: adding.quantity })}
+              search={findProducts}
+              placeholder={t("lines_edit.search_product")}
+              emptyLabel={t("lines_edit.no_product_found")}
+              aria-label={t("form.select_product")}
+            />
           </Field>
           {addingVariants.length > 0 && (
             <Field label={t("form.select_variation")}>
@@ -286,18 +301,43 @@ export function EditOrderLinesDialog({
           </Alert>
         )}
 
-        {quote && (
-          <dl className="space-y-2 border-t border-border pt-4 text-sm" aria-busy={quoting}>
-            <Total label={t("detail.subtotal")} before={quote.before.price + quote.before.couponDiscount} after={quote.price + quote.couponDiscount} money={money} />
-            {(quote.couponDiscount > 0 || quote.before.couponDiscount > 0) && (
-              <Total label={t("lines_edit.coupon")} before={-quote.before.couponDiscount} after={-quote.couponDiscount} money={money} />
+        {lastQuote && (
+          <dl className={`space-y-2 border-t border-border pt-4 text-sm transition-opacity ${quote ? "" : "opacity-50"}`} aria-busy={!quote}>
+            <Total label={t("detail.subtotal")} before={lastQuote.before.price + lastQuote.before.couponDiscount} after={lastQuote.price + lastQuote.couponDiscount} money={money} />
+            {(lastQuote.couponDiscount > 0 || lastQuote.before.couponDiscount > 0) && (
+              <Total label={t("lines_edit.coupon")} before={-lastQuote.before.couponDiscount} after={-lastQuote.couponDiscount} money={money} />
             )}
-            <Total label={t("detail.delivery_fee")} before={quote.before.deliveryFee} after={quote.deliveryFee} money={money} />
-            <Total label={t("detail.total_price")} before={quote.before.total} after={quote.total} money={money} strong />
+            <Total label={t("detail.delivery_fee")} before={lastQuote.before.deliveryFee} after={lastQuote.deliveryFee} money={money} />
+            <Total label={t("detail.total_price")} before={lastQuote.before.total} after={lastQuote.total} money={money} strong />
           </dl>
         )}
       </div>
     </Dialog>
+  );
+}
+
+/** A line's quantity, typed freely: a whole number of at least one takes effect; leaving the box empty or invalid puts the quantity back. */
+function QuantityInput({ quantity, label, onChange }: { quantity: number; label: string; onChange: (quantity: number) => void }) {
+  const [text, setText] = useState(String(quantity));
+  useEffect(() => setText(String(quantity)), [quantity]);
+  return (
+    <Input
+      type="number"
+      min="1"
+      max={MAX_LINE_UNITS}
+      step="1"
+      inputMode="numeric"
+      aria-label={label}
+      value={text}
+      onChange={(event) => {
+        const typed = event.currentTarget.value;
+        setText(typed);
+        const next = Number(typed);
+        if (typed.trim() !== "" && Number.isInteger(next) && next >= 1 && next <= MAX_LINE_UNITS) onChange(next);
+      }}
+      onBlur={() => setText(String(quantity))}
+      className="h-8 text-center"
+    />
   );
 }
 

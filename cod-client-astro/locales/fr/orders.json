@@ -673,7 +673,9 @@
     "error_variant_required": "Choisissez une variante pour chaque produit vendu par variante.",
     "error_unavailable": "Un produit ou une variante n'est plus disponible.",
     "error_no_lines": "La commande doit garder au moins un produit.",
-    "error_fee": "Saisissez des frais de livraison de 0 ou plus."
+    "error_fee": "Saisissez des frais de livraison en dinars entiers, 0 ou plus.",
+    "search_product": "Rechercher par nom ou SKU",
+    "no_product_found": "Aucun produit actif ne correspond"
   },
   "meta_purchase": {
     "title": "Meta",

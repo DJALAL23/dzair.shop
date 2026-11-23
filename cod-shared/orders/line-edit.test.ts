@@ -330,6 +330,20 @@ describe("a line added", () => {
     expect(refusalOf([sold], [keep(sold), { productId: "gone", quantity: 1 }], catalog({ products: [product("p")] }))).toEqual({ reason: "product_not_found", productId: "gone" });
   });
 
+  it("of a draft or archived product is refused: it is not for sale", () => {
+    const sold = line("l1");
+    for (const status of ["DRAFT", "ARCHIVED"]) {
+      const cat = catalog({ products: [product("p"), product("copy", { status })] });
+      expect(refusalOf([sold], [keep(sold), { productId: "copy", quantity: 1 }], cat)).toEqual({ reason: "product_not_found", productId: "copy" });
+    }
+  });
+
+  it("is refused for a draft product, but a line already sold of one still changes", () => {
+    const sold = line("l1");
+    const cat = catalog({ products: [product("p", { status: "DRAFT" })] });
+    expect(planned([sold], [keep(sold, { quantity: 2 })], cat).lines[0]).toMatchObject({ change: "changed", quantity: 2 });
+  });
+
   it("that is already a line is refused: one more unit is that line's quantity", () => {
     const sold = line("l1");
     expect(refusalOf([sold], [keep(sold), { productId: "p", quantity: 1 }], catalog({ products: [product("p")] }))).toEqual({ reason: "duplicate_line", productId: "p", variantId: null });

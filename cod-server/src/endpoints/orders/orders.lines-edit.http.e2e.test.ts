@@ -76,6 +76,20 @@ describe("PUT /orders/{id}/lines", () => {
     expect(logs.map((log) => [log.action, log.entityId, JSON.parse(log.metadata ?? "{}").fields])).toEqual([["order.updated", "o1", ["lines", "deliveryFee"]]]);
   });
 
+  it("that changes only the delivery fee logs only the delivery fee", async () => {
+    expect((await edit({ lines: [{ id: "l1", quantity: 1 }], deliveryFee: 600 })).status).toBe(200);
+    const logs = await d1.db.select().from(schema.activityLogs).all();
+    expect(logs.map((log) => JSON.parse(log.metadata ?? "{}").fields)).toEqual([["deliveryFee"]]);
+  });
+
+  it("refuses to add a draft product (404), writing nothing", async () => {
+    await d1.db.insert(schema.products).values({ id: "robe-copy", name: "Robe (copy)", handle: "robe-copy", sku: null, price: 2000, inventory: 10, hasVariants: false, lowStockThreshold: 1, status: "DRAFT", visibility: true, showInStore: true, trackInventory: true, createdAt: T, updatedAt: T });
+    const { status, json } = await edit({ lines: [{ id: "l1", quantity: 1 }, { productId: "robe-copy", quantity: 1 }] });
+    expect(status).toBe(404);
+    expect(json.code).toBe("PRODUCT_NOT_FOUND");
+    expect(await d1.db.select().from(schema.orderProducts).all()).toHaveLength(1);
+  });
+
   it("that changes nothing says so, and logs nothing", async () => {
     const { status, json } = await edit({ lines: [{ id: "l1", quantity: 1 }] });
     expect(status).toBe(200);
@@ -89,6 +103,7 @@ describe("PUT /orders/{id}/lines", () => {
     ["a fractional quantity", { lines: [{ id: "l1", quantity: 1.5 }] }],
     ["a line that is both one of the order's and a product to add", { lines: [{ id: "l1", productId: "sac", quantity: 1 }] }],
     ["a negative delivery fee", { lines: [{ id: "l1", quantity: 1 }], deliveryFee: -1 }],
+    ["a delivery fee in fractions of a dinar", { lines: [{ id: "l1", quantity: 1 }], deliveryFee: 400.5 }],
     ["a price from the wire", { lines: [{ productId: "sac", quantity: 1, pricePerUnit: 1 }] }],
   ])("refuses %s (400), writing nothing", async (_, body) => {
     expect((await edit(body)).status).toBe(400);

@@ -24,7 +24,8 @@
  *     decides, with the customer on the phone.
  *  5. A product and variant appear on one paid line at most: one more unit
  *     is the same line's quantity.
- *  6. An order keeps at least one paid line.
+ *  6. An order keeps at least one paid line. A product added is an active
+ *     one: a draft or archived product is not for sale.
  *  7. Stock moves by the difference only, per product and variant: what
  *     the order no longer takes goes back, what it takes more of comes out.
  */
@@ -164,7 +165,8 @@ function draftsOf(current: readonly OrderLineRow[], requested: readonly LineRequ
 
 function checkDraft(draft: Draft, catalog: EditCatalog): LinesRefusal | null {
   const productId = draft.productId!;
-  if (!catalog.products.has(productId)) return { reason: "product_not_found", productId };
+  const product = catalog.products.get(productId);
+  if (!product || (draft.existing === null && product.status !== "ACTIVE")) return { reason: "product_not_found", productId };
   if (draft.variantId === null) return catalog.variantRequired.has(productId) ? { reason: "variant_required", productId } : null;
   const variant = catalog.variants.get(draft.variantId);
   if (!variant || variant.productId !== productId || !variant.active) return { reason: "variant_not_found", productId, variantId: draft.variantId };

@@ -82,7 +82,7 @@ describe("an edit", () => {
       },
       staff("u1", "Amina"),
     );
-    expect(outcome).toEqual({ ok: true, changed: true });
+    expect(outcome).toEqual({ ok: true, changed: true, changedFields: ["lines"] });
 
     expect(await order()).toMatchObject({ price: 7500, deliveryFee: 400, codAmount: 7900, couponDiscount: 0, status: "confirmed" });
     expect((await order()).updatedAt).not.toBe(T);
@@ -116,7 +116,7 @@ describe("an edit", () => {
   });
 
   it("removes a line: it goes, its units back in stock, its price off the order", async () => {
-    expect(await editOrderLines(db(), "o1", { lines: [{ id: "l-robe", quantity: 1 }] }, SYSTEM)).toEqual({ ok: true, changed: true });
+    expect(await editOrderLines(db(), "o1", { lines: [{ id: "l-robe", quantity: 1 }] }, SYSTEM)).toEqual({ ok: true, changed: true, changedFields: ["lines"] });
     expect((await lines()).map((l) => l.id)).toEqual(["l-robe"]);
     expect(await order()).toMatchObject({ price: 2000, codAmount: 2400 });
     expect(await stock()).toMatchObject({ red: 7, robe: 10 });
@@ -131,12 +131,12 @@ describe("an edit", () => {
 
   it("adds a product whose variants are all inactive without a variant: it is sold as the product", async () => {
     await db().insert(schema.productVariants).values({ id: "off", productId: "sac", variations: "{}", price: 900, sku: "SAC-OFF", inventory: 0, isDefault: false, active: false, position: 0, createdAt: T, updatedAt: T });
-    expect(await editOrderLines(db(), "o1", { lines: [...asTheyAre(), { productId: "sac", quantity: 1 }] }, SYSTEM)).toEqual({ ok: true, changed: true });
+    expect(await editOrderLines(db(), "o1", { lines: [...asTheyAre(), { productId: "sac", quantity: 1 }] }, SYSTEM)).toEqual({ ok: true, changed: true, changedFields: ["lines"] });
   });
 
   it("that changes nothing writes nothing", async () => {
-    expect(await editOrderLines(db(), "o1", { lines: asTheyAre() }, SYSTEM)).toEqual({ ok: true, changed: false });
-    expect(await editOrderLines(db(), "o1", { lines: asTheyAre(), deliveryFee: 400 }, SYSTEM)).toEqual({ ok: true, changed: false });
+    expect(await editOrderLines(db(), "o1", { lines: asTheyAre() }, SYSTEM)).toEqual({ ok: true, changed: false, changedFields: [] });
+    expect(await editOrderLines(db(), "o1", { lines: asTheyAre(), deliveryFee: 400 }, SYSTEM)).toEqual({ ok: true, changed: false, changedFields: [] });
     expect((await order()).updatedAt).toBe(T);
     expect(await eventsOf(db(), "o1")).toEqual([]);
     expect(await movements()).toEqual([]);
@@ -146,11 +146,11 @@ describe("an edit", () => {
     await db().insert(schema.offers).values({ id: "ship", name: "Livraison offerte", discountType: "free_shipping", triggerProductId: "robe", triggerQuantity: 1, rewardQuantity: 0, status: "active", createdAt: T, updatedAt: T });
     await db().update(schema.orders).set({ deliveryFee: 0, codAmount: 7000, deliveryOfferId: "ship", deliveryOfferName: "Livraison offerte" }).where(eq(schema.orders.id, "o1"));
 
-    expect(await editOrderLines(db(), "o1", { lines: [...asTheyAre(), { productId: "sac", quantity: 1 }], deliveryFee: 0 }, SYSTEM)).toEqual({ ok: true, changed: true });
+    expect(await editOrderLines(db(), "o1", { lines: [...asTheyAre(), { productId: "sac", quantity: 1 }], deliveryFee: 0 }, SYSTEM)).toEqual({ ok: true, changed: true, changedFields: ["lines"] });
     expect(await order()).toMatchObject({ deliveryFee: 0, deliveryOfferId: "ship", deliveryOfferName: "Livraison offerte", codAmount: 7900 });
 
     const keep = (await lines()).map((l) => ({ id: l.id, quantity: l.quantity }));
-    expect(await editOrderLines(db(), "o1", { lines: keep, deliveryFee: 500 }, SYSTEM)).toEqual({ ok: true, changed: true });
+    expect(await editOrderLines(db(), "o1", { lines: keep, deliveryFee: 500 }, SYSTEM)).toEqual({ ok: true, changed: true, changedFields: ["deliveryFee"] });
     expect(await order()).toMatchObject({ deliveryFee: 500, deliveryOfferId: null, deliveryOfferName: null, codAmount: 8400 });
     const fields = (await eventsOf(db(), "o1")).map((e) => (e.type === "order.updated" ? e.data.changedFields : null));
     expect(fields).toEqual([["lines"], ["deliveryFee"]]);
@@ -212,7 +212,7 @@ describe("refused, and nothing written", () => {
     expect(await editOrderLines(db(), "o1", edit, SYSTEM, { updatedAt: "2026-11-19T00:00:00.000Z" })).toEqual({ ok: false, reason: "changed" });
     expect(await editOrderLines(db(), "o1", edit, SYSTEM, { updatedAt: T, total: 9000 })).toEqual({ ok: false, reason: "changed" });
     await nothingWritten();
-    expect(await editOrderLines(db(), "o1", edit, SYSTEM, { updatedAt: T, total: 9400 })).toEqual({ ok: true, changed: true });
+    expect(await editOrderLines(db(), "o1", edit, SYSTEM, { updatedAt: T, total: 9400 })).toEqual({ ok: true, changed: true, changedFields: ["lines"] });
   });
 });
 

@@ -754,7 +754,9 @@
     "error_variant_required": "اختر خياراً لكل منتج يُباع بالخيارات.",
     "error_unavailable": "منتج أو خيار لم يعد متوفراً.",
     "error_no_lines": "يجب أن يبقى في الطلب منتج واحد على الأقل.",
-    "error_fee": "أدخل سعر توصيل يساوي 0 أو أكثر."
+    "error_fee": "أدخل رسوم توصيل بالدينار دون كسور، 0 أو أكثر.",
+    "search_product": "ابحث بالاسم أو رمز SKU",
+    "no_product_found": "لا يوجد منتج نشط مطابق"
   },
   "meta_purchase": {
     "title": "Meta",

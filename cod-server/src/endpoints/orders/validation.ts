@@ -136,7 +136,7 @@ export const orderLinesSchema = z.object({
     )
     .min(1)
     .max(MAX_ORDER_LINES),
-  deliveryFee: z.number().min(0).optional().describe("What delivery will cost the customer; left out, it stays what the order charges"),
+  deliveryFee: z.number().int().min(0).optional().describe("What delivery will cost the customer, in whole dinars; left out, it stays what the order charges"),
 });
 
 export const editOrderLinesSchema = orderLinesSchema.extend({

@@ -262,6 +262,25 @@ export async function listProducts() {
   return (await apiFetch<ListEnvelope<Product>>("/api/products?status=ACTIVE&limit=100&offset=0")).data;
 }
 
+/** Active products matching what the merchant typed (by name or SKU), a short list. */
+export async function searchProducts(search: string) {
+  const query = new URLSearchParams({ status: "ACTIVE", limit: "20", offset: "0" });
+  if (search) query.set("search", search);
+  return (await apiFetch<ListEnvelope<Product>>(`/api/products?${query}`)).data;
+}
+
+/** These products, each with its variants; a product that no longer exists is left out. */
+export async function productsByIds(ids: readonly string[]) {
+  const found = await Promise.all(
+    [...new Set(ids)].map((id) =>
+      apiFetch<DataEnvelope<Product>>(`/api/products/${encodeURIComponent(id)}`)
+        .then((response) => response.data)
+        .catch(() => null),
+    ),
+  );
+  return found.filter((product): product is Product => product !== null);
+}
+
 
 /** Why delivery is free on an order being entered. */
 export type FreeDelivery = { by: "threshold"; threshold: number } | { by: "offer"; offerId: string; offerName: string | null };

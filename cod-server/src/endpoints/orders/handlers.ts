@@ -334,7 +334,7 @@ export async function editLines(c: Context<AppContext>) {
   const order = await loadOrderDetail(db, orderId, { withCosts: hasPermission(c.get("user").scopes, SCOPES.FINANCE_READ) });
   if (!order) throw new NotFoundError("Order", orderId);
   if (outcome.changed) {
-    await logActivity(db, c.get("user"), ACTIONS.ORDER_UPDATED, { type: "order", id: orderId, label: order.orderNumber }, { fields: ["lines", ...(body.deliveryFee === undefined ? [] : ["deliveryFee"])] });
+    await logActivity(db, c.get("user"), ACTIONS.ORDER_UPDATED, { type: "order", id: orderId, label: order.orderNumber }, { fields: outcome.changedFields });
   }
   return c.json({ success: true, data: order, message: outcome.changed ? "Order lines updated" : "Nothing to change" }, 200);
 }
