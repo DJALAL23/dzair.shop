@@ -173,6 +173,14 @@ describe("editing translations", () => {
     expect(Object.keys(body.data.translations.fr)).toEqual(["name"]);
   });
 
+  it("an emptied editor's <p></p> is no translation: it is never stored, and it clears one", async () => {
+    const { body: first } = await translate("/api/products/p-1/translations", "fr", { name: "Téléphone", description: "<p></p>" });
+    expect(Object.keys(first.data.translations.fr)).toEqual(["name"]);
+    await translate("/api/products/p-1/translations", "fr", { description: "<p>D</p>" });
+    const { body } = await translate("/api/products/p-1/translations", "fr", { description: "<p><br></p>" });
+    expect(Object.keys(body.data.translations.fr)).toEqual(["name"]);
+  });
+
   it("flags a translation outdated once its source changes, and only that field", async () => {
     await translate("/api/products/p-1/translations", "fr", { name: "Téléphone", description: "<p>D</p>" });
     await harness.db.update(schema.products).set({ name: "هاتف جديد" }).where(eq(schema.products.id, "p-1"));

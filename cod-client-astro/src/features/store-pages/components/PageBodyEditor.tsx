@@ -59,7 +59,7 @@ export default function PageBodyEditor({
   );
 
   return (
-    <div className="overflow-hidden rounded-md border border-border/60 bg-card">
+    <div className="relative overflow-hidden rounded-md border border-border/60 bg-card">
       <SimpleEditor value={value} onChange={handleChange} disabled={disabled} busy={busy} />
       <div className="border-t border-border/60 px-3 py-1">
         <BodyLength value={value} />

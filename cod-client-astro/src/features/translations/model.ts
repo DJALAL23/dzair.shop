@@ -5,6 +5,7 @@
  */
 import { STORE_LOCALE_INFO } from "../../../../cod-shared/i18n/locales";
 import { OPTION_TEXT, TRANSLATABLE, type TranslatableField } from "../../../../cod-shared/i18n/translations";
+import { isBlankRichText } from "../../../../cod-shared/lib/rich-text";
 import type { StoreLocale, TranslatableResource, TranslationPatch, TranslationView } from "./types";
 
 /** The route that serves a resource's translations, from its own router. */
@@ -79,8 +80,10 @@ export function patchFor(
 ): TranslationPatch | null {
   const stored = view.translations[locale] ?? {};
   const values: Record<string, string | null> = {};
-  for (const { key } of translationFields(view, keys)) {
-    const next = (draft[key] ?? "").trim();
+  for (const { key, kind } of translationFields(view, keys)) {
+    const typed = (draft[key] ?? "").trim();
+    // An emptied editor still holds `<p></p>`: that is no translation.
+    const next = kind === "html" && isBlankRichText(typed) ? "" : typed;
     const current = stored[key]?.value ?? "";
     if (next === current.trim()) continue;
     // A field that differs from its stored value and is now empty had a

@@ -24,6 +24,16 @@ export interface SanitizeRichTextResult {
  */
 export const RICH_TEXT_MAX_CHARS = 100_000;
 
+/**
+ * Whether rich text says nothing: no words, no image, no rule. An emptied
+ * editor still holds `<p></p>`; stored, it would show a blank description
+ * where the default language's should.
+ */
+export function isBlankRichText(html: string): boolean {
+  if (/<(img|hr)\b/i.test(html)) return false;
+  return html.replace(/<[^>]*>/g, "").replace(/&nbsp;|&#160;|&#xa0;|\u00a0/gi, "").trim() === "";
+}
+
 export const RICH_TEXT_TAGS = {
   text: ["p", "br", "hr", "strong", "b", "em", "i", "u", "s", "strike", "sub", "sup", "code", "pre"],
   headings: ["h2", "h3", "h4", "h5", "h6"],

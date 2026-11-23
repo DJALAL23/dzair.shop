@@ -187,8 +187,11 @@ export function SimpleEditor({ value, onChange, disabled, busy }: SimpleEditorPr
     }),
     [],
   )
-  // Mount-time value only: after that the editor owns its document.
+  // The editor owns its document while the merchant types; a value from
+  // outside (another language's tab, a form reset) replaces it. What the
+  // editor last sent is remembered so its own echo never resets the cursor.
   const initialContent = React.useRef(value).current
+  const lastSent = React.useRef(value)
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -198,9 +201,17 @@ export function SimpleEditor({ value, onChange, disabled, busy }: SimpleEditorPr
     extensions,
     content: initialContent,
     onUpdate: ({ editor: current }) => {
-      onChange(current.getHTML())
+      const html = current.getHTML()
+      lastSent.current = html
+      onChange(html)
     },
   })
+
+  React.useEffect(() => {
+    if (!editor || value === lastSent.current) return
+    lastSent.current = value
+    editor.commands.setContent(value, { emitUpdate: false })
+  }, [editor, value])
 
   React.useEffect(() => {
     if (!isMobile && mobileView !== "main") {
