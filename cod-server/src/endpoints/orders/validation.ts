@@ -187,6 +187,11 @@ export const orderFiltersSchema = z.object({
     .transform(() => true)
     .optional()
     .describe("true: only open orders whose customer (same phone) placed another open order within 24 hours: a duplicate, or a second real order"),
+  metaHeldBack: z
+    .enum(["true"])
+    .transform(() => true)
+    .optional()
+    .describe("true: only repeat orders Meta was never sent a Purchase for (held back so Meta is not trained on duplicates)"),
   channel: z
     .string()
     .optional()

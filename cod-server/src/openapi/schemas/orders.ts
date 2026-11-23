@@ -217,6 +217,7 @@ export const OrderListItemSchema = OrderBaseSchema.extend({
   flagged: z.number().int().optional().openapi({
     description: "1 if Order Protection flagged this order, 0 otherwise. List responses only (GET /api/orders).",
   }),
+  metaHeldBack: z.boolean().optional().openapi({ description: "A repeat order Meta was never sent a Purchase for: held back so Meta is not trained on duplicates" }),
   samePhoneCount: z.number().int().optional().openapi({
     description: "For an open order, how many other open orders of the same customer (same phone) were placed within 24 hours of it: a duplicate, or a second real order; 0 for a cancelled order. List responses only.",
   }),
@@ -321,6 +322,17 @@ export const OrderDetailSchema = OrderBaseSchema.extend({
   needsAttention: z.boolean().optional().openapi({
     description: "The merchant must act on the delivery: the carrier flagged it, the handoff outcome is unknown, or the carrier cancelled it",
   }),
+  metaPurchase: z
+    .object({
+      state: z.enum(["sent", "failed", "held_back"]),
+      at: z.string().nullable(),
+      stage: z.string().nullable(),
+      error: z.string().nullable(),
+      repeatOf: z.object({ id: z.string(), orderNumber: z.string() }).nullable(),
+    })
+    .nullable()
+    .optional()
+    .openapi({ description: "What Meta was told about this order's purchase: sent, failed, or held back as a repeat; null when nothing was sent, tried or held back" }),
   samePhoneOrders: z
     .array(
       z.object({

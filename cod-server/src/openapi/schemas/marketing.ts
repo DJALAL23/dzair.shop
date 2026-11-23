@@ -85,6 +85,7 @@ export const AdsReportMetricsSchema = z
     video3sViews: z.number().int(),
     videoThruplays: z.number().int(),
     metaPurchases: z.number().int().openapi({ description: "Meta says: website purchases in its default attribution window" }),
+    metaPurchaseValueOwn: z.array(MoneySchema).openapi({ description: "Meta says: the value of its purchases, in the accounts' own currencies" }),
     metaLeads: z.number().int(),
     metaMessaging: z.number().int(),
     orders: z.number().int().openapi({ description: "Wocart measured: orders placed in the period and tied to the ad by its click" }),
@@ -95,6 +96,10 @@ export const AdsReportMetricsSchema = z
     returned: z.number().int(),
     deliveryCancelled: z.number().int(),
     inProgress: z.number().int(),
+    orderValue: z.number().openapi({ description: "DZD the orders were placed for: products net of coupons, plus delivery" }),
+    toConfirm: z.number().int().openapi({ description: "Of the open orders, those not confirmed yet and not handed to a carrier or driver" }),
+    repeats: z.number().int().openapi({ description: "Of the orders, those repeating the same customer's order of the same product placed within the 24 hours before, not cancelled" }),
+    sentToMeta: z.number().int().openapi({ description: "Of the orders, those Wocart's server reported to Meta as a purchase when they were placed" }),
     collected: z.number().openapi({ description: "DZD collected on delivered parcels" }),
     goodsCost: z.number().openapi({ description: "DZD: what the units kept cost, as frozen on the order lines" }),
     unknownCostUnits: z.number().int(),
@@ -117,6 +122,9 @@ export const AdsReportDerivedSchema = z
     hookRate: z.number().nullable(),
     holdRate: z.number().nullable(),
     clickToOrder: z.number().nullable(),
+    roas: z.number().nullable().openapi({ description: "Cash collected on delivered orders ÷ ad spend in dinars" }),
+    orderedRoas: z.number().nullable().openapi({ description: "What the orders were placed for ÷ ad spend: the ROAS if every order were delivered" }),
+    metaRoas: z.number().nullable().openapi({ description: "Meta's own: purchase value ÷ spend in the row's one currency; null across currencies" }),
   })
   .openapi("AdsReportDerived");
 
@@ -130,6 +138,7 @@ const CreativesPartSchema = z.object({
       name: z.string().nullable().openapi({ description: "A video's or image's name in the ad account's library" }),
       text: z.string().nullable().openapi({ description: "A headline's or primary text's words" }),
       thumbnailUrl: z.string().nullable(),
+      wholeAd: z.boolean().optional().openapi({ description: "An ad that shows one video Meta does not split: the row is the whole ad, its orders included" }),
       ads: z.number().int().openapi({ description: "The ads that showed it in the period" }),
       inAds: z
         .array(PartSchema.extend({ id: z.string(), name: z.string() }))
@@ -140,9 +149,12 @@ const CreativesPartSchema = z.object({
   totalDzd: z.number().openapi({ description: "All the spend, in dinars: Meta does not split every ad" }),
 });
 
+const ResultKindSchema = z.enum(["purchases", "leads", "messaging"]).nullable().openapi({ description: "What Meta counts as the result, from the ad set's optimisation event or the campaign's objective; null when unknown or mixed" });
+
 export const AdsReportRowSchema = z
   .object({
     level: z.enum(["campaign", "adset", "ad"]),
+    resultKind: ResultKindSchema.optional(),
     id: z.string(),
     name: z.string(),
     accountId: z.string().nullable(),
@@ -160,6 +172,7 @@ export const AdsReportRowSchema = z
 export const AdsReportSchema = z
   .object({
     period: z.object({ from: z.string(), to: z.string() }),
+    resultKind: ResultKindSchema,
     totals: PartSchema,
     campaigns: z.array(AdsReportRowSchema),
     adsets: z.array(AdsReportRowSchema),
@@ -167,6 +180,9 @@ export const AdsReportSchema = z
     ordersFromUnknownAds: PartSchema,
     spendWithoutOrders: PartSchema.extend({ ads: z.number().int(), adsWithoutTemplate: z.number().int() }),
     accounts: z.array(z.object({ accountId: z.string(), name: z.string(), currency: z.string(), timezoneName: z.string(), followed: z.boolean(), errorKind: z.string().nullable().optional(), recentSyncedAt: z.string().nullable().optional() })),
+    byAccount: z
+      .array(PartSchema.extend({ accountId: z.string(), name: z.string(), currency: z.string() }))
+      .openapi({ description: "Each followed ad account with spend or orders in the period: Meta's amount in its own currency (spendOwn), what it cost in dinars (spendDzd), and its ads' orders" }),
     products: z
       .array(
         z.object({
@@ -200,7 +216,8 @@ export const AdsReportSchema = z
         accountsWithErrors: z.number().int(),
         ordersFromUnfollowedAccounts: z.number().int().openapi({ description: "Orders in the period from ads of ad accounts no longer followed: left out of every number until the account is followed again" }),
         accountsAtMetaPrice: z.array(z.string()).openapi({ description: "Followed dinar ad accounts whose spend in the period is counted at face value: no Real Cost was set for those days" }),
-        repeatOrders: z.number().int().openapi({ description: "Open orders from ads that repeat the same customer's order of the same product placed within the 24 hours before: a duplicate, or a second real order, until the team calls. Meta was told of the first one only" }),
+        repeatOrders: z.number().int().openapi({ description: "Open orders from ads that repeat the same customer's order of the same product placed within the 24 hours before: a duplicate, or a second real order, until the team calls" }),
+        repeatOrdersSent: z.number().int().openapi({ description: "Of the repeat orders, those still reported to Meta as a purchase (placed before repeats were held back)" }),
       })
       .openapi({ description: "What keeps the numbers from being whole" }),
     wilayas: z

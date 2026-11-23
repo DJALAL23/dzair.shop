@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { clickRate, splitCoverage, spendShare, healthOf, lastSyncedAt, MATURE_SHARE, metaCharged, metaSays, perUnit, periodDays, rowsAt, spendParts, totalsOf, verdictOf, oneLine, readableName } from "./report-model";
+import { accountMoney, COLUMN_GROUPS, COLUMNS, groupOf, sortRows, sortValue, orderStages, resultPending, clickRate, splitCoverage, spendShare, healthOf, lastSyncedAt, MATURE_SHARE, metaCharged, metaSays, perUnit, periodDays, rowsAt, spendParts, totalsOf, verdictOf, oneLine, readableName } from "./report-model";
 import type { AdsReport, ReportMetrics, ReportPart, ReportRow } from "./types";
 
 const metrics = (over: Partial<ReportMetrics> = {}): ReportMetrics => ({
   spendDzd: 0, unratedSpend: [], spendOwn: [], impressions: 0, linkClicks: 0, landingPageViews: 0, videoPlays: 0, video3sViews: 0, videoThruplays: 0,
-  metaPurchases: 0, metaLeads: 0, metaMessaging: 0, orders: 0, confirmed: 0, cancelled: 0, shipped: 0, delivered: 0, returned: 0, deliveryCancelled: 0,
-  inProgress: 0, collected: 0, goodsCost: 0, unknownCostUnits: 0, deliveryCost: 0, estimatedDeliveryCost: 0, unknownDeliveryCost: 0, ...over,
+  metaPurchases: 0, metaPurchaseValueOwn: [], metaLeads: 0, metaMessaging: 0, orders: 0, confirmed: 0, cancelled: 0, shipped: 0, delivered: 0, returned: 0, deliveryCancelled: 0,
+  inProgress: 0, orderValue: 0, toConfirm: 0, repeats: 0, sentToMeta: 0, collected: 0, goodsCost: 0, unknownCostUnits: 0, deliveryCost: 0, estimatedDeliveryCost: 0, unknownDeliveryCost: 0, ...over,
 });
 const part = (m: Partial<ReportMetrics> = {}, maturity: number | null = 1): ReportPart => ({
   metrics: metrics(m),
-  derived: { spend: 0, contribution: 0, costPerOrder: null, costPerConfirmed: null, costPerDelivered: null, confirmationRate: null, deliveryRate: null, maturity, hookRate: null, holdRate: null, clickToOrder: null },
+  derived: { spend: 0, contribution: 0, costPerOrder: null, costPerConfirmed: null, costPerDelivered: null, confirmationRate: null, deliveryRate: null, maturity, hookRate: null, holdRate: null, clickToOrder: null, roas: null, orderedRoas: null, metaRoas: null },
 });
 const row = (level: ReportRow["level"], id: string, campaignId: string, adsetId: string | null): ReportRow => ({ level, id, name: id, accountId: "a", campaignId, adsetId, effectiveStatus: null, thumbnailUrl: null, carriesAdId: null, ...part() });
 const report = (over: Partial<AdsReport> = {}): AdsReport => ({
@@ -59,7 +59,7 @@ describe("healthOf", () => {
         totals: part({ unratedSpend: [{ currency: "USD", amount: 3 }], estimatedDeliveryCost: 600, unknownDeliveryCost: 2, unknownCostUnits: 1 }, 0.5),
         spendWithoutOrders: { ...part({ spendDzd: 2_000 }), ads: 3, adsWithoutTemplate: 1 },
         ordersFromUnknownAds: part({ orders: 4 }),
-        tracking: { activeAdsWithoutTemplate: { count: 2, names: ["Robe", "Sac"] }, adOrdersWithoutAdId: 5, accountsWithErrors: 1, ordersFromUnfollowedAccounts: 2, accountsAtMetaPrice: ["amina-dz"], repeatOrders: 1 },
+        tracking: { activeAdsWithoutTemplate: { count: 2, names: ["Robe", "Sac"] }, adOrdersWithoutAdId: 5, accountsWithErrors: 1, ordersFromUnfollowedAccounts: 2, accountsAtMetaPrice: ["amina-dz"], repeatOrders: 1, repeatOrdersSent: 1 },
       }),
     );
     expect(health.fix).toEqual([
@@ -74,7 +74,7 @@ describe("healthOf", () => {
       { kind: "unknown_ads", orders: 4 },
       { kind: "unfollowed_orders", orders: 2 },
       { kind: "at_meta_price", names: ["amina-dz"] },
-      { kind: "repeat_orders", orders: 1 },
+      { kind: "repeat_orders", orders: 1, sent: 1 },
       { kind: "estimated_delivery", amount: 600 },
       { kind: "unknown_delivery", parcels: 2 },
       { kind: "maturing", share: 0.5 },
@@ -124,6 +124,9 @@ describe("metaSays", () => {
     expect(metaSays({ metrics: { metaPurchases: 0, metaLeads: 9, metaMessaging: 1 } })).toEqual({ kind: "leads", count: 9 });
     expect(metaSays({ metrics: { metaPurchases: 0, metaLeads: 0, metaMessaging: 1 } })).toEqual({ kind: "messaging", count: 1 });
     expect(metaSays({ metrics: { metaPurchases: 0, metaLeads: 0, metaMessaging: 0 } })).toBeNull();
+    // A sales campaign's result is purchases, even none: a stray conversation is never its result.
+    expect(metaSays({ metrics: { metaPurchases: 0, metaLeads: 0, metaMessaging: 1 } }, "purchases")).toEqual({ kind: "purchases", count: 0 });
+    expect(metaSays({ metrics: { metaPurchases: 3, metaLeads: 9, metaMessaging: 1 } }, "leads")).toEqual({ kind: "leads", count: 9 });
   });
 });
 
@@ -194,5 +197,79 @@ describe("readableName and oneLine", () => {
 
   it("puts a text with line breaks on one line", () => {
     expect(oneLine("Le bain…  ❤️\n\nEntre les positions,\n✨ Bras doux ")).toBe("Le bain… ❤️ Entre les positions, ✨ Bras doux");
+  });
+});
+
+describe("accountMoney", () => {
+  it("sets what Meta charged in the account's currency beside what one unit really cost in dinars", () => {
+    expect(accountMoney({ spendOwn: [{ currency: "EUR", amount: 14.08 }], spendDzd: 3_942.4, unratedSpend: [] }, "EUR")).toEqual({ charged: 14.08, perUnit: 280, dinars: 3_942.4 });
+    const dzd = accountMoney({ spendOwn: [{ currency: "DZD", amount: 2_429.52 }], spendDzd: 4_550.98, unratedSpend: [] }, "DZD");
+    expect(dzd.perUnit).toBeCloseTo(1.8732, 4);
+  });
+
+  it("gives no rate nor dinars when part of the spend has none, and no rate before any spend", () => {
+    expect(accountMoney({ spendOwn: [{ currency: "USD", amount: 10 }], spendDzd: 0, unratedSpend: [{ currency: "USD", amount: 10 }] }, "USD")).toEqual({ charged: 10, perUnit: null, dinars: null });
+    expect(accountMoney({ spendOwn: [], spendDzd: 0, unratedSpend: [] }, "EUR")).toEqual({ charged: 0, perUnit: null, dinars: 0 });
+  });
+});
+
+describe("orderStages", () => {
+  it("puts every order in one stage, adding up to the orders", () => {
+    const m = metrics({ orders: 10, toConfirm: 3, inProgress: 5, shipped: 5, delivered: 2, returned: 1, deliveryCancelled: 1, cancelled: 1 });
+    expect(orderStages(m)).toEqual({ to_confirm: 3, to_ship: 1, in_delivery: 1, delivered: 2, returned: 1, cancelled: 2 });
+    expect(Object.values(orderStages(m)).reduce((a, b) => a + b, 0)).toBe(10);
+  });
+});
+
+describe("resultPending", () => {
+  it("waits while no parcel ended and orders are open, never for orders all cancelled", () => {
+    expect(resultPending(metrics({ inProgress: 3 }))).toBe(true);
+    expect(resultPending(metrics({ inProgress: 3, delivered: 1 }))).toBe(false);
+    expect(resultPending(metrics({ inProgress: 3, returned: 1 }))).toBe(false);
+    expect(resultPending(metrics({ inProgress: 0, cancelled: 4 }))).toBe(false);
+  });
+});
+
+describe("the money is never rounded before it is added", () => {
+  it("adds each day's exact dinars: 10.63 € and 3.45 € at 280 DA are 3,942.40 DA, not 2,976 + 966", () => {
+    const total = totalsOf([part({ spendDzd: 10.63 * 280 }), part({ spendDzd: 3.45 * 280 })]);
+    expect(total.derived.spend).toBe(3_942.4);
+    expect(totalsOf(Array.from({ length: 3 }, () => part({ spendDzd: 0.4 }))).derived.spend).toBe(1.2);
+  });
+});
+
+describe("columns", () => {
+  it("each column sits in one group, in the order the groups read", () => {
+    expect(COLUMNS).toEqual(Object.values(COLUMN_GROUPS).flat());
+    expect(groupOf("spend")).toBe("meta");
+    expect(groupOf("confirmed")).toBe("orders");
+    expect(groupOf("contribution")).toBe("money");
+    expect(groupOf("meta_results")).toBe("meta_count");
+  });
+});
+
+describe("sortRows", () => {
+  const row = (name: string, m: Partial<ReportMetrics>, d: Partial<ReportPart["derived"]> = {}) => {
+    const base = part(m);
+    return { ...base, name, derived: { ...base.derived, ...d } };
+  };
+  const rows = [row("B", { orders: 3 }, { spend: 500, costPerOrder: 166 }), row("A", { orders: 3 }, { spend: 900, costPerOrder: 300 }), row("C", { orders: 0 }, { spend: null, costPerOrder: null })];
+
+  it("sorts by the column, either way, the same values by name", () => {
+    expect(sortRows(rows, "spend", "desc").map((r) => r.name)).toEqual(["A", "B", "C"]);
+    expect(sortRows(rows, "spend", "asc").map((r) => r.name)).toEqual(["B", "A", "C"]);
+    expect(sortRows(rows, "orders", "desc").map((r) => r.name)).toEqual(["A", "B", "C"]);
+  });
+
+  it("puts a row that cannot be read yet last, whichever the direction", () => {
+    expect(sortRows(rows, "cost_per_order", "asc").map((r) => r.name)).toEqual(["B", "A", "C"]);
+    expect(sortRows(rows, "cost_per_order", "desc").map((r) => r.name)).toEqual(["A", "B", "C"]);
+    expect(sortValue("spend", rows[2]!)).toBeNull();
+  });
+
+  it("leaves the rows it was given as they were", () => {
+    const before = rows.map((r) => r.name);
+    sortRows(rows, "spend", "asc");
+    expect(rows.map((r) => r.name)).toEqual(before);
   });
 });

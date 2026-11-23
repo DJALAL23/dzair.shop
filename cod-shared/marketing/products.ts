@@ -166,7 +166,7 @@ export function buildProductRows(lines: LineFact[], spendByProduct: ReadonlyMap<
         deliveryCost: round2(counted.deliveryCost)!,
         returnCost: round2(counted.returnCost)!,
         spend,
-        costPerAdOrder: spend === null ? null : round2(ratio(spend, counted.adOrders)),
+        costPerAdOrder: spend === null ? null : round2(ratio(spent?.dzd ?? 0, counted.adOrders)),
         breakEven: round2(breakEven(counted)),
         marginPerDelivered: round2(ratio(counted.revenue - counted.goodsCost - counted.deliveryCost, counted.delivered)),
         deliveryRate: ratio(counted.delivered, counted.delivered + counted.returned),

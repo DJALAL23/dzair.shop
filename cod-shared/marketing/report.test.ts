@@ -1,6 +1,8 @@
 import type { AssetFact, AssetInfo, PlacementFact } from "./report";
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
+import { metaRoasOf } from "./metrics";
+import { resultKindOf } from "./report";
 import { accountRateOn, addOrder, adsOfUnfollowedAccounts, buildAdsReport, spendInDinars, type AccountRateFact, type RegionFact, centimesPerUnit, deliveryCostOf, derive, emptyMetrics, mergeMetrics, outcomeOf, wasConfirmed, type OrderFact, type RateFact, type ReportFacts, type SpendFact } from "./report";
 
 const spend = (over: Partial<SpendFact> = {}): SpendFact => ({
@@ -154,7 +156,7 @@ describe("buildAdsReport tracking health", () => {
         adOrdersWithoutAdId: 4,
       }),
     );
-    expect(report.tracking).toEqual({ activeAdsWithoutTemplate: { count: 1, names: ["a1"] }, adOrdersWithoutAdId: 4, accountsWithErrors: 1, ordersFromUnfollowedAccounts: 0, accountsAtMetaPrice: [], repeatOrders: 0 });
+    expect(report.tracking).toEqual({ activeAdsWithoutTemplate: { count: 1, names: ["a1"] }, adOrdersWithoutAdId: 4, accountsWithErrors: 1, ordersFromUnfollowedAccounts: 0, accountsAtMetaPrice: [], repeatOrders: 0, repeatOrdersSent: 0 });
   });
 });
 
@@ -260,6 +262,100 @@ describe("buildAdsReport names the repeat orders", () => {
   });
 });
 
+describe("Meta's result", () => {
+  it("is what the ad set optimises for, else what the campaign aims at", () => {
+    expect(resultKindOf({ promotedEvent: "PURCHASE" }, { objective: "OUTCOME_LEADS" })).toBe("purchases");
+    expect(resultKindOf({ promotedEvent: "LEAD" }, undefined)).toBe("leads");
+    expect(resultKindOf({ promotedEvent: null }, { objective: "OUTCOME_SALES" })).toBe("purchases");
+    expect(resultKindOf(undefined, { objective: "OUTCOME_ENGAGEMENT" })).toBe("messaging");
+    expect(resultKindOf(undefined, { objective: "PAGE_LIKES" })).toBeNull();
+  });
+
+  it("follows each ad to its campaign, and names the report's when every campaign agrees", () => {
+    const obj = (level: string, extra: object) => ({ level, name: level, campaignId: "c1", adsetId: "s1", accountId: "acc", effectiveStatus: "ACTIVE", thumbnailUrl: null, thumbnailExpiresAt: null, carriesAdId: true, ...extra });
+    const sales = buildAdsReport(PERIOD, facts({ spend: [spend({ spendMicros: 1_000_000, messagingStarted: 1 })], objects: new Map([["c1", obj("campaign", { objective: "OUTCOME_SALES" })], ["s1", obj("adset", { promotedEvent: "PURCHASE" })]]) }));
+    expect([sales.resultKind, sales.campaigns[0]!.resultKind, sales.adsets[0]!.resultKind, sales.ads[0]!.resultKind]).toEqual(["purchases", "purchases", "purchases", "purchases"]);
+    const mixed = buildAdsReport(PERIOD, facts({ spend: [spend({ spendMicros: 1_000_000 }), spend({ adId: "a2", adsetId: "s2", campaignId: "c2", spendMicros: 1_000_000 })], objects: new Map([["c1", obj("campaign", { objective: "OUTCOME_SALES" })], ["c2", obj("campaign", { objective: "OUTCOME_LEADS" })]]) }));
+    expect(mixed.resultKind).toBeNull();
+  });
+});
+
+describe("ROAS", () => {
+  it("is cash collected over real spend, the orders' value over real spend, and Meta's own in the account's currency", () => {
+    const report = buildAdsReport(
+      PERIOD,
+      facts({
+        accounts: [{ ...account("eur", true), currency: "EUR" }],
+        spend: [spend({ accountId: "eur", currency: "EUR", spendMicros: 10_000_000, purchases: 2, purchaseValueMicros: 650_000_000 })],
+        accountRates: [{ accountId: "eur", validFrom: "2026-11-01", chargedMicros: 10_000_000, paidCentimes: 280_000 }],
+        orders: [delivered({ orderId: "d", codAmount: 8_100, orderValue: 8_100 }), order({ orderId: "o", orderValue: 8_100 })],
+      }),
+    );
+    const { metrics: m, derived: d } = report.totals;
+    expect(m.orderValue).toBe(16_200);
+    expect(m.metaPurchaseValueOwn).toEqual([{ currency: "EUR", amount: 650 }]);
+    expect(d.roas).toBeCloseTo(8_100 / 2_800, 9);
+    expect(d.orderedRoas).toBeCloseTo(16_200 / 2_800, 9);
+    expect(d.metaRoas).toBeCloseTo(65, 9);
+  });
+
+  it("stays blank when it cannot be read: no spend, spend without a rate, or Meta's across two currencies", () => {
+    expect(derive(emptyMetrics())).toMatchObject({ roas: null, orderedRoas: null, metaRoas: null });
+    const unrated = buildAdsReport(PERIOD, facts({ accounts: [{ ...account("usd", true), currency: "USD" }], spend: [spend({ accountId: "usd", currency: "USD", spendMicros: 5_000_000 })], orders: [delivered()] }));
+    expect(unrated.totals.derived).toMatchObject({ roas: null, orderedRoas: null });
+    expect(metaRoasOf({ spendOwn: [{ currency: "EUR", amount: 10 }, { currency: "DZD", amount: 100 }], metaPurchaseValueOwn: [{ currency: "EUR", amount: 50 }] })).toBeNull();
+    expect(metaRoasOf({ spendOwn: [{ currency: "DZD", amount: 100 }], metaPurchaseValueOwn: [] })).toBeNull();
+    expect(metaRoasOf({ spendOwn: [], metaPurchaseValueOwn: [{ currency: "DZD", amount: 100 }] })).toBeNull();
+  });
+});
+
+describe("addOrder counts the orders waiting for their confirmation call", () => {
+  it("counts an open order neither confirmed nor handed over, and nothing else", () => {
+    const m = emptyMetrics();
+    addOrder(m, order());
+    addOrder(m, order({ status: "unreachable" }));
+    addOrder(m, order({ status: "confirmed" }));
+    addOrder(m, order({ status: "cancelled" }));
+    addOrder(m, delivered({ deliveredAt: null }));
+    addOrder(m, delivered());
+    expect(m).toMatchObject({ orders: 6, toConfirm: 2, inProgress: 4 });
+  });
+});
+
+describe("buildAdsReport sets the orders beside what Meta was told", () => {
+  it("counts the repeats and the orders sent to Meta on every row, and names the repeats still sent", () => {
+    const report = buildAdsReport(
+      PERIOD,
+      facts({
+        accounts: [account("acc", true), { ...account("eur", true), currency: "EUR" }],
+        spend: [spend({ adId: "a1", spendMicros: 1_000_000_000 }), spend({ adId: "e1", accountId: "eur", currency: "EUR", spendMicros: 14_080_000 })],
+        accountRates: [{ accountId: "eur", validFrom: "2026-11-01", chargedMicros: 10_000_000, paidCentimes: 280_000 }],
+        orders: [
+          order({ orderId: "first", sentToMeta: true }),
+          order({ orderId: "again-sent", repeatOf: "ORD-1", sentToMeta: true }),
+          order({ orderId: "again-held", repeatOf: "ORD-1" }),
+          order({ orderId: "again-cancelled", repeatOf: "ORD-1", status: "cancelled", sentToMeta: true }),
+          order({ orderId: "eur", adId: "e1", sentToMeta: true }),
+        ],
+      }),
+    );
+    expect(report.totals.metrics).toMatchObject({ orders: 5, repeats: 2, sentToMeta: 4 });
+    expect(report.ads.find((ad) => ad.id === "a1")!.metrics).toMatchObject({ orders: 4, repeats: 2, sentToMeta: 3 });
+    expect(report.tracking).toMatchObject({ repeatOrders: 2, repeatOrdersSent: 1 });
+    expect(report.byAccount.map((a) => [a.accountId, a.currency, a.metrics.spendOwn, a.metrics.orders])).toEqual([
+      ["eur", "EUR", [{ currency: "EUR", amount: 14.08 }], 1],
+      ["acc", "DZD", [{ currency: "DZD", amount: 1_000 }], 4],
+    ]);
+    expect(report.byAccount[0]!.metrics.spendDzd).toBeCloseTo(3_942.4, 6);
+    expect(report.byAccount.reduce((sum, a) => sum + a.metrics.spendDzd, 0)).toBeCloseTo(report.totals.metrics.spendDzd, 6);
+  });
+
+  it("leaves an account no longer followed out of the accounts", () => {
+    const report = buildAdsReport(PERIOD, facts({ accounts: [account("acc", true), account("off", false)], spend: [spend({ spendMicros: 1_000_000 }), spend({ adId: "x", accountId: "off", spendMicros: 1_000_000 })] }));
+    expect(report.byAccount.map((a) => a.accountId)).toEqual(["acc"]);
+  });
+});
+
 describe("buildAdsReport by placement", () => {
   const at = (publisherPlatform: string, platformPosition: string, spend: number, over: Partial<PlacementFact> = {}): PlacementFact => ({
     accountId: "acc", day: "2026-11-17", currency: "DZD", publisherPlatform, platformPosition, spendMicros: spend * 1_000_000, impressions: 100, linkClicks: 10, purchases: 0, ...over,
@@ -357,6 +453,29 @@ describe("buildAdsReport by video, image, headline and text", () => {
     expect(media.totalDzd).toBeCloseTo(2_062.68, 6);
     expect(report.creatives.titles.rows).toEqual([expect.objectContaining({ key: "title:Un bain plus confortable", text: "Un bain plus confortable", ads: 1, metrics: expect.objectContaining({ metaPurchases: 22 }) })]);
     expect(report.creatives.bodies).toEqual({ rows: [], splitDzd: 0, totalDzd: media.totalDzd });
+  });
+
+  it("shows an ad with one video Meta does not split as that video, whole, with its orders; never one Meta split", () => {
+    const object = (videoId: string | null) => ({ level: "ad", name: `Ad ${videoId}`, campaignId: "c1", adsetId: "s1", accountId: "acc", effectiveStatus: "PAUSED", thumbnailUrl: "https://t/ad.jpg", thumbnailExpiresAt: null, carriesAdId: true, videoId });
+    const report = buildAdsReport(
+      PERIOD,
+      facts({
+        spend: [spend({ adId: "one", spendMicros: 300_000_000, purchases: 2 }), spend({ adId: "split", spendMicros: 100_000_000 }), spend({ adId: "image", spendMicros: 50_000_000 }), spend({ adId: "same", spendMicros: 10_000_000 })],
+        orders: [order({ orderId: "o1", adId: "one" }), order({ orderId: "o2", adId: "one" })],
+        assets: [shown("split", "video:1495", "video", 100)],
+        assetInfo: info,
+        objects: new Map([["one", object("777")], ["split", object("888")], ["image", object(null)], ["same", object("1495")]]),
+      }),
+    );
+    const media = report.creatives.media;
+    expect(media.rows.map((r) => [r.key, r.name, r.wholeAd ?? false, r.metrics.orders, r.metrics.metaPurchases])).toEqual([
+      ["video:777", "Ad 777", true, 2, 2],
+      ["video:1495", "Once your baby can stand.mp4", false, 0, 0],
+      ["ad:same", "Ad 1495", true, 0, 0],
+    ]);
+    expect(media.rows[0]).toMatchObject({ thumbnailUrl: "https://t/ad.jpg", ads: 1, inAds: [expect.objectContaining({ id: "one" })] });
+    expect(media.splitDzd).toBeCloseTo(410, 6);
+    expect(media.totalDzd).toBeCloseTo(460, 6);
   });
 
   it("still shows an asset Meta split before its name was read", () => {

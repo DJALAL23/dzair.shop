@@ -63,6 +63,7 @@ import { enteredAttributionRow } from "../attribution/resolve";
 import { orderAttributionView, orderSourceSummary } from "../attribution/view";
 import type { OrderChannel } from "../attribution/model";
 import { hasOtherOrdersOfPhoneSql, ordersOfPhoneAround, otherOrdersOfPhoneSql } from "../orders/repeats";
+import { metaHeldBackSql, metaPurchaseOf } from "../marketing/meta-sends";
 
 export interface OrderFilters {
   status?: (typeof orders.$inferSelect)["status"] | "all";
@@ -76,6 +77,8 @@ export interface OrderFilters {
   flagged?: boolean;
   /** Only open orders whose phone placed another open order within 24 hours (orders/repeats.ts). */
   samePhone?: boolean;
+  /** Only repeat orders Meta was never sent a Purchase for (marketing/meta-sends.ts). */
+  metaHeldBack?: boolean;
   /** Only orders from these channels; `unknown` is an order whose source is not known. */
   channel?: readonly (OrderChannel | "unknown")[];
   /** Archived orders: left out (default), the only ones, or included. */
@@ -194,6 +197,10 @@ export async function getAllOrders(db: AppDb, filters: OrderFilters = {}) {
     conditions.push(hasOtherOrdersOfPhoneSql());
   }
 
+  if (filters.metaHeldBack) {
+    conditions.push(metaHeldBackSql());
+  }
+
   if (filters.wilayaId) {
     conditions.push(eq(orders.wilayaId, filters.wilayaId));
   }
@@ -247,6 +254,7 @@ export async function getAllOrders(db: AppDb, filters: OrderFilters = {}) {
       hasReview: sql<number>`EXISTS (SELECT 1 FROM reviews WHERE reviews.order_id = orders.id)`,
       flagged: sql<number>`EXISTS (SELECT 1 FROM order_attempts WHERE order_attempts.order_id = orders.id AND order_attempts.outcome = 'flagged')`,
       samePhoneCount: otherOrdersOfPhoneSql(),
+      metaHeldBack: sql<number>`${metaHeldBackSql()}`,
       shipmentId: sql<string | null>`${shipments.id}`,
       shipmentKind: sql<ShipmentKind | null>`${shipments.kind}`,
       carrierName: sql<string | null>`${deliveryCompanies.name}`,
@@ -283,8 +291,10 @@ export async function getAllOrders(db: AppDb, filters: OrderFilters = {}) {
     .limit(filters.limit ?? 50)
     .offset(offset)
     .all();
-  return rows.map(({ flagMatchesJson, sourceRow, ...row }) => ({
+  return rows.map(({ flagMatchesJson, sourceRow, metaHeldBack, ...row }) => ({
     ...row,
+    /** A repeat order Meta was never sent a Purchase for (marketing/meta-sends.ts). */
+    metaHeldBack: Boolean(metaHeldBack),
     flagReasons: flagReasonsOf(flagMatchesJson),
     /** Where the order came from (ADR 0026); null when it is not known. */
     source: orderSourceSummary(sourceRow?.orderId ? sourceRow : null),
@@ -342,12 +352,14 @@ export async function getOrderById(db: AppDb, orderId: string, options: { withCo
       .orderBy(desc(businessEvents.seq)),
   ]);
 
-  const samePhoneOrders = await ordersOfPhoneAround(db, { id: order.id, customerId: order.customerId, createdAt: order.createdAt });
+  const [samePhoneOrders, metaPurchase] = await Promise.all([ordersOfPhoneAround(db, { id: order.id, customerId: order.customerId, createdAt: order.createdAt }), metaPurchaseOf(db, order.id)]);
 
   return {
     ...order,
     /** The customer's other orders from the 24 hours around this one, oldest first: a duplicate, or a second real order. */
     samePhoneOrders,
+    /** What Meta was told about this order's purchase; null when nothing was sent, tried or held back. */
+    metaPurchase,
     /** What each line cost the merchant, only for a member who may see finance. */
     products: orderProductsList.map(({ unitCost, unitCostSource, ...line }) => (options.withCosts ? { ...line, unitCost, unitCostSource } : line)),
     /** Who the order was given to, newest first, as its Business Events recorded it. */

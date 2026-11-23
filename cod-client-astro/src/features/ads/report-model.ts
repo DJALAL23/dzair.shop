@@ -5,7 +5,7 @@
 
 import { addDays } from "../../../../cod-shared/time/store-day";
 import { derive, emptyMetrics, mergeMetrics, type ReportMetrics as SharedMetrics } from "../../../../cod-shared/marketing/metrics";
-import type { AdsReport, ProductRow, ReportPart, ReportRow } from "./types";
+import type { AdsReport, ProductRow, ReportMetrics, ReportPart, ReportRow } from "./types";
 
 export const PERIODS = ["7d", "30d", "90d", "this_month", "last_month", "12m"] as const;
 export type PeriodKey = (typeof PERIODS)[number];
@@ -43,7 +43,7 @@ export type HealthItem =
   | { kind: "unknown_ads"; orders: number }
   | { kind: "unfollowed_orders"; orders: number }
   | { kind: "at_meta_price"; names: string[] }
-  | { kind: "repeat_orders"; orders: number }
+  | { kind: "repeat_orders"; orders: number; sent: number }
   | { kind: "estimated_delivery"; amount: number }
   | { kind: "unknown_delivery"; parcels: number }
   | { kind: "maturing"; share: number };
@@ -77,7 +77,7 @@ export function healthOf(report: AdsReport): { fix: HealthItem[]; know: HealthIt
   const atMetaPrice = report.tracking.accountsAtMetaPrice ?? [];
   if (atMetaPrice.length > 0) know.push({ kind: "at_meta_price", names: atMetaPrice });
   const repeats = report.tracking.repeatOrders ?? 0;
-  if (repeats > 0) know.push({ kind: "repeat_orders", orders: repeats });
+  if (repeats > 0) know.push({ kind: "repeat_orders", orders: repeats, sent: report.tracking.repeatOrdersSent ?? 0 });
   if (m.estimatedDeliveryCost > 0) know.push({ kind: "estimated_delivery", amount: m.estimatedDeliveryCost });
   if (m.unknownDeliveryCost > 0) know.push({ kind: "unknown_delivery", parcels: m.unknownDeliveryCost });
   const maturity = report.totals.derived.maturity;
@@ -106,22 +106,131 @@ export function lastSyncedAt(report: Pick<AdsReport, "accounts">): string | null
 /** A cost per unit (spend ÷ clicks, spend ÷ results); null without spend in dinars or without units. */
 export const perUnit = (spend: number | null, units: number): number | null => (spend === null || units <= 0 ? null : spend / units);
 
-export const COLUMN_SETS = {
-  profit: ["spend", "orders", "cost_per_order", "delivered", "delivery_rate", "cost_per_delivered", "contribution"],
-  funnel: ["spend", "impressions", "link_clicks", "cost_per_click", "click_to_order", "orders", "confirmation_rate"],
-  meta: ["spend", "meta_results", "meta_cost_per_result", "orders", "delivered"],
+/**
+ * The report's columns, in the order a COD ad is judged, grouped: what Meta
+ * charged and the clicks it bought, the orders they became and how far those
+ * got, the money left, and last Meta's own count to check against Ads
+ * Manager. Each cell is one number with what explains it beneath it (a rate,
+ * a cost, a count), so one table answers what three views used to.
+ */
+export const COLUMN_GROUPS = {
+  meta: ["spend", "link_clicks"],
+  orders: ["orders", "cost_per_order", "confirmed", "delivered"],
+  money: ["cost_per_delivered", "roas", "contribution"],
+  meta_count: ["meta_results"],
 } as const;
-export type ColumnSet = keyof typeof COLUMN_SETS;
-export type ColumnKey = (typeof COLUMN_SETS)[ColumnSet][number];
+export type ColumnGroup = keyof typeof COLUMN_GROUPS;
+export type ColumnKey = (typeof COLUMN_GROUPS)[ColumnGroup][number];
+export const COLUMNS = Object.values(COLUMN_GROUPS).flat() as ColumnKey[];
+export const groupOf = (key: ColumnKey): ColumnGroup => (Object.keys(COLUMN_GROUPS) as ColumnGroup[]).find((group) => (COLUMN_GROUPS[group] as readonly ColumnKey[]).includes(key))!;
 
-/** Meta's own count for a row: purchases when it has any, else leads, else conversations started. */
-export function metaSays(row: { metrics: { metaPurchases: number; metaLeads: number; metaMessaging: number } }): { kind: "purchases" | "leads" | "messaging"; count: number } | null {
+/** Meta's results of a row in the account's own currency: what one cost there, as Ads Manager shows; null over several currencies or without results. */
+export function metaCostPerResult(part: ReportPart & { resultKind?: ResultKind | null }): { amount: number; currency: string } | null {
+  const said = metaSays(part, part.resultKind);
+  const [own] = part.metrics.spendOwn;
+  if (!said || said.count <= 0 || !own || part.metrics.spendOwn.length !== 1) return null;
+  return { amount: own.amount / said.count, currency: own.currency };
+}
+
+/**
+ * What a column sorts a row by. A rate or a result that cannot be read yet
+ * (no spend in dinars, nothing delivered) is null and sorts last whichever
+ * the direction.
+ */
+export function sortValue(key: ColumnKey, part: ReportPart & { resultKind?: ResultKind | null }): number | null {
+  const { metrics: m, derived: d } = part;
+  switch (key) {
+    case "spend":
+      return d.spend;
+    case "link_clicks":
+      return m.linkClicks;
+    case "orders":
+      return m.orders;
+    case "cost_per_order":
+      return d.costPerOrder;
+    case "confirmed":
+      return m.confirmed;
+    case "delivered":
+      return m.delivered;
+    case "cost_per_delivered":
+      return d.costPerDelivered;
+    case "roas":
+      return resultPending(m) ? null : d.roas;
+    case "contribution":
+      return resultPending(m) ? null : d.contribution;
+    case "meta_results":
+      return metaSays(part, part.resultKind)?.count ?? null;
+  }
+}
+
+/** Rows ordered by a column; rows without a value last, ties by name. */
+export function sortRows<R extends ReportPart & { name?: string | null; resultKind?: ResultKind | null }>(rows: readonly R[], key: ColumnKey, direction: "asc" | "desc"): R[] {
+  const sign = direction === "asc" ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const x = sortValue(key, a);
+    const y = sortValue(key, b);
+    if (x === null || y === null) return x === y ? (a.name ?? "").localeCompare(b.name ?? "") : x === null ? 1 : -1;
+    return x === y ? (a.name ?? "").localeCompare(b.name ?? "") : (x - y) * sign;
+  });
+}
+
+export type ResultKind = "purchases" | "leads" | "messaging";
+
+/** One result kind when every row agrees, else null. */
+export const commonKind = (kinds: (ResultKind | null)[]): ResultKind | null => {
+  const set = new Set(kinds);
+  return set.size === 1 ? [...set][0]! : null;
+};
+
+/**
+ * Meta's own count for a row. With the result its campaign aims at (a sales
+ * campaign: purchases), that count, even 0, as Ads Manager's Results column;
+ * without one, purchases when it has any, else leads, else conversations.
+ */
+export function metaSays(row: { metrics: { metaPurchases: number; metaLeads: number; metaMessaging: number } }, kind?: ResultKind | null): { kind: ResultKind; count: number } | null {
   const { metaPurchases, metaLeads, metaMessaging } = row.metrics;
+  if (kind) return { kind, count: kind === "purchases" ? metaPurchases : kind === "leads" ? metaLeads : metaMessaging };
   if (metaPurchases > 0) return { kind: "purchases", count: metaPurchases };
   if (metaLeads > 0) return { kind: "leads", count: metaLeads };
   if (metaMessaging > 0) return { kind: "messaging", count: metaMessaging };
   return null;
 }
+
+/**
+ * One ad account's money as the merchant checks it against Meta: what Meta
+ * charged in the account's currency, what one unit of it really cost in
+ * dinars, and the dinars counted. `perUnit` null when part of the spend has
+ * no rate.
+ */
+export function accountMoney(metrics: { spendOwn: { currency: string; amount: number }[]; spendDzd: number; unratedSpend: { currency: string; amount: number }[] }, currency: string): { charged: number; perUnit: number | null; dinars: number | null } {
+  const charged = metrics.spendOwn.find((m) => m.currency === currency)?.amount ?? 0;
+  const rated = metrics.unratedSpend.length === 0;
+  return { charged, perUnit: rated && charged > 0 ? metrics.spendDzd / charged : null, dinars: rated ? metrics.spendDzd : null };
+}
+
+export const STAGES = ["to_confirm", "to_ship", "in_delivery", "delivered", "returned", "cancelled"] as const;
+export type Stage = (typeof STAGES)[number];
+
+/**
+ * Where the orders are now, each in exactly one stage, in the order a COD
+ * order moves: waiting for the call, confirmed and waiting to ship, with the
+ * carrier, then delivered, returned or cancelled (before or after handoff).
+ * The stages add up to the orders.
+ */
+export function orderStages(m: Pick<ReportMetrics, "orders" | "toConfirm" | "inProgress" | "shipped" | "delivered" | "returned" | "deliveryCancelled" | "cancelled">): Record<Stage, number> {
+  const inDelivery = Math.max(0, m.shipped - m.delivered - m.returned - m.deliveryCancelled);
+  return {
+    to_confirm: m.toConfirm ?? 0,
+    to_ship: Math.max(0, m.inProgress - inDelivery - (m.toConfirm ?? 0)),
+    in_delivery: inDelivery,
+    delivered: m.delivered,
+    returned: m.returned,
+    cancelled: m.cancelled + m.deliveryCancelled,
+  };
+}
+
+/** Whether what is left after ads cannot be read yet: no parcel has ended and orders are still open. A row whose orders were all cancelled shows its loss. */
+export const resultPending = (m: Pick<ReportMetrics, "delivered" | "returned" | "inProgress">): boolean => m.delivered + m.returned === 0 && m.inProgress > 0;
 
 /** Spend as the merchant reads it: dinars, plus what is in a currency without a rate, in that currency. */
 export function spendParts(metrics: { spendDzd: number; unratedSpend: { currency: string; amount: number }[] }): { dinars: number | null; foreign: { currency: string; amount: number }[] } {

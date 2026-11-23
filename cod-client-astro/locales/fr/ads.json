@@ -168,7 +168,6 @@
     "spend": "Dépenses pub",
     "spend_tip": "Ce que vos publicités vous ont vraiment coûté sur la période, en dinars : au coût réel de chaque compte publicitaire quand vous l'avez défini, sinon aux taux de la page Charges. Les dépenses dans une devise sans taux sont affichées à part, jamais devinées.",
     "spend_unrated": "+ {amount} sans taux",
-    "meta_charged": "Meta a prélevé {amount}",
     "orders": "Commandes via la pub",
     "orders_tip": "Les commandes passées sur la période par un client qui a cliqué sur une de vos publicités. Le compte de Meta est affiché dessous pour comparer ; il n'est jamais ajouté.",
     "meta_purchases_one": "Meta compte {count} achat",
@@ -181,19 +180,18 @@
     "meta_messaging_many": "Meta compte {count} de conversations",
     "meta_messaging_other": "Meta compte {count} conversations",
     "meta_none": "Meta n'a compté aucun résultat",
-    "cost_per_order": "Coût par commande",
-    "cost_per_order_tip": "Dépenses pub ÷ commandes via la pub.",
-    "confirmed": "{rate} confirmées",
     "delivered": "Livrées",
     "delivered_tip": "Les commandes via la pub que le client a reçues et payées.",
     "delivery_rate": "Taux de livraison {rate}",
-    "finished": "{finished} sur {total} terminées",
-    "cost_per_delivered": "Coût par livrée",
-    "cost_per_delivered_tip": "Dépenses pub ÷ commandes livrées : ce que la pub a coûté pour chaque commande vraiment payée.",
     "contribution": "Reste après publicité",
     "contribution_tip": "Argent encaissé sur les commandes livrées − coût des articles livrés − frais de livraison et de retour − dépenses pub. Le loyer, la paie de l'équipe et vos autres dépenses n'y sont pas.",
     "contribution_hint": "Après articles, livraison et pub",
-    "needs_rate": "Il faut un taux pour {currencies}"
+    "needs_rate": "Il faut un taux pour {currencies}",
+    "repeats_included_one": "Dont {count} commande répétée",
+    "repeats_included_many": "Dont {count} commandes répétées",
+    "repeats_included_other": "Dont {count} commandes répétées",
+    "roas": "ROAS",
+    "roas_tip": "Retour sur dépense pub : l'argent encaissé sur les commandes livrées ÷ ce que les pubs vous ont vraiment coûté. 3× veut dire que chaque 1 DA de pub a rapporté 3 DA encaissés, avant le coût des produits et de la livraison (ils sont dans Reste après pubs). Ce n'est pas le ROAS de Meta : Meta compte chaque commande dès qu'elle est passée, livrée ou non."
   },
   "health": {
     "title": "Qualité des données",
@@ -258,8 +256,12 @@
     "repeat_title_one": "{count} commande répétée à vérifier",
     "repeat_title_many": "{count} commandes répétées à vérifier",
     "repeat_title_other": "{count} commandes répétées à vérifier",
-    "repeat_body": "Le même numéro a recommandé le même produit en moins de 24 heures : un doublon, ou une vraie deuxième commande. Elles comptent comme des commandes tant que votre équipe n'a pas annulé les doublons. Meta n'a été informé que de la première.",
-    "repeat_open": "Voir ces commandes"
+    "repeat_body": "Le même numéro a recommandé le même produit en moins de 24 heures : un doublon, ou une vraie deuxième commande. Elles comptent comme des commandes tant que votre équipe n'a pas annulé les doublons.",
+    "repeat_open": "Voir ces commandes",
+    "repeat_sent_one": "{count} d'entre elles a quand même été envoyée à Meta comme achat : elle date d'avant le blocage des répétitions.",
+    "repeat_sent_many": "{count} d'entre elles ont quand même été envoyées à Meta comme achats : elles datent d'avant le blocage des répétitions.",
+    "repeat_sent_other": "{count} d'entre elles ont quand même été envoyées à Meta comme achats : elles datent d'avant le blocage des répétitions.",
+    "repeat_held": "Aucune n'a été envoyée à Meta : Meta n'apprend que des vraies premières commandes."
   },
   "table": {
     "level": "Niveau",
@@ -273,12 +275,6 @@
       "creative": "Créatifs"
     },
     "all": "Toutes les campagnes",
-    "columns": "Colonnes",
-    "sets": {
-      "profit": "Rentabilité",
-      "funnel": "Entonnoir",
-      "meta": "Chiffres Meta"
-    },
     "total": "Total",
     "name": {
       "campaign": "Campagne",
@@ -290,32 +286,24 @@
       "orders": "Commandes",
       "cost_per_order": "Coût par commande",
       "delivered": "Livrées",
-      "delivery_rate": "Taux de livraison",
       "cost_per_delivered": "Coût par livrée",
       "contribution": "Reste après pub",
-      "impressions": "Impressions",
       "link_clicks": "Clics sur le lien",
-      "cost_per_click": "Coût par clic",
-      "click_to_order": "Clic → commande",
-      "confirmation_rate": "Confirmées",
       "meta_results": "Résultats Meta",
-      "meta_cost_per_result": "Coût par résultat Meta"
+      "roas": "ROAS",
+      "confirmed": "Confirmées"
     },
     "tip": {
-      "spend": "Ce que Meta a facturé sur la période, en dinars.",
-      "orders": "Commandes passées sur la période après un clic sur cette publicité.",
+      "spend": "Ce que Meta a facturé sur la période, en dinars à votre coût réel. En dessous : le montant dans la devise du compte publicitaire, comme sur la facture Meta.",
+      "orders": "Commandes passées sur la période après un clic sur cette publicité. En dessous : la part des clics devenus commandes, et les commandes répétées (le même client qui recommande dans les 24 heures), qui sont incluses.",
       "cost_per_order": "Dépenses ÷ commandes.",
-      "delivered": "Commandes reçues et payées par le client.",
-      "delivery_rate": "Livrées ÷ (livrées + retournées) : parmi les colis terminés, la part payée.",
+      "delivered": "Commandes reçues et payées par le client. En dessous : livrées ÷ (livrées + retournées), et combien sont revenues.",
       "cost_per_delivered": "Dépenses ÷ commandes livrées.",
-      "contribution": "Encaissé − articles − frais de livraison et de retour − dépenses.",
-      "impressions": "Nombre de fois où Meta a affiché la publicité.",
-      "link_clicks": "Clics sur le lien de la publicité, comptés par Meta.",
-      "cost_per_click": "Dépenses ÷ clics sur le lien.",
-      "click_to_order": "Commandes ÷ clics : la part des clics devenus commandes.",
-      "confirmation_rate": "Parmi ces commandes, la part confirmée par votre équipe.",
-      "meta_results": "Le compte de Meta (achats, prospects ou conversations), comme dans le Gestionnaire de publicités. Jamais ajouté à vos commandes.",
-      "meta_cost_per_result": "Dépenses ÷ résultats Meta : le coût affiché dans le Gestionnaire de publicités. Comparez-le à votre vrai coût par commande."
+      "contribution": "Encaissé − articles − frais de livraison et de retour − dépense pub. Affiché dès qu'un colis de la ligne est terminé.",
+      "link_clicks": "Clics sur le lien de la publicité, comptés par Meta. En dessous : le CTR (clics ÷ impressions) et le coût d'un clic.",
+      "meta_results": "Le compte de Meta (achats, prospects ou conversations), comme dans le Gestionnaire de publicités. Jamais ajouté à vos commandes. En dessous : les achats que Wocart a envoyés à Meta (les commandes répétées ne le sont pas), le coût d'un résultat dans la devise du compte, et le ROAS de Meta (il compte les commandes passées, pas payées).",
+      "roas": "Encaissé sur les commandes livrées ÷ dépense pub. En dessous : l'encaissé. Tant qu'aucun colis de la ligne n'est terminé, ce qu'il serait si toutes les commandes étaient livrées.",
+      "confirmed": "Commandes confirmées par votre équipe. En dessous : la part des commandes, et combien attendent encore un appel."
     },
     "status": {
       "active": "Active",
@@ -348,7 +336,40 @@
     "wilaya": "Wilaya",
     "wilaya_tip": "La carte de Meta est celle des 48 wilayas de 1984 : une wilaya plus récente compte dans celle dont elle est issue. La dépense est celle de Meta dans la région ; les commandes sont celles de cette wilaya qu'une publicité a apportées.",
     "wilaya_unknown": "Non situé",
-    "view": "Vue"
+    "view": "Vue",
+    "repeats_one": "dont {count} répétée",
+    "repeats_many": "dont {count} répétées",
+    "repeats_other": "dont {count} répétées",
+    "by": "Par",
+    "breakdowns": "Répartitions",
+    "group": {
+      "meta": "Sur Meta",
+      "orders": "Vos commandes",
+      "money": "Argent",
+      "meta_count": "Le compte de Meta"
+    },
+    "sub": {
+      "charged": "{amount} facturés",
+      "no_rate": "Pas de taux",
+      "ctr": "CTR {rate}",
+      "per_click": "{amount}/clic",
+      "of_clicks": "{rate} des clics",
+      "to_call_one": "{count} à appeler",
+      "to_call_many": "{count} à appeler",
+      "to_call_other": "{count} à appeler",
+      "returned_one": "{count} retournée",
+      "returned_many": "{count} retournées",
+      "returned_other": "{count} retournées",
+      "collected": "{amount} encaissés",
+      "if_delivered": "{roas} si tout est livré",
+      "pending": "En attente",
+      "sent_one": "{count} envoyée par Wocart",
+      "sent_many": "{count} envoyées par Wocart",
+      "sent_other": "{count} envoyées par Wocart",
+      "meta_roas": "ROAS Meta {roas}",
+      "each": "{amount} l'unité"
+    },
+    "sort_by": "Trier par {column}"
   },
   "products": {
     "too_long": "Cette période compte trop de lignes de commande pour être affichée par produit. Choisissez une période plus courte.",
@@ -356,21 +377,21 @@
     "col": {
       "product": "Produit",
       "orders": "Commandes",
-      "ad_orders": "Via la pub",
       "spend": "Dépense pub",
       "per_ad_order": "Pub par commande",
       "break_even": "Seuil de rentabilité",
       "verdict": "Verdict",
-      "delivery_rate": "Taux de livraison"
+      "delivered": "Livrées",
+      "collected": "Encaissé"
     },
     "tip": {
-      "orders": "Commandes de la période contenant ce produit, tous canaux confondus.",
-      "ad_orders": "Parmi elles, celles apportées par un clic sur une publicité.",
+      "orders": "Commandes passées sur la période avec ce produit, tous canaux confondus. Dessous : combien sont venues d'un clic sur une pub.",
       "spend": "Dépenses des publicités dont le lien ouvre la page de ce produit ou une de ses pages de destination.",
       "per_ad_order": "Dépenses pub ÷ commandes via la pub.",
       "break_even": "Le maximum qu'une commande peut coûter en publicité avant que ce produit n'y perde, calculé sur ses propres commandes : part expédiée × (taux de livraison × marge par livrée − taux de retour × coût par retour).",
       "verdict": "Pub par commande face au seuil : en dessous, la publicité du produit est rentable.",
-      "delivery_rate": "Livrées ÷ (livrées + retournées)."
+      "delivered": "Ses commandes livrées, avec dessous le taux de livraison : livrées ÷ (livrées + retournées).",
+      "collected": "Argent encaissé sur ses commandes livrées (le montant COD, frais de livraison compris), partagé entre les produits d'une commande selon la valeur gardée. Dessous : ce qui reste par commande livrée après la marchandise et la livraison."
     },
     "verdict": {
       "under": "Sous le seuil",
@@ -378,6 +399,15 @@
       "no_orders": "Dépense sans commande",
       "too_early": "Trop tôt",
       "unrated": "Sans taux de change"
+    },
+    "group": {
+      "ads": "Publicités"
+    },
+    "sub": {
+      "from_ads_one": "{count} via la pub",
+      "from_ads_many": "{count} via la pub",
+      "from_ads_other": "{count} via la pub",
+      "margin": "marge {amount} par livrée"
     }
   },
   "setup": {
@@ -473,14 +503,15 @@
       "hook": "Sur les affichages de la vidéo, combien ont été regardés 3 secondes. Une bonne vidéo accroche 30 % ou plus.",
       "ctr": "Clics sur le lien par impression.",
       "meta_purchases": "Le décompte d'achats de Meta pendant qu'il montrait ceci (sa fenêtre par défaut).",
-      "cost_per_meta": "Dépense ÷ achats Meta. Le décompte de Meta, pas vos commandes livrées."
+      "cost_per_meta": "Dépense ÷ achats Meta. Le décompte de Meta, pas vos commandes livrées.",
+      "orders": "Vos vraies commandes de la pub. Affichées seulement pour une vidéo qui est toute la pub : une pub qui montre plusieurs vidéos ne dit pas laquelle le client a vue."
     },
     "in_ads_one": "Dans {count} pub",
     "in_ads_many": "Dans {count} pubs",
     "in_ads_other": "Dans {count} pubs",
-    "meta_only": "Répartition et achats de Meta : Wocart ne peut pas rattacher une vraie commande à une vidéo d'une pub qui en montre plusieurs. Pour suivre une vidéo jusqu'à la livraison, donnez-lui sa propre pub.",
-    "coverage": "Meta a réparti {share} de la dépense ainsi.",
-    "coverage_part": "Meta a réparti {share} de la dépense ainsi : il ne répartit pas toutes les pubs.",
+    "meta_only": "Une pub avec une seule vidéo est montrée entière, avec ses vraies commandes. Pour une pub qui montre plusieurs vidéos (Advantage+ creative peut en ajouter), seuls la répartition et les achats de Meta sont connus : pour suivre une vidéo jusqu'à la livraison, donnez-lui sa propre pub.",
+    "coverage": "{share} de la dépense est affichée ici.",
+    "coverage_part": "{share} de la dépense est affichée ici : Meta ne répartit pas toutes les pubs.",
     "unnamed_video": "Vidéo",
     "unnamed_image": "Image",
     "empty_title": "Rien de réparti ainsi",
@@ -488,6 +519,78 @@
     "full_text": "Texte complet",
     "in_ads_title": "Les pubs qui l'ont montré",
     "in_ads_note": "Les chiffres de Meta pour lui dans chaque pub, la plus dépensière en premier.",
-    "details": "Voir le texte complet et ses pubs"
+    "details": "Voir le texte complet et ses pubs",
+    "whole_ad": "Sa propre pub : commandes comptées"
+  },
+  "versus": {
+    "title": "Vos commandes et le décompte de Meta",
+    "title_tip": "Trois chiffres qui ne s'additionnent jamais : les commandes vraiment apportées par vos pubs, les achats que Wocart a déclarés à Meta, et les achats que Meta attribue à vos pubs. Ils diffèrent pour les raisons indiquées dessous.",
+    "orders": "Commandes de vos pubs",
+    "orders_hint": "{first} premières commandes + {repeats} répétées (même numéro, même produit, en 24 h)",
+    "orders_hint_none": "Aucune commande répétée sur la période",
+    "sent": "Envoyées à Meta",
+    "sent_tip": "Ce dont l'algorithme de Meta apprend : les achats acceptés par Meta, à l'étape où votre boutique les déclare. Une commande répétée n'est pas envoyée : Meta n'apprend pas des doublons.",
+    "meta": "Comptées par Meta",
+    "meta_tip": "Le décompte de Meta dans sa fenêtre d'attribution (1 jour après une vue, 7 jours après un clic), par jour de diffusion. Affiché pour comparer, jamais ajouté à vos commandes.",
+    "meta_fewer_one": "Meta a compté {count} achat de moins que Wocart n'en a envoyé : il n'attribue un achat à une pub que dans sa fenêtre, et peut l'attribuer à une autre pub ou campagne.",
+    "meta_fewer_many": "Meta a compté {count} achats de moins que Wocart n'en a envoyé : il n'attribue un achat à une pub que dans sa fenêtre, et peut l'attribuer à une autre pub ou campagne.",
+    "meta_fewer_other": "Meta a compté {count} achats de moins que Wocart n'en a envoyé : il n'attribue un achat à une pub que dans sa fenêtre, et peut l'attribuer à une autre pub ou campagne.",
+    "meta_more_one": "Meta a compté {count} achat de plus que Wocart n'en a envoyé : il attribue aussi un achat à une pub vue sans clic, ou d'avant la période.",
+    "meta_more_many": "Meta a compté {count} achats de plus que Wocart n'en a envoyé : il attribue aussi des achats à une pub vue sans clic, ou d'avant la période.",
+    "meta_more_other": "Meta a compté {count} achats de plus que Wocart n'en a envoyé : il attribue aussi des achats à une pub vue sans clic, ou d'avant la période.",
+    "repeats_held_one": "{count} commande répétée n'a pas été envoyée à Meta : Meta n'apprend pas d'un doublon.",
+    "repeats_held_many": "{count} commandes répétées n'ont pas été envoyées à Meta : Meta n'apprend pas des doublons.",
+    "repeats_held_other": "{count} commandes répétées n'ont pas été envoyées à Meta : Meta n'apprend pas des doublons.",
+    "repeats_sent_one": "{count} commande répétée a quand même été envoyée : elle date d'avant le blocage des répétitions.",
+    "repeats_sent_many": "{count} commandes répétées ont quand même été envoyées : elles datent d'avant le blocage des répétitions.",
+    "repeats_sent_other": "{count} commandes répétées ont quand même été envoyées : elles datent d'avant le blocage des répétitions.",
+    "not_sent_one": "{count} commande n'a pas été envoyée à Meta : passée sans l'API Conversions de l'app Meta, son envoi a échoué, ou votre boutique déclare les achats à la confirmation ou à la livraison.",
+    "not_sent_many": "{count} commandes n'ont pas été envoyées à Meta : passées sans l'API Conversions de l'app Meta, leur envoi a échoué, ou votre boutique déclare les achats à la confirmation ou à la livraison.",
+    "not_sent_other": "{count} commandes n'ont pas été envoyées à Meta : passées sans l'API Conversions de l'app Meta, leur envoi a échoué, ou votre boutique déclare les achats à la confirmation ou à la livraison."
+  },
+  "accounts_table": {
+    "tip": "Chaque compte publicitaire dans sa propre devise, comme dans le Gestionnaire de publicités, et ce qu'il vous a vraiment coûté en dinars. La dépense pub en haut est la somme de la colonne en dinars.",
+    "no_rate": "Pas de taux",
+    "rate": "{unit} a coûté {dinars}"
+  },
+  "summary": {
+    "accounts_one": "D'{count} compte publicitaire ({currencies})",
+    "accounts_many": "De {count} comptes publicitaires ({currencies})",
+    "accounts_other": "De {count} comptes publicitaires ({currencies})",
+    "per_order": "{amount} par commande",
+    "per_delivered": "{amount} par commande livrée",
+    "none_delivered": "Aucune livrée pour l'instant",
+    "pending": "Connu dès que des commandes sont livrées",
+    "stages_title_one": "Où en est votre commande",
+    "stages_title_many": "Où en sont vos {count} commandes",
+    "stages_title_other": "Où en sont vos {count} commandes",
+    "stages_open": "{finished} sur {total} terminées",
+    "stages_done": "Toutes les commandes sont terminées",
+    "stage": {
+      "to_confirm": "À confirmer",
+      "to_ship": "Confirmées, non expédiées",
+      "in_delivery": "En livraison",
+      "delivered": "Livrées",
+      "returned": "Retournées",
+      "cancelled": "Annulées"
+    },
+    "check": "Vérifier avec Meta",
+    "meta_line_one": "Meta a compté {count} achat · Wocart lui en a envoyé {sent}",
+    "meta_line_many": "Meta a compté {count} achats · Wocart lui en a envoyé {sent}",
+    "meta_line_other": "Meta a compté {count} achats · Wocart lui en a envoyé {sent}",
+    "stages_tip": "Terminée veut dire livrée, retournée ou annulée. Tant que toutes ne le sont pas, les livraisons et ce qui reste après pubs continuent de s'améliorer.",
+    "roas_hint": "Encaissé ÷ dépense pub",
+    "roas_pending": "Connu dès que des commandes sont livrées",
+    "roas_if_all": "{roas} si toutes les commandes sont livrées"
+  },
+  "check": {
+    "title": "Vérifier avec Meta",
+    "subtitle": "Vos chiffres à côté de ceux du Gestionnaire de publicités, et pourquoi ils diffèrent.",
+    "spend_title": "Dépense pub, compte par compte",
+    "charged": "Meta a prélevé {amount}",
+    "meta_roas": "ROAS de Meta {roas} sur {purchases} achats (Gestionnaire de publicités)",
+    "see_held_one": "Voir la commande non envoyée",
+    "see_held_many": "Voir les {count} commandes non envoyées",
+    "see_held_other": "Voir les {count} commandes non envoyées"
   }
 }

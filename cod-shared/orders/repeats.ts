@@ -113,7 +113,7 @@ export function earlierPurchaseSql(orderId: SQL | string): SQL<string | null> {
       AND earlier.created_at >= ${shifted(sql`this.created_at`, -REPEAT_WINDOW_HOURS)}
       AND earlier.status <> 'cancelled'
       AND EXISTS (SELECT 1 FROM business_events AS placed WHERE placed.order_id = earlier.id AND placed.type = 'order.created' AND placed.origin = 'storefront')
-      AND EXISTS (SELECT 1 FROM order_products AS mine JOIN order_products AS theirs ON theirs.product_id = mine.product_id WHERE mine.order_id = this.id AND theirs.order_id = earlier.id)
+      AND EXISTS (SELECT 1 FROM order_products AS theirs WHERE theirs.order_id = earlier.id AND theirs.product_id IN (SELECT mine.product_id FROM order_products AS mine WHERE mine.order_id = this.id))
     ORDER BY earlier.created_at, earlier.id LIMIT 1)`;
 }
 

@@ -78,6 +78,7 @@ export interface ReportMetrics {
   video3sViews: number;
   videoThruplays: number;
   metaPurchases: number;
+  metaPurchaseValueOwn: MoneyIn[];
   metaLeads: number;
   metaMessaging: number;
   orders: number;
@@ -88,6 +89,14 @@ export interface ReportMetrics {
   returned: number;
   deliveryCancelled: number;
   inProgress: number;
+  /** DZD the orders were placed for. */
+  orderValue: number;
+  /** Open orders not confirmed yet and not handed over. */
+  toConfirm: number;
+  /** Orders repeating the same customer's order of the same product within the 24 hours before, not cancelled. */
+  repeats: number;
+  /** Orders Wocart's server reported to Meta as a purchase. */
+  sentToMeta: number;
   collected: number;
   goodsCost: number;
   unknownCostUnits: number;
@@ -108,6 +117,9 @@ export interface ReportDerived {
   hookRate: number | null;
   holdRate: number | null;
   clickToOrder: number | null;
+  roas: number | null;
+  orderedRoas: number | null;
+  metaRoas: number | null;
 }
 
 export interface ReportPart {
@@ -117,6 +129,8 @@ export interface ReportPart {
 
 export interface ReportRow extends ReportPart {
   level: "campaign" | "adset" | "ad";
+  /** What Meta counts as the row's result; null when unknown or mixed. */
+  resultKind?: "purchases" | "leads" | "messaging" | null;
   id: string;
   name: string;
   accountId: string | null;
@@ -129,6 +143,8 @@ export interface ReportRow extends ReportPart {
 
 export interface AdsReport {
   period: { from: string; to: string };
+  /** What Meta counts as the result of every campaign shown, when they agree. */
+  resultKind?: "purchases" | "leads" | "messaging" | null;
   totals: ReportPart;
   campaigns: ReportRow[];
   adsets: ReportRow[];
@@ -136,7 +152,9 @@ export interface AdsReport {
   ordersFromUnknownAds: ReportPart;
   spendWithoutOrders: ReportPart & { ads: number; adsWithoutTemplate: number };
   accounts: { accountId: string; name: string; currency: string; timezoneName: string; followed: boolean; errorKind?: string | null; recentSyncedAt?: string | null }[];
-  tracking: { activeAdsWithoutTemplate: { count: number; names: string[] }; adOrdersWithoutAdId: number; accountsWithErrors: number; ordersFromUnfollowedAccounts?: number; accountsAtMetaPrice?: string[]; repeatOrders?: number };
+  /** Each followed ad account with spend or orders: Meta's amount in its currency, its cost in dinars, its ads' orders. */
+  byAccount?: (ReportPart & { accountId: string; name: string; currency: string })[];
+  tracking: { activeAdsWithoutTemplate: { count: number; names: string[] }; adOrdersWithoutAdId: number; accountsWithErrors: number; ordersFromUnfollowedAccounts?: number; accountsAtMetaPrice?: string[]; repeatOrders?: number; repeatOrdersSent?: number };
   /** By wilaya as Meta draws Algeria (1984); null: spend Meta could not place, or orders without a wilaya. */
   wilayas: (ReportPart & { wilayaId: number | null })[];
   /** By product; null when the period has too many order lines to read at once. */
@@ -174,6 +192,8 @@ export interface CreativeRow extends ReportPart {
   ads: number;
   /** Each of those ads, with Meta's split of its numbers for this one; the most spent first. */
   inAds: (ReportPart & { id: string; name: string })[];
+  /** The ad shows this one video and Meta does not split it: the row is the whole ad, its orders included. */
+  wholeAd?: boolean;
 }
 
 export interface CreativesPart {

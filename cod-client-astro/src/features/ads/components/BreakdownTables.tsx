@@ -2,10 +2,10 @@ import { Fragment, useState, type ReactNode } from "react";
 import { ChevronDown, Film, Image as ImageIcon, Info, LayoutGrid, Megaphone, Type } from "lucide-react";
 import { CellEmpty, EmptyState, Select, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tabs } from "@/components/ui";
 import { useLocale, useT } from "@/i18n/react";
-import { formatDinars } from "@/features/finance/model";
 import { clickRate, oneLine, perUnit, readableName, splitCoverage, spendShare } from "../report-model";
+import { MetricTable } from "./MetricTable";
 import type { AdsReport, CreativeKind, CreativeRow, CreativesPart, Placement, ReportPart } from "../types";
-import { formatSpend, Head, MiniStats, numberLocale, percent } from "./table-parts";
+import { formatAdDinars, formatSpend, Head, MiniStats, numberLocale, percent } from "./table-parts";
 
 type Locale = ReturnType<typeof useLocale>;
 
@@ -25,7 +25,7 @@ function Share({ share, locale }: { share: number | null; locale: Locale }) {
   return (
     <span className="inline-flex items-center justify-end gap-2">
       <span aria-hidden="true" className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-muted @5xl:block">
-        <span className="block h-full rounded-full bg-foreground/50" style={{ width: `${Math.max(share * 100, share > 0 ? 3 : 0)}%` }} />
+        <span className="block h-full rounded-full bg-[var(--chart-trend)]" style={{ width: `${Math.max(share * 100, share > 0 ? 3 : 0)}%` }} />
       </span>
       <span className="tabular-nums">{percent(share, locale)}</span>
     </span>
@@ -40,75 +40,29 @@ function Share({ share, locale }: { share: number | null; locale: Locale }) {
 export function PlacementTable({ report }: { report: AdsReport }) {
   const t = useT("ads");
   const locale = useLocale();
-  const rows = report.placements ?? [];
-  const money = (value: number | null) => (value === null ? <CellEmpty /> : formatDinars(value, locale));
-  const spend = (row: ReportPart) => (row.metrics.spendOwn.length === 0 ? <CellEmpty /> : formatSpend(row.metrics, locale));
-  const total = rows.reduce((sum, row) => sum + row.metrics.spendDzd, 0);
-  const name = (placement: Placement | null) => (placement === null ? t("placements.unknown") : t(`placements.names.${placement}`));
+  const total = (report.placements ?? []).reduce((sum, row) => sum + row.metrics.spendDzd, 0);
+  const rows = (report.placements ?? []).map((row) => ({ ...row, name: row.placement === null ? t("placements.unknown") : t(`placements.names.${row.placement}`) }));
   if (rows.length === 0) return <EmptyState compact icon={<LayoutGrid />} title={t("table.no_rows_title")} description={t("placements.empty")} />;
   return (
     <>
       <Note>{t("placements.note")}</Note>
-      <ul className="divide-y divide-border @3xl:hidden">
-        {rows.map((row) => (
-          <li key={row.placement ?? "none"} className="px-4 py-3.5">
-            <span className="flex items-baseline justify-between gap-3 text-sm">
-              <span className={`truncate font-medium ${row.placement === null ? "text-muted-foreground" : "text-foreground"}`}>{name(row.placement)}</span>
-              <span className="shrink-0 text-xs text-muted-foreground">
-                <Share share={spendShare(row, total)} locale={locale} />
-              </span>
-            </span>
-            <MiniStats
-              items={[
-                { label: t("table.col.spend"), value: spend(row) },
-                { label: t("table.col.orders"), value: row.metrics.orders.toLocaleString(numberLocale(locale)) },
-                { label: t("table.col.cost_per_order"), value: money(row.derived.costPerOrder) },
-              ]}
-            />
-          </li>
-        ))}
-      </ul>
-      <div className="relative hidden overflow-x-auto @3xl:block">
-        <Table>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <Head label={t("placements.col")} tip={t("placements.tip")} numeric={false} />
-              <Head label={t("table.col.spend")} tip={t("table.tip.spend")} />
-              <Head label={t("placements.share")} tip={t("placements.share_tip")} />
-              <Head label={t("table.col.link_clicks")} tip={t("table.tip.link_clicks")} />
-              <Head label={t("table.col.orders")} tip={t("placements.orders_tip")} />
-              <Head label={t("table.col.cost_per_order")} tip={t("table.tip.cost_per_order")} />
-              <Head label={t("table.col.delivered")} tip={t("table.tip.delivered")} />
-              <Head label={t("table.col.cost_per_delivered")} tip={t("table.tip.cost_per_delivered")} />
-              <Head label={t("placements.meta_purchases")} tip={t("placements.meta_purchases_tip")} />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow key={row.placement ?? "none"}>
-                <TableCell className="w-full max-w-72">
-                  <span className={`block truncate font-medium ${row.placement === null ? "text-muted-foreground" : "text-foreground"}`} title={row.placement === null ? t("placements.unknown_tip") : undefined}>
-                    {name(row.placement)}
-                  </span>
-                </TableCell>
-                <TableCell numeric>{spend(row)}</TableCell>
-                <TableCell numeric>
-                  <Share share={spendShare(row, total)} locale={locale} />
-                </TableCell>
-                <TableCell numeric>{row.metrics.linkClicks.toLocaleString(numberLocale(locale))}</TableCell>
-                <TableCell numeric>{row.metrics.orders.toLocaleString(numberLocale(locale))}</TableCell>
-                <TableCell numeric>{money(row.derived.costPerOrder)}</TableCell>
-                <TableCell numeric>{row.metrics.delivered.toLocaleString(numberLocale(locale))}</TableCell>
-                <TableCell numeric>{money(row.derived.costPerDelivered)}</TableCell>
-                <TableCell numeric>{row.placement === null ? <CellEmpty /> : row.metrics.metaPurchases.toLocaleString(numberLocale(locale))}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+      <MetricTable
+        rows={rows}
+        rowKey={(row) => row.placement ?? "none"}
+        nameLabel={t("placements.col")}
+        nameTip={t("placements.tip")}
+        mobile={["spend", "orders", "cost_per_order", "confirmed", "delivered", "cost_per_delivered"]}
+        extra={{ label: t("placements.share"), tip: t("placements.share_tip"), cell: (row) => <Share share={spendShare(row, total)} locale={locale} /> }}
+        renderName={(row) => (
+          <span className={`block truncate font-medium ${row.placement === null ? "text-muted-foreground" : "text-foreground"}`} title={row.placement === null ? t("placements.unknown_tip") : undefined}>
+            {row.name}
+          </span>
+        )}
+      />
     </>
   );
 }
+
 
 const KIND_ICON = { video: Film, image: ImageIcon, title: Type, body: Type } as const;
 
@@ -140,7 +94,7 @@ function CreativeName({ row }: { row: CreativeRow }) {
           {row.name ? readableName(row.name) : fallback}
         </span>
       )}
-      <span className="mt-0.5 block text-xs text-muted-foreground">{t("creatives.in_ads", { count: row.ads })}</span>
+      <span className="mt-0.5 block text-xs text-muted-foreground">{row.wholeAd ? t("creatives.whole_ad") : t("creatives.in_ads", { count: row.ads })}</span>
     </span>
   );
 }
@@ -227,8 +181,9 @@ export function CreativeTable({ report }: { report: AdsReport }) {
   const media = kind === "media";
   const count = (value: number) => value.toLocaleString(numberLocale(locale));
   const rate = (value: number | null, digits = 0) => (value === null ? <CellEmpty /> : percent(value, locale, digits));
-  const money = (value: number | null) => (value === null ? <CellEmpty /> : formatDinars(value, locale));
+  const money = (value: number | null) => (value === null ? <CellEmpty /> : formatAdDinars(value, locale));
   const spend = (row: ReportPart) => (row.metrics.spendOwn.length === 0 ? <CellEmpty /> : formatSpend(row.metrics, locale));
+  const ordersOf = (row: CreativeRow) => (row.wholeAd ? count(row.metrics.orders) : <CellEmpty />);
   const costPerMeta = (row: ReportPart) => (row.metrics.metaPurchases > 0 ? money(perUnit(row.derived.spend, row.metrics.metaPurchases)) : <CellEmpty />);
   const isVideo = (row: CreativeRow) => row.kind === "video";
   const kinds = CREATIVE_KINDS.map((key) => ({ key, label: t(`creatives.kinds.${key}`), count: parts?.[key]?.rows.length }));
@@ -237,7 +192,7 @@ export function CreativeTable({ report }: { report: AdsReport }) {
     setOpened(null);
   };
   const toggle = (key: string) => setOpened((current) => (current === key ? null : key));
-  const columns = media ? 9 : 8;
+  const columns = media ? 10 : 8;
 
   return (
     <>
@@ -276,7 +231,7 @@ export function CreativeTable({ report }: { report: AdsReport }) {
                         items={[
                           { label: t("table.col.spend"), value: spend(row) },
                           media && isVideo(row) ? { label: t("creatives.col.hook"), value: rate(row.derived.hookRate) } : { label: t("creatives.col.ctr"), value: rate(clickRate(row.metrics), 1) },
-                          { label: t("creatives.col.meta_purchases"), value: count(row.metrics.metaPurchases) },
+                          row.wholeAd ? { label: t("table.col.orders"), value: count(row.metrics.orders) } : { label: t("creatives.col.meta_purchases"), value: count(row.metrics.metaPurchases) },
                         ]}
                       />
                     </span>
@@ -303,6 +258,7 @@ export function CreativeTable({ report }: { report: AdsReport }) {
                   <Head label={t("creatives.col.ctr")} tip={t("creatives.tip.ctr")} />
                   <Head label={t("creatives.col.meta_purchases")} tip={t("creatives.tip.meta_purchases")} />
                   <Head label={t("creatives.col.cost_per_meta")} tip={t("creatives.tip.cost_per_meta")} />
+                  {media && <Head label={t("table.col.orders")} tip={t("creatives.tip.orders")} />}
                   <TableHead className="w-px">
                     <span className="sr-only">{t("creatives.details")}</span>
                   </TableHead>
@@ -331,6 +287,7 @@ export function CreativeTable({ report }: { report: AdsReport }) {
                         <TableCell numeric>{rate(clickRate(row.metrics), 1)}</TableCell>
                         <TableCell numeric>{count(row.metrics.metaPurchases)}</TableCell>
                         <TableCell numeric>{costPerMeta(row)}</TableCell>
+                        {media && <TableCell numeric>{ordersOf(row)}</TableCell>}
                         <TableCell className="w-px">
                           <button
                             type="button"

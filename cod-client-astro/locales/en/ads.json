@@ -166,7 +166,6 @@
     "spend": "Ad spend",
     "spend_tip": "What your ads really cost you in this period, in dinars: at each ad account's real cost when you set one, else at the rates on the Costs page. Spend in a currency without a rate is shown apart, never guessed.",
     "spend_unrated": "+ {amount} without a rate",
-    "meta_charged": "Meta charged {amount}",
     "orders": "Orders from ads",
     "orders_tip": "Orders placed in this period by a shopper who clicked one of your ads. Meta's own count is shown under it to compare; it is never added.",
     "meta_purchases_one": "Meta says {count} purchase",
@@ -176,19 +175,17 @@
     "meta_messaging_one": "Meta says {count} conversation",
     "meta_messaging_other": "Meta says {count} conversations",
     "meta_none": "Meta counted no result",
-    "cost_per_order": "Cost per order",
-    "cost_per_order_tip": "Ad spend ÷ orders from ads.",
-    "confirmed": "{rate} confirmed",
     "delivered": "Delivered",
     "delivered_tip": "Orders from ads that the customer received and paid for.",
     "delivery_rate": "{rate} delivery rate",
-    "finished": "{finished} of {total} finished",
-    "cost_per_delivered": "Cost per delivered",
-    "cost_per_delivered_tip": "Ad spend ÷ delivered orders: what the ads cost for each order that really paid.",
     "contribution": "Left after ads",
     "contribution_tip": "Cash collected on delivered orders − what the delivered units cost − delivery and return fees − ad spend. Rent, team pay and your other costs are not in it.",
     "contribution_hint": "After goods, delivery and ads",
-    "needs_rate": "Needs a rate for {currencies}"
+    "needs_rate": "Needs a rate for {currencies}",
+    "repeats_included_one": "Includes {count} repeat order",
+    "repeats_included_other": "Includes {count} repeat orders",
+    "roas": "ROAS",
+    "roas_tip": "Return on ad spend: the cash collected on delivered orders ÷ what the ads really cost you. 3× means each 1 DA of ads brought back 3 DA of cash, before the goods and delivery costs (those are in Left after ads). Not Meta's ROAS: Meta counts every order when it is placed, delivered or not."
   },
   "health": {
     "title": "Data health",
@@ -243,8 +240,11 @@
     "ok_sync": "Every followed ad account is syncing",
     "repeat_title_one": "{count} repeat order to check",
     "repeat_title_other": "{count} repeat orders to check",
-    "repeat_body": "The same phone ordered the same product again within 24 hours: a duplicate, or a second real order. They count as orders until your team cancels the duplicates. Meta was told of the first order only.",
-    "repeat_open": "See these orders"
+    "repeat_body": "The same phone ordered the same product again within 24 hours: a duplicate, or a second real order. They count as orders until your team cancels the duplicates.",
+    "repeat_open": "See these orders",
+    "repeat_sent_one": "{count} of them was still sent to Meta as a purchase: it was placed before Wocart held repeats back.",
+    "repeat_sent_other": "{count} of them were still sent to Meta as purchases: they were placed before Wocart held repeats back.",
+    "repeat_held": "None of them was sent to Meta, so Meta learns only from real first orders."
   },
   "table": {
     "level": "Level",
@@ -258,12 +258,6 @@
       "creative": "Creatives"
     },
     "all": "All campaigns",
-    "columns": "Columns",
-    "sets": {
-      "profit": "Profit",
-      "funnel": "Funnel",
-      "meta": "Meta's numbers"
-    },
     "total": "Total",
     "name": {
       "campaign": "Campaign",
@@ -275,32 +269,24 @@
       "orders": "Orders",
       "cost_per_order": "Cost per order",
       "delivered": "Delivered",
-      "delivery_rate": "Delivery rate",
       "cost_per_delivered": "Cost per delivered",
       "contribution": "Left after ads",
-      "impressions": "Impressions",
       "link_clicks": "Link clicks",
-      "cost_per_click": "Cost per click",
-      "click_to_order": "Click to order",
-      "confirmation_rate": "Confirmed",
       "meta_results": "Meta results",
-      "meta_cost_per_result": "Meta cost per result"
+      "roas": "ROAS",
+      "confirmed": "Confirmed"
     },
     "tip": {
-      "spend": "What Meta charged in this period, in dinars.",
-      "orders": "Orders placed in this period after a click on this ad.",
+      "spend": "What Meta charged in this period, in dinars at your real cost. Below: the amount in the ad account's own currency, as Meta's invoice shows it.",
+      "orders": "Orders placed in this period after a click on this ad. Below: the share of clicks that became an order, and repeat orders (the same customer ordering again within 24 hours), which are included.",
       "cost_per_order": "Spend ÷ orders.",
-      "delivered": "Orders the customer received and paid for.",
-      "delivery_rate": "Delivered ÷ (delivered + returned): of the parcels that finished, the share that was paid.",
+      "delivered": "Orders the customer received and paid for. Below: delivered ÷ (delivered + returned), and how many came back.",
       "cost_per_delivered": "Spend ÷ delivered orders.",
-      "contribution": "Cash collected − goods − delivery and return fees − spend.",
-      "impressions": "How many times Meta showed the ad.",
-      "link_clicks": "Clicks on the ad's link, as Meta counts them.",
-      "cost_per_click": "Spend ÷ link clicks.",
-      "click_to_order": "Orders ÷ link clicks: the share of clicks that became an order.",
-      "confirmation_rate": "Of these orders, the share your team confirmed.",
-      "meta_results": "Meta's own count of purchases, leads or conversations, as Ads Manager shows it. Never added to your orders.",
-      "meta_cost_per_result": "Spend ÷ Meta's results: the cost Ads Manager shows. Compare it with your real cost per order."
+      "contribution": "Cash collected − goods − delivery and return fees − ad spend. Shown once a parcel of the row has finished.",
+      "link_clicks": "Clicks on the ad's link, as Meta counts them. Below: CTR (clicks ÷ impressions) and what one click cost.",
+      "meta_results": "Meta's own count of purchases, leads or conversations, as Ads Manager shows it. Never added to your orders. Below: the purchases Wocart sent Meta (repeat orders are held back), what one result cost in the ad account's currency, and Meta's ROAS (it counts orders when placed, not when paid).",
+      "roas": "Cash collected on delivered orders ÷ ad spend. Below: the cash collected. Until a parcel of the row has finished, what it would be if every order were delivered.",
+      "confirmed": "Orders your team confirmed. Below: the share of the orders, and how many are still waiting for a call."
     },
     "status": {
       "active": "Active",
@@ -330,7 +316,36 @@
     "wilaya": "Wilaya",
     "wilaya_tip": "Meta's map is the 48 wilayas of 1984: a newer wilaya counts in the one it was cut from. Spend is Meta's in the region; orders are the ones from that wilaya an ad brought.",
     "wilaya_unknown": "Not placed",
-    "view": "View"
+    "view": "View",
+    "repeats_one": "{count} repeat",
+    "repeats_other": "{count} repeats",
+    "by": "By",
+    "breakdowns": "Breakdowns",
+    "group": {
+      "meta": "On Meta",
+      "orders": "Your orders",
+      "money": "Money",
+      "meta_count": "Meta's own count"
+    },
+    "sub": {
+      "charged": "{amount} charged",
+      "no_rate": "No rate set",
+      "ctr": "CTR {rate}",
+      "per_click": "{amount}/click",
+      "of_clicks": "{rate} of clicks",
+      "to_call_one": "{count} to call",
+      "to_call_other": "{count} to call",
+      "returned_one": "{count} returned",
+      "returned_other": "{count} returned",
+      "collected": "{amount} collected",
+      "if_delivered": "{roas} if all delivered",
+      "pending": "Pending",
+      "sent_one": "{count} sent by Wocart",
+      "sent_other": "{count} sent by Wocart",
+      "meta_roas": "Meta ROAS {roas}",
+      "each": "{amount} each"
+    },
+    "sort_by": "Sort by {column}"
   },
   "products": {
     "too_long": "This period has too many order lines to show by product. Choose a shorter period.",
@@ -338,21 +353,21 @@
     "col": {
       "product": "Product",
       "orders": "Orders",
-      "ad_orders": "From ads",
       "spend": "Ad spend",
       "per_ad_order": "Ads per order",
       "break_even": "Break-even",
       "verdict": "Verdict",
-      "delivery_rate": "Delivery rate"
+      "delivered": "Delivered",
+      "collected": "Collected"
     },
     "tip": {
-      "orders": "Orders placed in this period with this product, from every channel.",
-      "ad_orders": "Of them, those a click on an ad brought.",
+      "orders": "Orders placed in this period with this product, from every channel. Beneath: how many of them a click on an ad brought.",
       "spend": "Spend of the ads whose link opens this product's page or one of its landing pages.",
       "per_ad_order": "Ad spend ÷ orders from ads.",
       "break_even": "The most an order can cost in ads before this product loses money on it, from its own orders: share shipped × (delivery rate × margin per delivered − return rate × cost per return).",
       "verdict": "Ads per order beside the break-even: under it, the product's ads pay for themselves.",
-      "delivery_rate": "Delivered ÷ (delivered + returned)."
+      "delivered": "Its orders delivered, with the delivery rate beneath: delivered ÷ (delivered + returned).",
+      "collected": "Cash collected on its delivered orders (the COD amount, delivery fee included), shared between an order's products by the value kept. Beneath: what is left per delivered order after the goods and the delivery."
     },
     "verdict": {
       "under": "Under break-even",
@@ -360,6 +375,14 @@
       "no_orders": "Spent, no order",
       "too_early": "Too early",
       "unrated": "No exchange rate"
+    },
+    "group": {
+      "ads": "Ads"
+    },
+    "sub": {
+      "from_ads_one": "{count} from ads",
+      "from_ads_other": "{count} from ads",
+      "margin": "{amount} margin each"
     }
   },
   "setup": {
@@ -455,13 +478,14 @@
       "hook": "Of the times the video was shown, how often people watched 3 seconds. Strong videos hook 30 % or more.",
       "ctr": "Link clicks per impression.",
       "meta_purchases": "Meta's own count of purchases while it showed this (its default window).",
-      "cost_per_meta": "Spend ÷ Meta purchases. Meta's count, not your delivered orders."
+      "cost_per_meta": "Spend ÷ Meta purchases. Meta's count, not your delivered orders.",
+      "orders": "Your real orders from the ad. Shown only for a video that is the whole ad: an ad that shows several videos cannot tell which one the shopper saw."
     },
     "in_ads_one": "In {count} ad",
     "in_ads_other": "In {count} ads",
-    "meta_only": "Meta's split and Meta's purchases: Wocart cannot tie a real order to one video of an ad that shows several. To follow a video to delivery, give it its own ad.",
-    "coverage": "Meta split {share} of the spend this way.",
-    "coverage_part": "Meta split {share} of the spend this way: it does not split every ad.",
+    "meta_only": "An ad with one video is shown whole, with its real orders. For an ad that shows several videos (Advantage+ creative can add some), only Meta's split and Meta's purchases are known: to follow a video to delivery, give it its own ad.",
+    "coverage": "{share} of the spend is shown here.",
+    "coverage_part": "{share} of the spend is shown here: Meta does not split every ad.",
     "unnamed_video": "Video",
     "unnamed_image": "Image",
     "empty_title": "Nothing split this way",
@@ -469,6 +493,69 @@
     "full_text": "Full text",
     "in_ads_title": "The ads that showed it",
     "in_ads_note": "Meta's numbers for it in each ad, the most spent first.",
-    "details": "Show the full text and its ads"
+    "details": "Show the full text and its ads",
+    "whole_ad": "Its own ad: orders counted"
+  },
+  "versus": {
+    "title": "Your orders and Meta's count",
+    "title_tip": "Three numbers that are never added: the orders your ads really brought, the purchases Wocart reported to Meta, and the purchases Meta credited to your ads. They differ for the reasons listed under them.",
+    "orders": "Orders from your ads",
+    "orders_hint": "{first} first orders + {repeats} repeats (same phone, same product, within 24 h)",
+    "orders_hint_none": "No repeat order in this period",
+    "sent": "Sent to Meta",
+    "sent_tip": "What Meta's algorithm learns from: the purchases Meta accepted, at whichever stage your store reports them. A repeat order is held back, so Meta is not trained on duplicates.",
+    "meta": "Meta counted",
+    "meta_tip": "Meta's own count in its attribution window (1 day after a view, 7 days after a click), by the day the ad was shown. Shown to compare, never added to your orders.",
+    "meta_fewer_one": "Meta counted {count} purchase fewer than Wocart sent: it only credits a purchase to an ad inside its window, and may credit one to another ad or campaign.",
+    "meta_fewer_other": "Meta counted {count} purchases fewer than Wocart sent: it only credits a purchase to an ad inside its window, and may credit one to another ad or campaign.",
+    "meta_more_one": "Meta counted {count} purchase more than Wocart sent: it also credits a purchase to an ad seen without a click, or one from before this period.",
+    "meta_more_other": "Meta counted {count} purchases more than Wocart sent: it also credits purchases to an ad seen without a click, or from before this period.",
+    "repeats_held_one": "{count} repeat order was not sent to Meta, so Meta is not trained on a duplicate.",
+    "repeats_held_other": "{count} repeat orders were not sent to Meta, so Meta is not trained on duplicates.",
+    "repeats_sent_one": "{count} repeat order was sent anyway: it was placed before Wocart held repeats back.",
+    "repeats_sent_other": "{count} repeat orders were sent anyway: they were placed before Wocart held repeats back.",
+    "not_sent_one": "{count} order was not sent to Meta: placed without the Meta App's Conversions API, its sending failed, or your store reports purchases at confirmation or delivery.",
+    "not_sent_other": "{count} orders were not sent to Meta: placed without the Meta App's Conversions API, their sending failed, or your store reports purchases at confirmation or delivery."
+  },
+  "accounts_table": {
+    "tip": "Each ad account in its own currency, as Ads Manager shows it, and the dinars it really cost you. Ad spend at the top is the sum of the dinars column.",
+    "no_rate": "No rate",
+    "rate": "{unit} cost {dinars}"
+  },
+  "summary": {
+    "accounts_one": "From {count} ad account ({currencies})",
+    "accounts_other": "From {count} ad accounts ({currencies})",
+    "per_order": "{amount} per order",
+    "per_delivered": "{amount} per delivered order",
+    "none_delivered": "None delivered yet",
+    "pending": "Known once orders are delivered",
+    "stages_title_one": "Where your {count} order is now",
+    "stages_title_other": "Where your {count} orders are now",
+    "stages_open": "{finished} of {total} finished",
+    "stages_done": "Every order is finished",
+    "stage": {
+      "to_confirm": "To confirm",
+      "to_ship": "Confirmed, not shipped",
+      "in_delivery": "Out for delivery",
+      "delivered": "Delivered",
+      "returned": "Returned",
+      "cancelled": "Cancelled"
+    },
+    "check": "Check against Meta",
+    "meta_line_one": "Meta counted {count} purchase · Wocart sent it {sent}",
+    "meta_line_other": "Meta counted {count} purchases · Wocart sent it {sent}",
+    "stages_tip": "Finished means delivered, returned or cancelled. Until every order is finished, the delivered orders and what is left after ads keep improving.",
+    "roas_hint": "Cash collected ÷ ad spend",
+    "roas_pending": "Known once orders are delivered",
+    "roas_if_all": "{roas} if every order is delivered"
+  },
+  "check": {
+    "title": "Check against Meta",
+    "subtitle": "Your numbers beside the ones Ads Manager shows, and why they differ.",
+    "spend_title": "Ad spend, account by account",
+    "charged": "Meta charged {amount}",
+    "meta_roas": "Meta's ROAS {roas} on {purchases} purchases (Ads Manager)",
+    "see_held_one": "See the {count} order held back",
+    "see_held_other": "See the {count} orders held back"
   }
 }

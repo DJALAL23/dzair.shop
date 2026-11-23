@@ -67,7 +67,10 @@
     "show": "Show orders",
     "same_phone": "Same phone",
     "any_same_phone": "Any order",
-    "same_phone_only": "Ordered again within 24 h"
+    "same_phone_only": "Ordered again within 24 h",
+    "meta": "Meta",
+    "any_meta": "Any",
+    "meta_held_back": "Held back from Meta (repeats)"
   },
   "type": {
     "online": "Online",
@@ -644,5 +647,20 @@
     "error_unavailable": "A product or variant is no longer available.",
     "error_no_lines": "The order needs at least one product.",
     "error_fee": "Enter a delivery fee of 0 or more."
+  },
+  "meta_purchase": {
+    "title": "Meta",
+    "help": "What Wocart told Meta about this order's purchase. Meta's algorithm learns from purchases, so a repeat of an earlier order is held back.",
+    "sent": "Purchase sent to Meta",
+    "held": "Not sent to Meta: a repeat order",
+    "held_of": "Same customer and product as",
+    "failed": "Meta refused the purchase",
+    "held_chip": "Not sent to Meta",
+    "held_tip": "A repeat of an earlier order: held back so Meta is not trained on a duplicate.",
+    "stage": {
+      "checkout": "When the order was placed",
+      "confirmed": "When the order was confirmed",
+      "delivered": "When the order was delivered"
+    }
   }
 }

@@ -68,7 +68,10 @@
     "show": "Voir les commandes",
     "same_phone": "Même numéro",
     "any_same_phone": "Toutes les commandes",
-    "same_phone_only": "Recommandé sous 24 h"
+    "same_phone_only": "Recommandé sous 24 h",
+    "meta": "Meta",
+    "any_meta": "Toutes",
+    "meta_held_back": "Non envoyées à Meta (répétées)"
   },
   "type": {
     "online": "En ligne",
@@ -671,5 +674,20 @@
     "error_unavailable": "Un produit ou une variante n'est plus disponible.",
     "error_no_lines": "La commande doit garder au moins un produit.",
     "error_fee": "Saisissez des frais de livraison de 0 ou plus."
+  },
+  "meta_purchase": {
+    "title": "Meta",
+    "help": "Ce que Wocart a dit à Meta sur l'achat de cette commande. L'algorithme de Meta apprend des achats : une commande qui en répète une autre n'est pas envoyée.",
+    "sent": "Achat envoyé à Meta",
+    "held": "Non envoyée à Meta : commande répétée",
+    "held_of": "Même client et même produit que",
+    "failed": "Meta a refusé l'achat",
+    "held_chip": "Non envoyée à Meta",
+    "held_tip": "Répète une commande précédente : non envoyée pour que Meta n'apprenne pas d'un doublon.",
+    "stage": {
+      "checkout": "À la commande",
+      "confirmed": "À la confirmation",
+      "delivered": "À la livraison"
+    }
   }
 }

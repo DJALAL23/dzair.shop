@@ -48,7 +48,8 @@ export const MARKETING_TOOL_OUTPUT_SCHEMAS: Record<string, z.ZodType> = {
   }),
 };
 
-const round = (n: number | null) => (n === null ? null : Math.round(n));
+/** To the centime, as the Ads page shows it: 14.08 € at 280 DA is 3942.4, not 3942. */
+const round = (n: number | null) => (n === null ? null : Math.round(n * 100) / 100);
 
 /**
  * Ads reporting for an AI agent: read-only. Answers "which ad lost money

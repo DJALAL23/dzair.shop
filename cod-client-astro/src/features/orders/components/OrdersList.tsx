@@ -57,6 +57,8 @@ interface Filters {
   flagged: "" | "true";
   /** Only open orders whose phone ordered again within 24 hours. */
   samePhone: "" | "true";
+  /** Only repeat orders held back from Meta. */
+  metaHeldBack: "" | "true";
   source: "" | SourceFilter;
   /** Who the order is with: anyone (""), nobody ("none"), or a member's id. */
   assignee: string;
@@ -66,7 +68,7 @@ interface Filters {
 
 type FilterField = { key: Exclude<keyof Filters, "search" | "queue">; label: string; options: Array<{ value: string; label: string }> };
 
-const NO_FILTERS: Filters = { search: "", kind: "", orderType: "", wilayaId: "", flagged: "", samePhone: "", source: "", assignee: "", queue: "" };
+const NO_FILTERS: Filters = { search: "", kind: "", orderType: "", wilayaId: "", flagged: "", samePhone: "", metaHeldBack: "", source: "", assignee: "", queue: "" };
 
 function initialFilters(): Filters {
   const url = new URLSearchParams(window.location.search);
@@ -76,6 +78,7 @@ function initialFilters(): Filters {
     search: url.get("search") ?? "",
     assignee: url.get("assignee") ?? "",
     samePhone: url.get("samePhone") === "true" ? "true" : "",
+    metaHeldBack: url.get("metaHeldBack") === "true" ? "true" : "",
     queue: TEAM_QUEUES.includes(queue as TeamQueue) ? (queue as TeamQueue) : "",
   };
 }
@@ -155,6 +158,7 @@ export function OrdersList() {
       wilayaId: deferredFilters.wilayaId ? Number(deferredFilters.wilayaId) : undefined,
       flagged: deferredFilters.flagged === "true" || undefined,
       samePhone: deferredFilters.samePhone === "true" || undefined,
+      metaHeldBack: deferredFilters.metaHeldBack === "true" || undefined,
       channels: deferredFilters.source ? SOURCE_FILTERS[deferredFilters.source] : undefined,
       assignee: deferredFilters.assignee || undefined,
       team: deferredFilters.queue || undefined,
@@ -225,7 +229,7 @@ export function OrdersList() {
   function clearFilters() {
     setFilters(NO_FILTERS);
     const url = new URL(window.location.href);
-    for (const key of ["search", "assignee", "team", "samePhone"]) url.searchParams.delete(key);
+    for (const key of ["search", "assignee", "team", "samePhone", "metaHeldBack"]) url.searchParams.delete(key);
     window.history.replaceState(null, "", url);
   }
 
@@ -276,6 +280,14 @@ export function OrdersList() {
       options: [
         { value: "", label: t("filters.any_same_phone") },
         { value: "true", label: t("filters.same_phone_only") },
+      ],
+    },
+    {
+      key: "metaHeldBack",
+      label: t("filters.meta"),
+      options: [
+        { value: "", label: t("filters.any_meta") },
+        { value: "true", label: t("filters.meta_held_back") },
       ],
     },
     {

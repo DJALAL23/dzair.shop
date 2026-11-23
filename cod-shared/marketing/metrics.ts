@@ -24,6 +24,8 @@ export interface ReportMetrics {
   videoThruplays: number;
   /** Meta says (default window). */
   metaPurchases: number;
+  /** Meta says: the value of those purchases, in the accounts' own currencies (Meta converts what the pixel sent). */
+  metaPurchaseValueOwn: Money[];
   metaLeads: number;
   metaMessaging: number;
   /** Wocart measured. */
@@ -35,6 +37,14 @@ export interface ReportMetrics {
   returned: number;
   deliveryCancelled: number;
   inProgress: number;
+  /** What the orders were placed for: products net of coupons, plus delivery, in dinars. The value sent to Meta. */
+  orderValue: number;
+  /** Of the orders still open, those not confirmed yet and not handed to a carrier or driver: waiting for the confirmation call. */
+  toConfirm: number;
+  /** Of the orders, those that repeat the same customer's order of the same product placed within the 24 hours before, not cancelled. */
+  repeats: number;
+  /** Of the orders, those Meta accepted a Purchase for, at whichever stage the store reports purchases. */
+  sentToMeta: number;
   collected: number;
   goodsCost: number;
   unknownCostUnits: number;
@@ -56,6 +66,7 @@ export const emptyMetrics = (): ReportMetrics => ({
   video3sViews: 0,
   videoThruplays: 0,
   metaPurchases: 0,
+  metaPurchaseValueOwn: [],
   metaLeads: 0,
   metaMessaging: 0,
   orders: 0,
@@ -66,6 +77,10 @@ export const emptyMetrics = (): ReportMetrics => ({
   returned: 0,
   deliveryCancelled: 0,
   inProgress: 0,
+  orderValue: 0,
+  toConfirm: 0,
+  repeats: 0,
+  sentToMeta: 0,
   collected: 0,
   goodsCost: 0,
   unknownCostUnits: 0,
@@ -89,6 +104,7 @@ export function mergeMetrics(into: ReportMetrics, from: ReportMetrics): ReportMe
   }
   for (const money of from.unratedSpend) addMoney(into.unratedSpend, money.currency, money.amount);
   for (const money of from.spendOwn) addMoney(into.spendOwn, money.currency, money.amount);
+  for (const money of from.metaPurchaseValueOwn) addMoney(into.metaPurchaseValueOwn, money.currency, money.amount);
   return into;
 }
 
@@ -109,10 +125,25 @@ export interface Derived {
   /** ThruPlays ÷ 3-second video views. */
   holdRate: number | null;
   clickToOrder: number | null;
+  /** Cash collected on delivered orders ÷ ad spend; null without spend in dinars. */
+  roas: number | null;
+  /** What the orders were placed for ÷ ad spend: the ROAS if every order were delivered. */
+  orderedRoas: number | null;
+  /** Meta's own: its purchase value ÷ spend, in the one currency of the row; null across currencies. */
+  metaRoas: number | null;
 }
 
 const ratio = (a: number, b: number): number | null => (b > 0 ? a / b : null);
 const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Meta's ROAS as Ads Manager shows it: purchase value ÷ spend, both in the account's currency; null, as Ads Manager's "—", without a purchase value, without spend, or across currencies. */
+export function metaRoasOf(m: Pick<ReportMetrics, "spendOwn" | "metaPurchaseValueOwn">): number | null {
+  const currencies = new Set([...m.spendOwn, ...m.metaPurchaseValueOwn].map((x) => x.currency));
+  if (currencies.size !== 1 || m.spendOwn.length !== 1) return null;
+  const spend = m.spendOwn[0]!.amount;
+  const value = m.metaPurchaseValueOwn[0]?.amount ?? 0;
+  return spend > 0 && value > 0 ? value / spend : null;
+}
 
 /** The figures read from the metrics: rates and costs per order, and the contribution. */
 export function derive(m: ReportMetrics): Derived {
@@ -130,5 +161,8 @@ export function derive(m: ReportMetrics): Derived {
     hookRate: ratio(m.video3sViews, m.impressions),
     holdRate: ratio(m.videoThruplays, m.video3sViews),
     clickToOrder: ratio(m.orders, m.linkClicks),
+    roas: spend === null ? null : ratio(m.collected, spend),
+    orderedRoas: spend === null ? null : ratio(m.orderValue, spend),
+    metaRoas: metaRoasOf(m),
   };
 }

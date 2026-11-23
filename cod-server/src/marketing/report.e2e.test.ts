@@ -233,7 +233,7 @@ describe("the ads report", () => {
   it("says what keeps the numbers from being whole", async () => {
     await run("UPDATE marketing_objects SET effective_status = 'ACTIVE' WHERE object_id IN ('A', 'B')");
     const report = await november();
-    expect(report.tracking).toEqual({ activeAdsWithoutTemplate: { count: 1, names: ["Old post"] }, adOrdersWithoutAdId: 1, accountsWithErrors: 0, ordersFromUnfollowedAccounts: 0, accountsAtMetaPrice: ["dzd"], repeatOrders: 0 });
+    expect(report.tracking).toEqual({ activeAdsWithoutTemplate: { count: 1, names: ["Old post"] }, adOrdersWithoutAdId: 1, accountsWithErrors: 0, ordersFromUnfollowedAccounts: 0, accountsAtMetaPrice: ["dzd"], repeatOrders: 0, repeatOrdersSent: 0 });
     await run("UPDATE marketing_objects SET effective_status = NULL WHERE object_id IN ('A', 'B')");
   });
 
@@ -358,9 +358,15 @@ describe("the ads report", () => {
       await sold(`l-${id}`, id);
       await shopperPlaced(id, at);
     }
+    const sent = (orderId: string, stage: string, status: string) => run("INSERT INTO capi_event_log (id, order_id, event_name, status, sent_at, stage) VALUES (?, ?, 'Purchase', ?, ?, ?)", `c-${orderId}-${stage}`, orderId, status, T, stage);
+    await sent("r1", "checkout", "sent");
+    await sent("r2", "checkout", "sent");
+    await sent("r3", "checkout", "failed");
     const december = await finance().get("/api/marketing/report?from=2026-12-01&to=2026-12-31");
     expect(december.body.data.tracking.repeatOrders).toBe(1);
-    expect(december.body.data.totals.metrics.orders).toBe(4);
+    expect(december.body.data.tracking.repeatOrdersSent).toBe(1);
+    expect(december.body.data.totals.metrics).toMatchObject({ orders: 4, repeats: 1, sentToMeta: 2 });
+    expect(december.body.data.byAccount.reduce((sum: number, a: { metrics: { orders: number } }) => sum + a.metrics.orders, 0)).toBe(4);
   });
 
   it("reads the period's orders and lines through indexes, never every order the store had", async () => {

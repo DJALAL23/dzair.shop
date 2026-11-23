@@ -102,6 +102,8 @@ export interface OrderListItem extends OrderBase {
   flagged?: number;
   /** For an open order, the other open orders of its phone placed within 24 hours of it. */
   samePhoneCount?: number;
+  /** A repeat order Meta was never sent a Purchase for. */
+  metaHeldBack?: boolean;
   /** The Active Flag rules that flagged it. */
   flagReasons?: RuleMatch[];
   shipmentId: string | null;
@@ -191,6 +193,8 @@ export interface OrderDetail extends OrderBase {
   assignmentHistory?: AssignmentStep[];
   /** The customer's other orders placed within 24 hours of this one, cancelled ones too, oldest first. */
   samePhoneOrders?: PhoneTwin[];
+  /** What Meta was told about the purchase; null when nothing was sent, tried or held back. */
+  metaPurchase?: { state: "sent" | "failed" | "held_back"; at: string | null; stage: string | null; error: string | null; repeatOf: { id: string; orderNumber: string } | null } | null;
 }
 
 /** Another order of the same phone, from the day around an order. */

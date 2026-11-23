@@ -1,19 +1,19 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, CalendarDays, Check, CheckCircle2, ChevronRight, Copy, Info, Megaphone, ShoppingBag } from "lucide-react";
+import { AlertTriangle, CalendarDays, Check, CheckCircle2, ChevronRight, Copy, Info, Megaphone, Scale, ShoppingBag } from "lucide-react";
 import { Alert, Badge, Button, Card, CellEmpty, Dialog, EmptyState, InfoTip, LinkButton, PageHeader, Select, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSkeleton, Tabs } from "@/components/ui";
 import { canScope, RequireAuth, useIdentity } from "@/features/auth/components/RequireAuth";
 import { DashboardPage } from "@/components/layout/page";
 import { useLocale, useT } from "@/i18n/react";
-import { formatDinars } from "@/features/finance/model";
 import { relativeTime } from "@/lib/relative-time";
 import { formatStoreDay, storeDay } from "@/lib/store-time";
 import { wilayaLabel } from "@/lib/places";
 import { META_URL_TEMPLATE } from "../../../../../cod-shared/marketing/meta/url-template";
 import { getAdsReport } from "../api";
 import { formatIn } from "./RealCostSheet";
-import { formatForeign, formatSpend, Head, MiniStats, numberLocale, percent } from "./table-parts";
+import { formatAdDinars, formatForeign, formatRoas, formatSpend, Head, MiniStats, numberLocale, percent } from "./table-parts";
 import { CreativeTable, PlacementTable } from "./BreakdownTables";
-import { COLUMN_SETS, healthOf, lastSyncedAt, metaCharged, metaSays, PERIODS, perUnit, periodDays, rowsAt, spendParts, totalsOf, verdictOf, type ColumnKey, type ColumnSet, type HealthItem, type Level, type PeriodKey, type Verdict } from "../report-model";
+import { GROUP_EDGE, Metric, MetricTable } from "./MetricTable";
+import { accountMoney, COLUMNS, orderStages, resultPending, STAGES, type Stage, healthOf, lastSyncedAt, metaSays, PERIODS, periodDays, rowsAt, spendParts, verdictOf, type HealthItem, type Level, type PeriodKey, type Verdict } from "../report-model";
 import type { AdsReport, ProductRow, ReportPart, ReportRow } from "../types";
 
 type View = Level | "product" | "wilaya" | "placement" | "creative";
@@ -23,22 +23,6 @@ const BREAKDOWNS: readonly View[] = ["product", "wilaya", "placement", "creative
 type Within = { campaignId?: string; campaignName?: string; adsetId?: string; adsetName?: string };
 type T = ReturnType<typeof useT>;
 type Locale = ReturnType<typeof useLocale>;
-
-const COLUMNS_KEY = "wocart.ads.columns";
-const MOBILE_COLUMNS: Record<ColumnSet, readonly ColumnKey[]> = {
-  profit: ["spend", "orders", "contribution"],
-  funnel: ["spend", "link_clicks", "orders"],
-  meta: ["spend", "meta_results", "orders"],
-};
-
-function readColumns(): ColumnSet {
-  try {
-    const saved = window.localStorage.getItem(COLUMNS_KEY);
-    return saved === "funnel" || saved === "meta" ? saved : "profit";
-  } catch {
-    return "profit";
-  }
-}
 
 /**
  * The ads report: what the ads spent and what they really brought. The few
@@ -54,14 +38,12 @@ function Gated() {
   const [period, setPeriod] = useState<PeriodKey>("30d");
   const [view, setView] = useState<View>("campaign");
   const [within, setWithin] = useState<Within>({});
-  const [columns, setColumns] = useState<ColumnSet>("profit");
   const [healthOpen, setHealthOpen] = useState(false);
+  const [checkOpen, setCheckOpen] = useState(false);
   const [report, setReport] = useState<AdsReport | null>(null);
   const [failed, setFailed] = useState(false);
   const [version, setVersion] = useState(0);
   const days = periodDays(period, storeDay());
-
-  useEffect(() => setColumns(readColumns()), []);
 
   useEffect(() => {
     if (!canRead) return;
@@ -87,15 +69,6 @@ function Gated() {
   const followed = report?.accounts.filter((a) => a.followed) ?? [];
   const ready = report !== null && followed.length > 0;
   const health = report ? healthOf(report) : null;
-
-  function chooseColumns(next: ColumnSet) {
-    setColumns(next);
-    try {
-      window.localStorage.setItem(COLUMNS_KEY, next);
-    } catch {
-      // Only a convenience: the choice is not kept.
-    }
-  }
 
   function showView(next: View) {
     setView(next);
@@ -126,7 +99,7 @@ function Gated() {
   }
 
   return (
-    <DashboardPage>
+    <DashboardPage wide>
       <PageHeader title={t("page.title")} subtitle={t("page.subtitle")} className="mb-5" actions={ready ? <SyncStamp at={lastSyncedAt(report)} /> : undefined} />
       <div className="@container space-y-4">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -170,11 +143,14 @@ function Gated() {
           <Onboarding />
         ) : (
           <>
-            <Kpis report={report} />
+            <Summary report={report} onCheck={() => setCheckOpen(true)} />
             <Card flush className="overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2.5">
-                <div className="hidden min-w-0 @3xl:block">
-                  <Tabs<View> label={t("table.level")} value={view} onChange={showView} items={views} />
+                <div className="hidden min-w-0 items-center gap-2 @3xl:flex">
+                  <Tabs<View> label={t("table.level")} value={view} onChange={showView} items={views.filter((v) => !BREAKDOWNS.includes(v.key))} />
+                  <span aria-hidden="true" className="h-5 w-px bg-border" />
+                  <span className="text-xs text-muted-foreground">{t("table.by")}</span>
+                  <Tabs<View> label={t("table.breakdowns")} value={view} onChange={showView} items={views.filter((v) => BREAKDOWNS.includes(v.key))} />
                 </div>
                 <Select size="sm" wrapperClassName="min-w-0 flex-1 @3xl:hidden" aria-label={t("table.level")} prefix={<span className="text-muted-foreground">{t("table.view")}</span>} value={view} onChange={(event) => showView(event.currentTarget.value as View)}>
                   {views.map(({ key, label, count }) => (
@@ -183,15 +159,6 @@ function Gated() {
                     </option>
                   ))}
                 </Select>
-                {!BREAKDOWNS.includes(view) && (
-                  <Select size="sm" wrapperClassName="min-w-0 flex-1 @3xl:flex-none" aria-label={t("table.columns")} prefix={<span className="text-muted-foreground">{t("table.columns")}</span>} value={columns} onChange={(event) => chooseColumns(event.currentTarget.value as ColumnSet)}>
-                    {(Object.keys(COLUMN_SETS) as ColumnSet[]).map((key) => (
-                      <option key={key} value={key}>
-                        {t(`table.sets.${key}`)}
-                      </option>
-                    ))}
-                  </Select>
-                )}
               </div>
               {!BREAKDOWNS.includes(view) && within.campaignId && (
                 <Breadcrumb
@@ -215,13 +182,14 @@ function Gated() {
               ) : view === "product" ? (
                 <ProductTable products={report.products} />
               ) : (
-                <LevelTable rows={rowsAt(report, view, within)} level={view} columns={columns} onOpen={open} />
+                <LevelTable report={report} rows={rowsAt(report, view, within)} level={view} within={within} onOpen={open} />
               )}
             </Card>
           </>
         )}
       </div>
       {healthOpen && health && <HealthPanel health={health} onClose={() => setHealthOpen(false)} />}
+      {checkOpen && report && <CheckPanel report={report} onClose={() => setCheckOpen(false)} />}
     </DashboardPage>
   );
 }
@@ -301,67 +269,267 @@ function Onboarding() {
 /** An amount's number and currency on one line: "2,002.02 DA" never breaks before "DA". */
 const keepTogether = (amount: string) => amount.replace(/ /g, "\u00a0");
 
-function Kpis({ report }: { report: AdsReport }) {
+/** The order stages' colours, the same as the home page's queues. */
+const STAGE_COLOR: Record<Stage, string> = {
+  to_confirm: "var(--chart-to_confirm)",
+  to_ship: "var(--chart-to_ship)",
+  in_delivery: "var(--chart-on_the_way)",
+  delivered: "var(--chart-delivered)",
+  returned: "var(--chart-returns)",
+  cancelled: "var(--chart-cancelled)",
+};
+
+/**
+ * The whole period in one card, read top to bottom as a COD merchant runs
+ * the business: what the ads cost, the orders they brought, what got
+ * delivered and what is left; then where every order is now; then, in one
+ * line, Meta's own count, with everything needed to check it against Ads
+ * Manager one click away.
+ */
+function Summary({ report, onCheck }: { report: AdsReport; onCheck: () => void }) {
   const t = useT("ads");
   const locale = useLocale();
   const { metrics: m, derived: d } = report.totals;
   const spend = spendParts(m);
-  const meta = metaSays(report.totals);
-  const finished = m.delivered + m.returned + m.cancelled + m.deliveryCancelled;
-  const money = (value: number | null) => (value === null ? "—" : formatDinars(value, locale));
-  const extraForeign = spend.foreign.slice(spend.dinars !== null ? 0 : 1);
-  const charged = metaCharged(m);
-  const items: { key: string; label: string; tip: string; value: ReactNode; hint?: ReactNode; tone?: "success" | "critical"; progress?: number }[] = [
+  const meta = metaSays(report.totals, report.resultKind);
+  const count = (value: number) => value.toLocaleString(numberLocale(locale));
+  const money = (value: number | null) => (value === null ? "—" : formatAdDinars(value, locale));
+  const accounts = report.byAccount ?? [];
+  const pending = resultPending(m);
+  const stages = orderStages(m);
+  const finished = stages.delivered + stages.returned + stages.cancelled;
+  const repeats = m.repeats ?? 0;
+
+  const figures: { key: string; label: string; tip: string; value: ReactNode; lines: ReactNode[]; tone?: "success" | "critical" | "muted" }[] = [
     {
       key: "spend",
       label: t("kpi.spend"),
       tip: t("kpi.spend_tip"),
-      value: spend.dinars !== null ? formatDinars(spend.dinars, locale) : formatForeign(spend.foreign[0], locale),
-      hint:
-        extraForeign.length > 0 ? (
-          <span className="text-tone-warning-text">{t("kpi.spend_unrated", { amount: `⁦${extraForeign.map((f) => keepTogether(formatForeign(f, locale))).join(" + ")}⁩` })}</span>
-        ) : charged ? (
-          t("kpi.meta_charged", { amount: `⁦${charged.map((f) => keepTogether(formatIn(f.amount, f.currency, locale))).join(" + ")}⁩` })
-        ) : undefined,
+      value: spend.dinars !== null ? formatAdDinars(spend.dinars, locale) : formatForeign(spend.foreign[0]!, locale),
+      lines: [
+        spend.foreign.length > 0 && spend.dinars !== null ? <span className="text-tone-warning-text">{t("kpi.spend_unrated", { amount: `⁦${spend.foreign.map((f) => keepTogether(formatForeign(f, locale))).join(" + ")}⁩` })}</span> : null,
+        accounts.length > 0 ? (
+          <button type="button" onClick={onCheck} className="text-start underline decoration-muted-foreground/40 underline-offset-4 hover:text-foreground">
+            {t("summary.accounts", { count: accounts.length, currencies: [...new Set(accounts.map((a) => a.currency))].join(" + ") })}
+          </button>
+        ) : null,
+      ],
     },
-    { key: "orders", label: t("kpi.orders"), tip: t("kpi.orders_tip"), value: m.orders.toLocaleString(numberLocale(locale)), hint: meta ? t(`kpi.meta_${meta.kind}`, { count: meta.count }) : t("kpi.meta_none") },
-    { key: "cost_per_order", label: t("kpi.cost_per_order"), tip: t("kpi.cost_per_order_tip"), value: money(d.costPerOrder), hint: d.confirmationRate !== null ? t("kpi.confirmed", { rate: percent(d.confirmationRate, locale) }) : undefined },
+    {
+      key: "orders",
+      label: t("kpi.orders"),
+      tip: t("kpi.orders_tip"),
+      value: count(m.orders),
+      lines: [d.costPerOrder !== null ? t("summary.per_order", { amount: money(d.costPerOrder) }) : null, repeats > 0 ? t("kpi.repeats_included", { count: repeats }) : null],
+    },
     {
       key: "delivered",
       label: t("kpi.delivered"),
       tip: t("kpi.delivered_tip"),
-      value: m.delivered.toLocaleString(numberLocale(locale)),
-      hint: d.deliveryRate !== null ? t("kpi.delivery_rate", { rate: percent(d.deliveryRate, locale) }) : t("kpi.finished", { finished, total: m.orders }),
-      progress: m.orders > 0 && finished < m.orders ? finished / m.orders : undefined,
+      value: count(m.delivered),
+      lines: [d.costPerDelivered !== null ? t("summary.per_delivered", { amount: money(d.costPerDelivered) }) : t("summary.none_delivered"), d.deliveryRate !== null ? t("kpi.delivery_rate", { rate: percent(d.deliveryRate, locale) }) : null],
     },
-    { key: "cost_per_delivered", label: t("kpi.cost_per_delivered"), tip: t("kpi.cost_per_delivered_tip"), value: money(d.costPerDelivered) },
+    {
+      key: "roas",
+      label: t("kpi.roas"),
+      tip: t("kpi.roas_tip"),
+      value: d.roas === null || pending ? "—" : formatRoas(d.roas, locale),
+      lines: [pending ? t("summary.roas_pending") : t("summary.roas_hint"), d.orderedRoas !== null ? t("summary.roas_if_all", { roas: formatRoas(d.orderedRoas, locale) }) : null],
+      tone: d.roas === null || pending ? "muted" : undefined,
+    },
     {
       key: "contribution",
       label: t("kpi.contribution"),
       tip: t("kpi.contribution_tip"),
-      value: money(d.contribution),
-      hint: d.contribution === null ? <span className="text-tone-warning-text">{t("kpi.needs_rate", { currencies: m.unratedSpend.map((x) => x.currency).join(", ") })}</span> : t("kpi.contribution_hint"),
-      tone: d.contribution === null ? undefined : d.contribution >= 0 ? "success" : "critical",
+      value: d.contribution === null || pending ? "—" : formatAdDinars(d.contribution, locale),
+      lines: [d.contribution === null ? <span className="text-tone-warning-text">{t("kpi.needs_rate", { currencies: m.unratedSpend.map((x) => x.currency).join(", ") })}</span> : pending ? t("summary.pending") : t("kpi.contribution_hint")],
+      tone: d.contribution === null || pending ? "muted" : d.contribution >= 0 ? "success" : "critical",
     },
   ];
+
   return (
-    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-border shadow-card @2xl:grid-cols-3 @5xl:grid-cols-6">
-      {items.map(({ key, label, tip, value, hint, tone, progress }) => (
-        <div key={key} className="flex min-w-0 flex-col bg-card p-4">
-          <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground @md:text-sm">
-            <span className="truncate">{label}</span>
-            <InfoTip label={label}>{tip}</InfoTip>
-          </span>
-          <span className={`mt-2 truncate text-xl font-semibold leading-none tabular-nums @md:text-2xl ${tone === "success" ? "text-tone-success-text" : tone === "critical" ? "text-tone-critical-text" : "text-foreground"}`}>{value}</span>
-          {progress !== undefined && (
-            <span aria-hidden="true" className="mt-2.5 h-1 overflow-hidden rounded-full bg-muted">
-              <span className="block h-full rounded-full bg-foreground/60" style={{ width: `${Math.max(progress * 100, 3)}%` }} />
+    <Card flush className="overflow-hidden">
+      <div className="grid grid-cols-2 gap-px bg-border @3xl:grid-cols-5">
+        {figures.map(({ key, label, tip, value, lines, tone }, index) => (
+          <div key={key} className={`min-w-0 bg-card p-4 @md:p-5 ${index === figures.length - 1 && figures.length % 2 === 1 ? "col-span-2 @3xl:col-span-1" : ""}`}>
+            <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground @md:text-sm">
+              <span className="truncate">{label}</span>
+              <InfoTip label={label}>{tip}</InfoTip>
             </span>
-          )}
-          {hint && <span className="mt-2 line-clamp-2 text-xs text-muted-foreground">{hint}</span>}
+            <span className={`mt-2 block truncate text-2xl font-semibold leading-none tabular-nums @md:text-[1.75rem] ${tone === "success" ? "text-tone-success-text" : tone === "critical" ? "text-tone-critical-text" : tone === "muted" ? "text-muted-foreground" : "text-foreground"}`}>{value}</span>
+            <span className="mt-2 block space-y-0.5 text-xs text-muted-foreground">
+              {lines.filter(Boolean).map((line, i) => (
+                <span key={i} className="block">
+                  {line}
+                </span>
+              ))}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      {m.orders > 0 && (
+        <section className="border-t border-border px-4 py-4 @md:px-5" aria-labelledby="ads-stages">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h2 id="ads-stages" className="text-sm font-semibold text-foreground">
+              {t("summary.stages_title", { count: m.orders })}
+            </h2>
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              {finished < m.orders ? t("summary.stages_open", { finished: count(finished), total: count(m.orders) }) : t("summary.stages_done")}
+              <InfoTip label={t("summary.stages_title", { count: m.orders })}>{t("summary.stages_tip")}</InfoTip>
+            </span>
+          </div>
+          <div className="mt-3 flex h-2 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={STAGES.map((stage) => `${t(`summary.stage.${stage}`)} ${stages[stage]}`).join(", ")}>
+            {STAGES.filter((stage) => stages[stage] > 0).map((stage) => (
+              <span
+                key={stage}
+                className="h-full origin-left animate-[cf-grow_600ms_var(--ease-out-quint)_both] first:rounded-s-full last:rounded-e-full rtl:origin-right"
+                style={{ flexGrow: stages[stage], flexBasis: 0, minWidth: 4, backgroundColor: STAGE_COLOR[stage] }}
+              />
+            ))}
+          </div>
+          <ul className="mt-3 grid grid-cols-2 gap-x-5 gap-y-2 @xl:grid-cols-3 @4xl:flex @4xl:flex-wrap">
+            {STAGES.map((stage) => (
+              <li key={stage} className={`inline-flex items-center gap-2 text-sm ${stages[stage] === 0 ? "text-muted-foreground" : "text-foreground"}`}>
+                <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: stages[stage] === 0 ? "var(--color-border)" : STAGE_COLOR[stage] }} />
+                {t(`summary.stage.${stage}`)}
+                <span className="font-semibold tabular-nums">{count(stages[stage])}</span>
+                {stages[stage] > 0 && <span className="text-xs tabular-nums text-muted-foreground">{percent(stages[stage] / m.orders, locale)}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {(m.orders > 0 || meta) && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border bg-subtle/60 px-4 py-2.5 text-xs text-muted-foreground @md:px-5">
+          <span>
+            {meta?.kind === "purchases" ? t("summary.meta_line", { count: meta.count, sent: count(m.sentToMeta ?? 0) }) : meta ? t(`kpi.meta_${meta.kind}`, { count: meta.count }) : t("kpi.meta_none")}
+          </span>
+          <button type="button" onClick={onCheck} className="inline-flex items-center gap-1 font-medium text-foreground hover:underline underline-offset-4">
+            {t("summary.check")}
+            <ChevronRight size={13} aria-hidden="true" className="rtl:rotate-180" />
+          </button>
         </div>
-      ))}
-    </div>
+      )}
+    </Card>
+  );
+}
+
+/**
+ * Everything needed to check the page against Ads Manager, out of the way
+ * until asked for: each ad account's spend in its own currency and the dinars
+ * it was counted at, then the orders beside what Meta was told and counted.
+ */
+function CheckPanel({ report, onClose }: { report: AdsReport; onClose: () => void }) {
+  const t = useT("ads");
+  const locale = useLocale();
+  const m = report.totals.metrics;
+  const meta = metaSays(report.totals, report.resultKind);
+  const count = (value: number) => value.toLocaleString(numberLocale(locale));
+  const accounts = report.byAccount ?? [];
+  const repeats = m.repeats ?? 0;
+  const sent = m.sentToMeta ?? 0;
+  const metaCount = meta?.kind === "purchases" ? meta.count : 0;
+  const repeatsSent = report.tracking.repeatOrdersSent ?? 0;
+  const repeatsHeld = repeats - repeatsSent;
+  const otherNotSent = m.orders - sent - repeatsHeld;
+  const notes: string[] = [];
+  if (repeatsHeld > 0) notes.push(t("versus.repeats_held", { count: repeatsHeld }));
+  if (repeatsSent > 0) notes.push(t("versus.repeats_sent", { count: repeatsSent }));
+  if (otherNotSent > 0) notes.push(t("versus.not_sent", { count: otherNotSent }));
+  if (sent > metaCount) notes.push(t("versus.meta_fewer", { count: sent - metaCount }));
+  else if (metaCount > sent) notes.push(t("versus.meta_more", { count: metaCount - sent }));
+  const rateOf = (currency: string, perUnit: number | null) =>
+    perUnit === null ? <span className="text-tone-warning-text">{t("accounts_table.no_rate")}</span> : t("accounts_table.rate", { unit: formatIn(1, currency, locale), dinars: formatIn(perUnit, "DZD", locale, perUnit < 10 ? 4 : 2) });
+  const steps = [
+    { key: "orders", label: t("versus.orders"), value: m.orders, hint: repeats > 0 ? t("versus.orders_hint", { first: count(m.orders - repeats), repeats: count(repeats) }) : t("versus.orders_hint_none") },
+    { key: "sent", label: t("versus.sent"), value: sent, hint: t("versus.sent_tip") },
+    { key: "meta", label: t("versus.meta"), value: metaCount, hint: t("versus.meta_tip") },
+  ];
+  return (
+    <Dialog open onClose={onClose} placement="end" title={t("check.title")} description={t("check.subtitle")} icon={<Scale size={17} aria-hidden="true" />}>
+      <div className="space-y-7">
+        {accounts.length > 0 && (
+          <section>
+            <h3 className="text-sm font-semibold text-foreground">{t("check.spend_title")}</h3>
+            <p className="mt-0.5 text-xs text-muted-foreground">{t("accounts_table.tip")}</p>
+            <ul className="mt-3 divide-y divide-border overflow-hidden rounded-lg border border-border">
+              {accounts.map((row) => {
+                const money = accountMoney(row.metrics, row.currency);
+                return (
+                  <li key={row.accountId} className="px-3 py-2.5 text-sm">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <bdi className="truncate font-medium text-foreground">{row.name}</bdi>
+                        <Badge size="sm" tone="neutral">
+                          {row.currency}
+                        </Badge>
+                      </span>
+                      <span className="shrink-0 font-semibold tabular-nums text-foreground">{money.dinars === null ? "—" : formatAdDinars(money.dinars, locale)}</span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                      <span>{t("check.charged", { amount: formatIn(money.charged, row.currency, locale) })}</span>
+                      <span aria-hidden="true">×</span>
+                      <span>{rateOf(row.currency, money.perUnit)}</span>
+                    </div>
+                    {row.derived.metaRoas !== null && (
+                      <div className="mt-0.5 text-xs text-muted-foreground">
+                        {t("check.meta_roas", { roas: formatRoas(row.derived.metaRoas, locale), purchases: count(row.metrics.metaPurchases) })}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+              {accounts.length > 1 && (
+                <li className="flex items-center justify-between bg-subtle/60 px-3 py-2.5 text-sm font-semibold">
+                  <span>{t("kpi.spend")}</span>
+                  <span className="tabular-nums">{formatSpend(m, locale)}</span>
+                </li>
+              )}
+            </ul>
+          </section>
+        )}
+        {(m.orders > 0 || meta) && (
+          <section>
+            <h3 className="text-sm font-semibold text-foreground">{t("versus.title")}</h3>
+            <p className="mt-0.5 text-xs text-muted-foreground">{t("versus.title_tip")}</p>
+            <ol className="mt-3 space-y-2">
+              {steps.map((step, index) => (
+                <li key={step.key} className="flex gap-3 rounded-lg border border-border p-3">
+                  <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
+                    {index + 1}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="text-sm font-medium text-foreground">{step.label}</span>
+                      <span className="text-lg font-semibold leading-none tabular-nums text-foreground">{count(step.value)}</span>
+                    </span>
+                    <span className="mt-1 block text-xs text-muted-foreground">{step.hint}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+            {repeatsHeld > 0 && (
+              <a href="/orders?metaHeldBack=true" className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-foreground underline-offset-4 hover:underline">
+                {t("check.see_held", { count: repeatsHeld })}
+                <ChevronRight size={14} aria-hidden="true" className="rtl:rotate-180" />
+              </a>
+            )}
+            {notes.length > 0 && (
+              <ul className="mt-3 space-y-1.5 text-sm text-muted-foreground">
+                {notes.map((note) => (
+                  <li key={note} className="flex items-start gap-2">
+                    <Info size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
+                    {note}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+      </div>
+    </Dialog>
   );
 }
 
@@ -394,126 +562,50 @@ function Breadcrumb({ within, onAll, onCampaign }: { within: Within; onAll: () =
 }
 
 
-function cellOf(key: ColumnKey, part: ReportPart, t: T, locale: Locale): ReactNode {
-  const { metrics: m, derived: d } = part;
-  const money = (value: number | null) => (value === null ? <CellEmpty /> : formatDinars(value, locale));
-  const count = (value: number) => value.toLocaleString(numberLocale(locale));
-  const meta = metaSays(part);
-  switch (key) {
-    case "spend":
-      return d.spend === null ? <span className="text-tone-warning-text">{formatSpend(m, locale)}</span> : money(d.spend);
-    case "orders":
-      return count(m.orders);
-    case "cost_per_order":
-      return money(d.costPerOrder);
-    case "delivered":
-      return count(m.delivered);
-    case "delivery_rate":
-      return d.deliveryRate === null ? <CellEmpty /> : percent(d.deliveryRate, locale);
-    case "cost_per_delivered":
-      return money(d.costPerDelivered);
-    case "contribution":
-      return d.contribution === null ? <CellEmpty /> : <span className={d.contribution < 0 ? "text-tone-critical-text" : "text-tone-success-text"}>{formatDinars(d.contribution, locale)}</span>;
-    case "impressions":
-      return count(m.impressions);
-    case "link_clicks":
-      return count(m.linkClicks);
-    case "cost_per_click":
-      return money(perUnit(d.spend, m.linkClicks));
-    case "click_to_order":
-      return d.clickToOrder === null ? <CellEmpty /> : percent(d.clickToOrder, locale, 1);
-    case "confirmation_rate":
-      return d.confirmationRate === null ? <CellEmpty /> : percent(d.confirmationRate, locale);
-    case "meta_results":
-      return meta ? t(`table.meta_${meta.kind}`, { count: meta.count }) : <CellEmpty />;
-    case "meta_cost_per_result":
-      return meta ? money(perUnit(d.spend, meta.count)) : <CellEmpty />;
-  }
-}
-
-function LevelTable({ rows, level, columns, onOpen }: { rows: ReportRow[]; level: Level; columns: ColumnSet; onOpen: (row: ReportRow) => void }) {
+/** Campaigns, ad sets or ads: each with its ad account and where it sits, and every number in one table. */
+function LevelTable({ report, rows, level, within, onOpen }: { report: AdsReport; rows: ReportRow[]; level: Level; within: Within; onOpen: (row: ReportRow) => void }) {
   const t = useT("ads");
-  const locale = useLocale();
   if (rows.length === 0) return <EmptyState compact icon={<Megaphone />} title={t("table.no_rows_title")} description={t("table.no_rows_body")} />;
-  const opens = level !== "ad";
-  const keys = COLUMN_SETS[columns];
-  const total = totalsOf(rows);
+  const accounts = new Map(report.accounts.map((account) => [account.accountId, account]));
+  const showAccount = new Set(rows.map((row) => row.accountId)).size > 1 || report.accounts.filter((a) => a.followed).length > 1;
+  const campaigns = new Map(report.campaigns.map((row) => [row.id, row.name]));
+  const adsets = new Map(report.adsets.map((row) => [row.id, row.name]));
+
+  function where(row: ReportRow): string | null {
+    const path: string[] = [];
+    if (row.level !== "campaign" && !within.campaignId && row.campaignId) path.push(campaigns.get(row.campaignId) ?? "");
+    if (row.level === "ad" && !within.adsetId && row.adsetId) path.push(adsets.get(row.adsetId) ?? "");
+    return path.filter(Boolean).join(" › ") || null;
+  }
 
   return (
-    <>
-      <ul className="divide-y divide-border @3xl:hidden">
-        {rows.map((row) => (
-          <li key={row.id}>
-            <button type="button" disabled={!opens} onClick={() => onOpen(row)} className="flex w-full items-start gap-3 px-4 py-3.5 text-start transition-colors enabled:active:bg-subtle">
-              <Thumb row={row} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-foreground">
-                  <bdi>{row.name}</bdi>
-                </span>
-                <RowStatus row={row} withTip={false} />
-                <MiniStats items={MOBILE_COLUMNS[columns].map((key) => ({ label: t(`table.col.${key}`), value: cellOf(key, row, t, locale) }))} />
+    <MetricTable
+      rows={rows}
+      rowKey={(row) => row.id}
+      nameLabel={t(`table.name.${level}`)}
+      onOpen={onOpen}
+      canOpen={(row) => row.level !== "ad"}
+      renderName={(row, place) => {
+        const account = row.accountId ? accounts.get(row.accountId) : undefined;
+        const path = where(row);
+        return (
+          <div className="flex items-center gap-3">
+            <Thumb row={row} />
+            <div className={`min-w-0 ${place === "table" ? "max-w-52" : ""}`}>
+              <span className="block truncate font-medium text-foreground" title={row.name}>
+                <bdi>{row.name}</bdi>
               </span>
-              {opens && <ChevronRight size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-muted-foreground rtl:rotate-180" />}
-            </button>
-          </li>
-        ))}
-      </ul>
-      <div className="relative hidden overflow-x-auto @3xl:block">
-        <Table>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead>{t(`table.name.${level}`)}</TableHead>
-              {keys.map((key) => (
-                <Head key={key} label={t(`table.col.${key}`)} tip={t(`table.tip.${key}`)} />
-              ))}
-              {opens && (
-                <TableHead className="w-px">
-                  <span className="sr-only">{t("table.open")}</span>
-                </TableHead>
+              <RowStatus row={row} withTip={place === "table"} account={showAccount && account ? account.name : null} />
+              {path && (
+                <span className="mt-0.5 block truncate text-xs text-muted-foreground" title={path}>
+                  <bdi>{path}</bdi>
+                </span>
               )}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow key={row.id} onClick={opens ? () => onOpen(row) : undefined} className={opens ? "cursor-pointer" : undefined}>
-                <TableCell className="w-full max-w-96">
-                  <div className="flex items-center gap-3">
-                    <Thumb row={row} />
-                    <div className="min-w-0 max-w-56 @5xl:max-w-72">
-                      <span className="block truncate font-medium text-foreground" title={row.name}>
-                        <bdi>{row.name}</bdi>
-                      </span>
-                      <RowStatus row={row} />
-                    </div>
-                  </div>
-                </TableCell>
-                {keys.map((key) => (
-                  <TableCell key={key} numeric>
-                    {cellOf(key, row, t, locale)}
-                  </TableCell>
-                ))}
-                {opens && (
-                  <TableCell className="w-px">
-                    <ChevronRight size={15} aria-hidden="true" className="text-muted-foreground rtl:rotate-180" />
-                  </TableCell>
-                )}
-              </TableRow>
-            ))}
-            {rows.length > 1 && (
-              <TableRow className="bg-subtle/70 font-semibold hover:bg-subtle/70">
-                <TableCell>{t("table.total")}</TableCell>
-                {keys.map((key) => (
-                  <TableCell key={key} numeric>
-                    {cellOf(key, total, t, locale)}
-                  </TableCell>
-                ))}
-                {opens && <TableCell className="w-px" />}
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </div>
-    </>
+            </div>
+          </div>
+        );
+      }}
+    />
   );
 }
 
@@ -528,18 +620,23 @@ const STATUS_DOT: Record<string, string> = {
   in_process: "bg-[var(--tone-warning-text)]",
 };
 
-function RowStatus({ row, withTip = true }: { row: ReportRow; withTip?: boolean }) {
+function RowStatus({ row, withTip = true, account = null }: { row: ReportRow; withTip?: boolean; account?: string | null }) {
   const t = useT("ads");
   const key = row.effectiveStatus ? statusKey(row.effectiveStatus) : null;
   // Only a running ad can still be fixed; on a paused or archived one the warning is noise (Data health counts active ads too).
   const untemplated = row.level === "ad" && row.carriesAdId === false && key === "active";
-  if (!key && !untemplated) return null;
+  if (!key && !untemplated && !account) return null;
   return (
-    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+    <span className="mt-0.5 flex min-w-0 items-center gap-x-2 gap-y-0.5 whitespace-nowrap text-xs text-muted-foreground">
       {key && (
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden="true" className={`size-1.5 rounded-full ${STATUS_DOT[key] ?? "bg-muted-foreground/50"}`} />
           {t(`table.status.${key}`)}
+        </span>
+      )}
+      {account && (
+        <span className={`inline-flex min-w-0 items-center gap-1.5 ${key ? "before:text-subtle-foreground before:content-['·']" : ""}`}>
+          <bdi className="truncate">{account}</bdi>
         </span>
       )}
       {untemplated && (
@@ -565,22 +662,43 @@ function VerdictBadge({ row }: { row: ProductRow }) {
   );
 }
 
-/** Each product's ads cost per order beside its break-even: the most an order of it can cost in ads without losing money. */
+/**
+ * Each product's orders and what became of them, its ads' spend and cost per
+ * order, and the money it brought beside its break-even: the most an order of
+ * it can cost in ads without losing money.
+ */
 function ProductTable({ products }: { products: ProductRow[] | null | undefined }) {
   const t = useT("ads");
   const locale = useLocale();
-  const money = (value: number | null) => (value === null ? <CellEmpty /> : formatDinars(value, locale));
+  const money = (value: number | null) => (value === null ? <CellEmpty /> : formatAdDinars(value, locale));
+  const count = (value: number) => value.toLocaleString(numberLocale(locale));
   if (products === null) return <EmptyState compact icon={<ShoppingBag />} title={t("products.too_long")} />;
   if (!products || products.length === 0) return <EmptyState compact icon={<ShoppingBag />} title={t("table.no_rows_title")} description={t("table.no_rows_body")} />;
   const name = (row: ProductRow) => (
     <>
-      <span className="block truncate font-medium text-foreground">
+      <span className="block truncate font-medium text-foreground" title={row.name}>
         <bdi>{row.name}</bdi>
       </span>
       {row.productId === null && <span className="block text-xs text-muted-foreground">{t("products.deleted")}</span>}
     </>
   );
-  const spend = (row: ProductRow) => (row.spend === null ? <span className="text-tone-warning-text">—</span> : money(row.spend));
+  const spend = (row: ProductRow) => (row.spend === null ? <span className="text-tone-warning-text">{t("table.sub.no_rate")}</span> : row.spend === 0 ? <CellEmpty /> : money(row.spend));
+  const perOrder = (row: ProductRow) => (row.spend === null || row.spend === 0 || row.costPerAdOrder === null ? <CellEmpty /> : money(row.costPerAdOrder));
+  const orders = (row: ProductRow) => <Metric main={count(row.orders)} sub={t("products.sub.from_ads", { count: row.adOrders })} />;
+  const delivered = (row: ProductRow) =>
+    row.orders === 0 ? (
+      <CellEmpty />
+    ) : (
+      <Metric main={count(row.delivered)} sub={[row.deliveryRate === null ? null : percent(row.deliveryRate, locale), row.returned > 0 ? t("table.sub.returned", { count: row.returned }) : null].filter(Boolean)} />
+    );
+  const collected = (row: ProductRow) =>
+    row.delivered === 0 ? <CellEmpty /> : <Metric main={formatAdDinars(row.revenue, locale)} sub={row.marginPerDelivered === null ? null : t("products.sub.margin", { amount: formatAdDinars(row.marginPerDelivered, locale) })} />;
+  const breakEvenCell = (row: ProductRow) => (row.breakEven === null ? <CellEmpty /> : <Metric main={formatAdDinars(row.breakEven, locale)} tone={row.breakEven < 0 ? "critical" : undefined} />);
+  const groups = [
+    { key: "orders", label: t("table.group.orders"), span: 2 },
+    { key: "ads", label: t("products.group.ads"), span: 2 },
+    { key: "money", label: t("table.group.money"), span: 3 },
+  ];
   return (
     <>
       <ul className="divide-y divide-border @3xl:hidden">
@@ -588,15 +706,13 @@ function ProductTable({ products }: { products: ProductRow[] | null | undefined 
           <li key={row.productId ?? `name:${row.name}`} className="px-4 py-3.5">
             <div className="flex items-start justify-between gap-3 text-sm">
               <span className="min-w-0">{name(row)}</span>
-              <span className="shrink-0">
-                <VerdictBadge row={row} />
-              </span>
+              <span className="shrink-0">{verdictOf(row) === "no_spend" ? null : <VerdictBadge row={row} />}</span>
             </div>
             <MiniStats
               items={[
-                { label: t("products.col.per_ad_order"), value: row.spend === 0 ? <CellEmpty /> : money(row.costPerAdOrder) },
-                { label: t("products.col.break_even"), value: money(row.breakEven) },
-                { label: t("products.col.orders"), value: row.orders.toLocaleString(numberLocale(locale)) },
+                { label: t("products.col.orders"), value: orders(row) },
+                { label: t("products.col.per_ad_order"), value: perOrder(row) },
+                { label: t("products.col.break_even"), value: breakEvenCell(row) },
               ]}
             />
           </li>
@@ -606,29 +722,35 @@ function ProductTable({ products }: { products: ProductRow[] | null | undefined 
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead>{t("products.col.product")}</TableHead>
-              <Head label={t("products.col.orders")} tip={t("products.tip.orders")} />
-              <Head label={t("products.col.ad_orders")} tip={t("products.tip.ad_orders")} />
-              <Head label={t("products.col.spend")} tip={t("products.tip.spend")} />
+              <TableHead className="h-8" />
+              {groups.map((group) => (
+                <TableHead key={group.key} colSpan={group.span} className={`h-8 text-center text-[11px] font-semibold uppercase tracking-wide text-muted-foreground ${GROUP_EDGE}`}>
+                  {group.label}
+                </TableHead>
+              ))}
+            </TableRow>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="align-bottom!">{t("products.col.product")}</TableHead>
+              <Head label={t("products.col.orders")} tip={t("products.tip.orders")} edge />
+              <Head label={t("products.col.delivered")} tip={t("products.tip.delivered")} />
+              <Head label={t("products.col.spend")} tip={t("products.tip.spend")} edge />
               <Head label={t("products.col.per_ad_order")} tip={t("products.tip.per_ad_order")} />
+              <Head label={t("products.col.collected")} tip={t("products.tip.collected")} edge />
               <Head label={t("products.col.break_even")} tip={t("products.tip.break_even")} />
               <Head label={t("products.col.verdict")} tip={t("products.tip.verdict")} numeric={false} />
-              <Head label={t("products.col.delivery_rate")} tip={t("products.tip.delivery_rate")} />
             </TableRow>
           </TableHeader>
           <TableBody>
             {products.map((row) => (
               <TableRow key={row.productId ?? `name:${row.name}`}>
                 <TableCell className="w-full max-w-80">{name(row)}</TableCell>
-                <TableCell numeric>{row.orders}</TableCell>
-                <TableCell numeric>{row.adOrders}</TableCell>
-                <TableCell numeric>{spend(row)}</TableCell>
-                <TableCell numeric>{row.spend === 0 ? <CellEmpty /> : money(row.costPerAdOrder)}</TableCell>
-                <TableCell numeric className={row.breakEven !== null && row.breakEven < 0 ? "text-tone-critical-text" : undefined}>
-                  {money(row.breakEven)}
-                </TableCell>
-                <TableCell>{verdictOf(row) === "no_spend" ? <CellEmpty /> : <VerdictBadge row={row} />}</TableCell>
-                <TableCell numeric>{row.deliveryRate === null ? <CellEmpty /> : percent(row.deliveryRate, locale)}</TableCell>
+                <TableCell numeric className={`py-2.5 ${GROUP_EDGE}`}>{orders(row)}</TableCell>
+                <TableCell numeric className="py-2.5">{delivered(row)}</TableCell>
+                <TableCell numeric className={`py-2.5 ${GROUP_EDGE}`}>{spend(row)}</TableCell>
+                <TableCell numeric className="py-2.5">{perOrder(row)}</TableCell>
+                <TableCell numeric className={`py-2.5 ${GROUP_EDGE}`}>{collected(row)}</TableCell>
+                <TableCell numeric className="py-2.5">{breakEvenCell(row)}</TableCell>
+                <TableCell className="py-2.5">{verdictOf(row) === "no_spend" ? <CellEmpty /> : <VerdictBadge row={row} />}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -642,63 +764,31 @@ function ProductTable({ products }: { products: ProductRow[] | null | undefined 
 function WilayaTable({ report }: { report: AdsReport }) {
   const t = useT("ads");
   const locale = useLocale();
-  const money = (value: number | null) => (value === null ? <CellEmpty /> : formatDinars(value, locale));
-  const name = (id: number | null) => (id === null ? t("table.wilaya_unknown") : wilayaLabel(id, String(id), locale) ?? String(id));
-  const spend = (w: ReportPart) => (w.metrics.spendOwn.length === 0 ? <CellEmpty /> : formatSpend(w.metrics, locale));
   if (report.wilayas.length === 0) return <EmptyState compact icon={<Megaphone />} title={t("table.no_rows_title")} description={t("table.no_rows_body")} />;
+  const rows = report.wilayas.map((w) => ({ ...w, name: w.wilayaId === null ? t("table.wilaya_unknown") : (wilayaLabel(w.wilayaId, String(w.wilayaId), locale) ?? String(w.wilayaId)) }));
   return (
     <>
-      <p className="flex items-start gap-2 border-b border-border px-4 py-2.5 text-xs text-muted-foreground @3xl:hidden">
+      <p className="flex items-start gap-2 border-b border-border px-4 py-2.5 text-xs text-muted-foreground">
         <Info size={13} aria-hidden="true" className="mt-px shrink-0" />
         {t("table.wilaya_tip")}
       </p>
-      <ul className="divide-y divide-border @3xl:hidden">
-        {report.wilayas.map((w) => (
-          <li key={w.wilayaId ?? "none"} className="px-4 py-3.5">
-            <span className="block truncate text-sm font-medium text-foreground">{name(w.wilayaId)}</span>
-            <MiniStats
-              items={[
-                { label: t("table.col.spend"), value: spend(w) },
-                { label: t("table.col.orders"), value: w.metrics.orders },
-                { label: t("table.col.cost_per_delivered"), value: money(w.derived.costPerDelivered) },
-              ]}
-            />
-          </li>
-        ))}
-      </ul>
-      <div className="relative hidden overflow-x-auto @3xl:block">
-        <Table>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <Head label={t("table.wilaya")} tip={t("table.wilaya_tip")} numeric={false} />
-              <Head label={t("table.col.spend")} tip={t("table.tip.spend")} />
-              <Head label={t("table.col.link_clicks")} tip={t("table.tip.link_clicks")} />
-              <Head label={t("table.col.orders")} tip={t("table.tip.orders")} />
-              <Head label={t("table.col.delivered")} tip={t("table.tip.delivered")} />
-              <Head label={t("table.col.delivery_rate")} tip={t("table.tip.delivery_rate")} />
-              <Head label={t("table.col.cost_per_delivered")} tip={t("table.tip.cost_per_delivered")} />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {report.wilayas.map((w) => (
-              <TableRow key={w.wilayaId ?? "none"}>
-                <TableCell className="w-full max-w-80">
-                  <span className="block truncate font-medium text-foreground">{name(w.wilayaId)}</span>
-                </TableCell>
-                <TableCell numeric>{spend(w)}</TableCell>
-                <TableCell numeric>{w.metrics.linkClicks}</TableCell>
-                <TableCell numeric>{w.metrics.orders}</TableCell>
-                <TableCell numeric>{w.metrics.delivered}</TableCell>
-                <TableCell numeric>{w.derived.deliveryRate === null ? <CellEmpty /> : percent(w.derived.deliveryRate, locale)}</TableCell>
-                <TableCell numeric>{money(w.derived.costPerDelivered)}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+      <MetricTable
+        rows={rows}
+        rowKey={(row) => String(row.wilayaId ?? "none")}
+        nameLabel={t("table.wilaya")}
+        columns={COLUMNS.filter((key) => key !== "meta_results")}
+        mobile={["spend", "orders", "cost_per_order", "confirmed", "delivered", "cost_per_delivered"]}
+        renderName={(row) => (
+          <span className={`block truncate font-medium ${row.wilayaId === null ? "text-muted-foreground" : "text-foreground"}`}>
+            <bdi>{row.name}</bdi>
+          </span>
+        )}
+      />
     </>
   );
 }
+
+/** A region has no ad account of its own: Meta's count and its currency stay in the campaign tables. */
 
 /** Everything that keeps the numbers from being whole: what to fix, with its fix; what is good to know; what works. */
 function HealthPanel({ health, onClose }: { health: ReturnType<typeof healthOf>; onClose: () => void }) {
@@ -724,11 +814,11 @@ function HealthPanel({ health, onClose }: { health: ReturnType<typeof healthOf>;
       case "at_meta_price":
         return { title: t("health.at_meta_price_title", { names: entry.names.join(", ") }), body: t("health.at_meta_price_body"), action: <LinkButton href="/apps/meta?tab=ads" size="sm" variant="secondary">{t("real_cost.set")}</LinkButton> };
       case "repeat_orders":
-        return { title: t("health.repeat_title", { count: entry.orders }), body: t("health.repeat_body"), action: <LinkButton href="/orders?samePhone=true" size="sm" variant="secondary">{t("health.repeat_open")}</LinkButton> };
+        return { title: t("health.repeat_title", { count: entry.orders }), body: `${t("health.repeat_body")} ${entry.sent > 0 ? t("health.repeat_sent", { count: entry.sent }) : t("health.repeat_held")}`, action: <LinkButton href="/orders?samePhone=true" size="sm" variant="secondary">{t("health.repeat_open")}</LinkButton> };
       case "unfollowed_orders":
         return { title: t("health.unfollowed_title", { count: entry.orders }), body: t("health.unfollowed_body"), action: accounts };
       case "estimated_delivery":
-        return { title: t("health.estimated_title", { amount: formatDinars(entry.amount, locale) }), body: t("health.estimated_body") };
+        return { title: t("health.estimated_title", { amount: formatAdDinars(entry.amount, locale) }), body: t("health.estimated_body") };
       case "unknown_delivery":
         return { title: t("health.unknown_delivery_title", { count: entry.parcels }), body: t("health.unknown_delivery_body") };
       case "maturing":

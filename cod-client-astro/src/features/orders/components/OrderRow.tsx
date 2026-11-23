@@ -1,4 +1,4 @@
-import { Flag, PhoneCall, Star, UserRound } from "lucide-react";
+import { Flag, EyeOff, PhoneCall, Star, UserRound } from "lucide-react";
 import { useLocale, useT } from "@/i18n/react";
 import { listOf, useMatchName } from "@/features/apps/order-protection/words";
 import { relativeTime } from "@/lib/relative-time";
@@ -82,6 +82,20 @@ function SamePhone({ order }: { order: OrderListItem }) {
   );
 }
 
+/** A repeat order Meta was never told about: held back so Meta is not trained on a duplicate. */
+function MetaHeldBack({ order }: { order: OrderListItem }) {
+  const words = useT("orders");
+  if (!order.metaHeldBack) return null;
+  return (
+    <span title={words("meta_purchase.held_tip")} className="inline-flex max-w-full">
+      <Badge tone="neutral" size="sm">
+        <EyeOff size={11} aria-hidden="true" />
+        {words("meta_purchase.held_chip")}
+      </Badge>
+    </span>
+  );
+}
+
 function OrderNumber({ order, className = "" }: { order: OrderListItem; className?: string }) {
   const t = useT("apps");
   const locale = useLocale();
@@ -133,9 +147,10 @@ export function OrderDesktopRow({ order, selection, selectable = false, showAssi
             {order.phone}
           </span>
         </span>
-        {(order.samePhoneCount ?? 0) > 0 && (
-          <span className="mt-1 flex max-w-52 xl:hidden">
+        {((order.samePhoneCount ?? 0) > 0 || order.metaHeldBack) && (
+          <span className="mt-1 flex max-w-52 flex-wrap gap-1 xl:hidden">
             <SamePhone order={order} />
+            <MetaHeldBack order={order} />
           </span>
         )}
         <span className="mt-0.5 flex min-w-0 max-w-52 items-center gap-1.5 text-xs text-muted-foreground xl:max-w-60">
@@ -153,9 +168,10 @@ export function OrderDesktopRow({ order, selection, selectable = false, showAssi
         <span className="block text-xs tabular-nums text-muted-foreground">
           <span dir="ltr">{order.phone}</span>
         </span>
-        {(order.samePhoneCount ?? 0) > 0 && (
-          <span className="mt-1 flex">
+        {((order.samePhoneCount ?? 0) > 0 || order.metaHeldBack) && (
+          <span className="mt-1 flex flex-wrap gap-1">
             <SamePhone order={order} />
+            <MetaHeldBack order={order} />
           </span>
         )}
       </TableCell>
@@ -203,9 +219,10 @@ export function OrderMobileCard({ order, selection, showAssignee = false }: Pick
             {order.phone}
           </span>
         </div>
-        {(order.samePhoneCount ?? 0) > 0 && (
-          <div className="mt-1 flex">
+        {((order.samePhoneCount ?? 0) > 0 || order.metaHeldBack) && (
+          <div className="mt-1 flex flex-wrap gap-1">
             <SamePhone order={order} />
+            <MetaHeldBack order={order} />
           </div>
         )}
         <div className="mt-2 flex min-w-0 items-center justify-between gap-3">

@@ -45,6 +45,7 @@ import { nextStoreDay, storeDayStart } from "../time/store-day";
 import { displayName } from "./meta/entities";
 import { historicWilaya } from "./meta/regions";
 import { earlierPurchaseSql } from "../orders/repeats";
+import { metaPurchaseSentSql } from "./meta-sends";
 import { placementOfBreakdown, placementOfClick, PLACEMENTS, type Placement } from "./placements";
 
 export interface Period {
@@ -101,6 +102,10 @@ export interface OrderFact {
   /** Where Meta showed the ad clicked, as the link's `{{placement}}` said, and the app it was in. */
   placement?: string | null;
   siteSource?: string | null;
+  /** Products net of coupons plus delivery, in dinars: what the order was placed for. */
+  orderValue?: number;
+  /** Whether Meta accepted a Purchase for it, at whichever stage the store reports purchases. */
+  sentToMeta?: boolean;
 }
 
 /** An ad set's spend in one placement on one of its account's days, added over the account's ad sets. */
@@ -231,13 +236,18 @@ export function addSpend(metrics: ReportMetrics, fact: SpendFact, rates: readonl
   metrics.video3sViews += fact.video3sViews;
   metrics.videoThruplays += fact.videoThruplays;
   metrics.metaPurchases += fact.purchases;
+  addMoney(metrics.metaPurchaseValueOwn, fact.currency, fact.purchaseValueMicros / 1_000_000);
   metrics.metaLeads += fact.leads;
   metrics.metaMessaging += fact.messagingStarted;
 }
 
+/** An order that repeats the same customer's order of the same product placed within the 24 hours before, and is not cancelled. */
+export const isRepeat = (order: Pick<OrderFact, "repeatOf" | "status">): boolean => Boolean(order.repeatOf) && order.status !== "cancelled";
+
 /** Adds one order and what became of it. */
 export function addOrder(metrics: ReportMetrics, order: OrderFact): void {
   metrics.orders += 1;
+  metrics.orderValue += order.orderValue ?? 0;
   if (wasConfirmed(order)) metrics.confirmed += 1;
   const outcome = outcomeOf(order);
   if (order.handoffState === "accepted") metrics.shipped += 1;
@@ -246,6 +256,9 @@ export function addOrder(metrics: ReportMetrics, order: OrderFact): void {
   else if (outcome === "returned") metrics.returned += 1;
   else if (outcome === "delivery_cancelled") metrics.deliveryCancelled += 1;
   else metrics.inProgress += 1;
+  if (outcome === "in_progress" && order.handoffState !== "accepted" && !wasConfirmed(order)) metrics.toConfirm += 1;
+  if (isRepeat(order)) metrics.repeats += 1;
+  if (order.sentToMeta) metrics.sentToMeta += 1;
   if (outcome === "delivered") {
     metrics.collected += order.codAmount ?? 0;
     metrics.goodsCost += order.goodsCost;
@@ -274,8 +287,31 @@ export interface AdInfo {
   videoId: string | null;
 }
 
+/** The result Meta optimises a row for, as Ads Manager's "Results" column counts it. */
+export type ResultKind = "purchases" | "leads" | "messaging";
+
+/** An ad set's result from the event it optimises for, else its campaign's objective; null when neither says. */
+export function resultKindOf(adset: { promotedEvent?: string | null } | undefined, campaign: { objective?: string | null } | undefined): ResultKind | null {
+  const event = adset?.promotedEvent?.toUpperCase();
+  if (event === "PURCHASE") return "purchases";
+  if (event === "LEAD") return "leads";
+  const objective = campaign?.objective?.toUpperCase();
+  if (objective === "OUTCOME_SALES" || objective === "CONVERSIONS" || objective === "PRODUCT_CATALOG_SALES") return "purchases";
+  if (objective === "OUTCOME_LEADS" || objective === "LEAD_GENERATION") return "leads";
+  if (objective === "MESSAGES" || objective === "OUTCOME_ENGAGEMENT") return "messaging";
+  return null;
+}
+
+/** One kind when every row agrees, else null. */
+const commonKind = (kinds: (ResultKind | null)[]): ResultKind | null => {
+  const set = new Set(kinds);
+  return set.size === 1 ? [...set][0]! : null;
+};
+
 export interface ReportRow {
   level: "campaign" | "adset" | "ad";
+  /** What Meta counts as this row's result; null when its campaigns aim at different results or Wocart does not know. */
+  resultKind?: ResultKind | null;
   id: string;
   name: string;
   accountId: string | null;
@@ -292,6 +328,8 @@ export interface ReportRow {
 
 export interface AdsReport {
   period: Period;
+  /** What Meta counts as the result of every campaign shown, when they agree; null when they aim at different results. */
+  resultKind: ResultKind | null;
   totals: { metrics: ReportMetrics; derived: Derived };
   campaigns: ReportRow[];
   adsets: ReportRow[];
@@ -301,6 +339,8 @@ export interface AdsReport {
   /** Spend on ads that brought no order Wocart could tie to them in the period. */
   spendWithoutOrders: { metrics: ReportMetrics; derived: Derived; ads: number; adsWithoutTemplate: number };
   accounts: { accountId: string; name: string; currency: string; timezoneName: string; followed: boolean; errorKind?: string | null; recentSyncedAt?: string | null }[];
+  /** Each followed ad account with spend or orders in the period: what Meta charged in its own currency, what that cost in dinars, and its ads' orders. */
+  byAccount: AccountRow[];
   /** By product, with its break-even cost per order (products.ts); null when the period has too many lines to read whole. */
   products?: import("./products").ProductRow[] | null;
   /** What keeps the numbers from being whole, each with its size. */
@@ -317,6 +357,8 @@ export interface AdsReport {
     accountsAtMetaPrice: string[];
     /** Open orders from ads that repeat the same customer's order of the same product within the 24 hours before: a duplicate, or a second real order, until the team calls. */
     repeatOrders: number;
+    /** Of the repeat orders, those still reported to Meta as a purchase (placed before repeats were held back). */
+    repeatOrdersSent: number;
   };
   /**
    * By wilaya, as Meta draws Algeria (the 48 of 1984): Meta's spend in the
@@ -339,6 +381,14 @@ export interface AdsReport {
   creatives: Record<CreativeKind, CreativesPart>;
 }
 
+export interface AccountRow {
+  accountId: string;
+  name: string;
+  currency: string;
+  metrics: ReportMetrics;
+  derived: Derived;
+}
+
 export type CreativeKind = "media" | "titles" | "bodies";
 
 export interface CreativeRow {
@@ -352,6 +402,11 @@ export interface CreativeRow {
   ads: number;
   /** Each of those ads, with Meta's split of its numbers for this video, image or text in it; the most spent first. */
   inAds: CreativeInAd[];
+  /**
+   * The ad's own numbers, for an ad that shows one video Meta does not split:
+   * the whole ad is this video, so its orders are this video's too.
+   */
+  wholeAd?: boolean;
   metrics: ReportMetrics;
   derived: Derived;
 }
@@ -385,7 +440,7 @@ export interface ReportFacts {
   rates: RateFact[];
   /** Each ad account's Real Cost; absent before the report read them. */
   accountRates?: AccountRateFact[];
-  objects: Map<string, { level: string; name: string; campaignId: string | null; adsetId: string | null; accountId: string; effectiveStatus: string | null; thumbnailUrl: string | null; thumbnailExpiresAt: string | null; carriesAdId: boolean | null; link?: string | null }>;
+  objects: Map<string, { level: string; name: string; campaignId: string | null; adsetId: string | null; accountId: string; effectiveStatus: string | null; thumbnailUrl: string | null; thumbnailExpiresAt: string | null; carriesAdId: boolean | null; link?: string | null; videoId?: string | null; objective?: string | null; promotedEvent?: string | null }>;
   accounts: AdsReport["accounts"];
 }
 
@@ -432,8 +487,11 @@ export function buildAdsReport(period: Period, facts: ReportFacts, now: string =
     if (empty(metrics)) continue;
     const object = facts.objects.get(adId);
     const parent = parents.get(adId);
+    const adsetId = parent?.adsetId ?? object?.adsetId ?? null;
+    const campaignId = parent?.campaignId ?? object?.campaignId ?? null;
     ads.push({
       level: "ad",
+      resultKind: resultKindOf(adsetId ? facts.objects.get(adsetId) : undefined, campaignId ? facts.objects.get(campaignId) : undefined),
       id: adId,
       name: object ? displayName(object.name) : adId,
       accountId: parent?.accountId ?? object?.accountId ?? null,
@@ -450,6 +508,7 @@ export function buildAdsReport(period: Period, facts: ReportFacts, now: string =
 
   const rollUp = (level: "adset" | "campaign") => {
     const groups = new Map<string, ReportMetrics>();
+    const kindsOf = new Map<string, (ResultKind | null)[]>();
     const accountOf = new Map<string, string | null>();
     const campaignOf = new Map<string, string | null>();
     for (const ad of ads) {
@@ -457,6 +516,7 @@ export function buildAdsReport(period: Period, facts: ReportFacts, now: string =
       if (!id) continue;
       if (!groups.has(id)) groups.set(id, emptyMetrics());
       mergeMetrics(groups.get(id)!, ad.metrics);
+      kindsOf.set(id, [...(kindsOf.get(id) ?? []), ad.resultKind ?? null]);
       accountOf.set(id, ad.accountId);
       campaignOf.set(id, ad.campaignId);
     }
@@ -464,6 +524,7 @@ export function buildAdsReport(period: Period, facts: ReportFacts, now: string =
       const object = facts.objects.get(id);
       return {
         level,
+        resultKind: commonKind(kindsOf.get(id) ?? []),
         id,
         name: object ? displayName(object.name) : id,
         accountId: accountOf.get(id) ?? object?.accountId ?? null,
@@ -554,6 +615,14 @@ export function buildAdsReport(period: Period, facts: ReportFacts, now: string =
     addSpend(row.metrics, placeless(fact, fact.video3sViews), facts.rates, accountRates);
     addSpend(inAd, placeless(fact, fact.video3sViews), facts.rates, accountRates);
   }
+  const splitAds = new Set((facts.assets ?? []).filter((fact) => fact.kind === "video" || fact.kind === "image").map((fact) => fact.adId));
+  const wholeAds = new Map<string, { info: AssetInfo; ad: ReportRow }>();
+  for (const ad of ads) {
+    const videoId = facts.objects.get(ad.id)?.videoId;
+    if (!videoId || splitAds.has(ad.id) || (ad.metrics.spendOwn.length === 0 && ad.metrics.impressions === 0)) continue;
+    const key = creativeParts.media.has(`video:${videoId}`) || wholeAds.has(`video:${videoId}`) ? `ad:${ad.id}` : `video:${videoId}`;
+    wholeAds.set(key, { info: { kind: "video", name: ad.name, text: null, thumbnailUrl: ad.thumbnailUrl }, ad });
+  }
   const creatives = Object.fromEntries(
     (Object.keys(creativeParts) as CreativeKind[]).map((kind) => {
       const rows = [...creativeParts[kind]]
@@ -566,8 +635,11 @@ export function buildAdsReport(period: Period, facts: ReportFacts, now: string =
             .sort((a, b) => b.metrics.spendDzd - a.metrics.spendDzd || b.metrics.impressions - a.metrics.impressions || a.id.localeCompare(b.id));
           return { key, kind: info.kind, name: info.name, text: info.text, thumbnailUrl: info.thumbnailUrl, ads: ads.size, inAds, metrics, derived: derive(metrics) };
         })
-        .filter((row) => !empty(row.metrics))
-        .sort((a, b) => b.metrics.spendDzd - a.metrics.spendDzd || b.metrics.impressions - a.metrics.impressions || a.key.localeCompare(b.key));
+        .filter((row) => !empty(row.metrics));
+      if (kind === "media")
+        for (const [key, { info, ad }] of wholeAds)
+          rows.push({ key, kind: "video", name: info.name, text: null, thumbnailUrl: info.thumbnailUrl, ads: 1, wholeAd: true, inAds: [{ id: ad.id, name: ad.name, metrics: ad.metrics, derived: ad.derived }], metrics: ad.metrics, derived: ad.derived });
+      rows.sort((a, b) => b.metrics.spendDzd - a.metrics.spendDzd || b.metrics.impressions - a.metrics.impressions || a.key.localeCompare(b.key));
       return [kind, { rows, splitDzd: rows.reduce((sum, row) => sum + row.metrics.spendDzd, 0), totalDzd }];
     }),
   ) as Record<CreativeKind, CreativesPart>;
@@ -579,19 +651,37 @@ export function buildAdsReport(period: Period, facts: ReportFacts, now: string =
     accountsWithErrors: facts.accounts.filter((a) => a.followed && a.errorKind).length,
     ordersFromUnfollowedAccounts: facts.orders.length - orders.length,
     accountsAtMetaPrice: facts.accounts.filter((a) => atMetaPrice.has(a.accountId)).map((a) => a.name).sort((a, b) => a.localeCompare(b)),
-    repeatOrders: orders.filter((o) => o.repeatOf && o.status !== "cancelled").length,
+    repeatOrders: orders.filter(isRepeat).length,
+    repeatOrdersSent: orders.filter((o) => isRepeat(o) && o.sentToMeta).length,
   };
 
+  const accountRows = new Map<string, ReportMetrics>();
+  for (const ad of ads) {
+    if (!ad.accountId) continue;
+    if (!accountRows.has(ad.accountId)) accountRows.set(ad.accountId, emptyMetrics());
+    mergeMetrics(accountRows.get(ad.accountId)!, ad.metrics);
+  }
+  const byAccount: AccountRow[] = facts.accounts
+    .filter((a) => accountRows.has(a.accountId))
+    .map((a) => {
+      const metrics = accountRows.get(a.accountId)!;
+      return { accountId: a.accountId, name: a.name, currency: a.currency, metrics, derived: derive(metrics) };
+    })
+    .sort((a, b) => b.metrics.spendDzd - a.metrics.spendDzd || b.metrics.orders - a.metrics.orders || a.name.localeCompare(b.name));
+
+  const campaignRows = rollUp("campaign");
   const bySpend = (a: ReportRow, b: ReportRow) => b.metrics.spendDzd - a.metrics.spendDzd || b.metrics.orders - a.metrics.orders || a.id.localeCompare(b.id);
   return {
     period,
     totals: { metrics: totals, derived: derive(totals) },
-    campaigns: rollUp("campaign").sort(bySpend),
+    resultKind: commonKind(campaignRows.map((c) => c.resultKind ?? null)),
+    campaigns: campaignRows.sort(bySpend),
     adsets: rollUp("adset").sort(bySpend),
     ads: ads.sort(bySpend),
     ordersFromUnknownAds: { metrics: unknown, derived: derive(unknown) },
     spendWithoutOrders: { metrics: without, derived: derive(without), ads: withoutAds, adsWithoutTemplate: withoutTemplate },
     accounts: facts.accounts,
+    byAccount,
     tracking,
     wilayas,
     placements,
@@ -660,6 +750,8 @@ export async function loadReportFacts(db: AppDb, period: Period): Promise<Report
         repeatOf: earlierPurchaseSql(sql`${orders.id}`),
         placement: orderAttribution.placement,
         siteSource: orderAttribution.siteSource,
+        orderValue: sql<number>`${orders.price} + ${orders.deliveryFee}`,
+        sentToMeta: metaPurchaseSentSql(sql`${orders.id}`),
       })
       .from(orderAttribution)
       .innerJoin(orders, eq(orders.id, orderAttribution.orderId))
@@ -680,6 +772,9 @@ export async function loadReportFacts(db: AppDb, period: Period): Promise<Report
         thumbnailExpiresAt: marketingObjects.thumbnailExpiresAt,
         carriesAdId: marketingObjects.carriesAdId,
         link: marketingObjects.link,
+        videoId: marketingObjects.videoId,
+        objective: marketingObjects.objective,
+        promotedEvent: marketingObjects.promotedEvent,
       })
       .from(marketingObjects)
       .where(and(eq(marketingObjects.platform, "meta"), inArray(marketingObjects.accountId, db.select({ id: marketingAccounts.accountId }).from(marketingAccounts).where(eq(marketingAccounts.platform, "meta"))))),
@@ -749,7 +844,7 @@ export async function loadReportFacts(db: AppDb, period: Period): Promise<Report
   ]);
   return {
     spend: spend as SpendFact[],
-    orders: (tied as (Omit<OrderFact, "adId"> & { adId: string | null })[]).map((o) => ({ ...o, adId: o.adId!, goodsCost: Number(o.goodsCost), unknownCostUnits: Number(o.unknownCostUnits) })),
+    orders: (tied as (Omit<OrderFact, "adId" | "sentToMeta"> & { adId: string | null; sentToMeta: number })[]).map((o) => ({ ...o, adId: o.adId!, goodsCost: Number(o.goodsCost), unknownCostUnits: Number(o.unknownCostUnits), sentToMeta: Boolean(o.sentToMeta), orderValue: Number(o.orderValue) })),
     rates: rates as RateFact[],
     objects: new Map((objects as Array<{ id: string } & Parameters<ReportFacts["objects"]["set"]>[1]>).map(({ id, ...rest }) => [id, rest])),
     accounts: accounts as AdsReport["accounts"],
