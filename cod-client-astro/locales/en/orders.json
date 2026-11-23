@@ -115,7 +115,10 @@
     "line_reward_named": "🎁 Free — {name}",
     "delivery_free_named": "Free — {name}",
     "station": "Desk {code}",
-    "not_given": "Not given"
+    "not_given": "Not given",
+    "units_one": "{count} item",
+    "units_other": "{count} items",
+    "call": "Call {phone}"
   },
   "form": {
     "title_add": "New order",

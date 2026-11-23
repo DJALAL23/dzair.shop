@@ -44,15 +44,16 @@ export function OrderCustomerCard({ order }: OrderCustomerCardProps) {
             <p className="text-xs text-muted-foreground">
               {t("detail.name")}
             </p>
-            <p className="mt-1 text-sm font-medium">
+            <p className="mt-1 text-base font-semibold">
               <bdi>{order.customerName}</bdi>
             </p>
             <a
               href={`tel:${order.phone}`}
-              className="mt-1 inline-flex items-center gap-1 text-sm text-link"
+              className="mt-2 inline-flex min-h-9 items-center gap-2 rounded-lg border border-border px-3 text-base font-semibold tabular-nums tracking-wide text-foreground transition-colors hover:bg-muted"
               dir="ltr"
+              aria-label={t("detail.call", { phone: order.phone })}
             >
-              <Phone size={13} />
+              <Phone size={15} aria-hidden="true" className="text-link" />
               {order.phone}
             </a>
             {order.customerEmail && (

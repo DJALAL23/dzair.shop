@@ -116,7 +116,11 @@
     "line_reward_named": "🎁 Offert — {name}",
     "delivery_free_named": "Offerte — {name}",
     "station": "Point {code}",
-    "not_given": "Non renseigné"
+    "not_given": "Non renseigné",
+    "units_one": "{count} article",
+    "units_many": "{count} articles",
+    "units_other": "{count} articles",
+    "call": "Appeler le {phone}"
   },
   "form": {
     "title_add": "Nouvelle commande",

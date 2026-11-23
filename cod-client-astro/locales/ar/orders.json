@@ -119,7 +119,14 @@
     "line_reward_named": "🎁 مجاني — {name}",
     "delivery_free_named": "مجاني — {name}",
     "station": "المكتب {code}",
-    "not_given": "غير مُدخل"
+    "not_given": "غير مُدخل",
+    "units_zero": "{count} قطعة",
+    "units_one": "قطعة واحدة",
+    "units_two": "قطعتان",
+    "units_few": "{count} قطع",
+    "units_many": "{count} قطعة",
+    "units_other": "{count} قطعة",
+    "call": "اتصل بـ {phone}"
   },
   "form": {
     "title_add": "طلب جديد",

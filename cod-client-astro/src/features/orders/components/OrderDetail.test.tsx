@@ -33,6 +33,7 @@ vi.mock("@/features/auth/components/RequireAuth", () => ({
 
 import { ConfirmDialogProvider } from "@/components/ui";
 import { OrderDetail } from "./OrderDetail";
+import { formatMoney, orderTotal } from "@/features/orders/model";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -118,6 +119,14 @@ describe("an order's page", () => {
     const placed = title.closest("header")!.querySelector(`time[datetime="${ORDER.createdAt}"]`)!;
     expect(placed.textContent).toMatch(/2026/);
     expect(placed.parentElement!.textContent).toContain("Online");
+  });
+
+  it("says what the customer pays and how many items, beside the order's number", async () => {
+    await open();
+    const header = host.querySelector("header")!.textContent ?? "";
+    const units = ORDER.products.reduce((sum, line) => sum + line.quantity, 0);
+    expect(header).toContain(formatMoney(orderTotal(ORDER), "en"));
+    expect(header).toContain(units === 1 ? "1 item" : `${units} items`);
   });
 
   it("reads the order first, what to do now next, and where it came from last", async () => {
