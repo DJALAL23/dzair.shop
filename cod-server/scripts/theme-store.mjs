@@ -123,7 +123,7 @@ async function setup(args) {
   if (!stateArg) fail("--state <dir> is required: the folder that holds this store's database and media.");
   const state = resolve(process.cwd(), stateArg);
   if (resolve(state) === resolve(REPO_DIR, ".wrangler-shared")) fail("--state must not be .wrangler-shared: give the theme's store its own folder.");
-  mkdirSync(state, { recursive: true });
+  mkdirSync(state, { recursive: true, mode: 0o700 });
 
   if (!existsSync(CONFIG)) {
     copyFileSync(TEMPLATE, CONFIG);
