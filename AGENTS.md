@@ -33,6 +33,7 @@ npm ci                              # repo root: every workspace
 npm run typecheck && npm test       # repo root: cod-server, then the dashboard
 cd cod-server && npm run typecheck && npm test
 cd cod-server && npm run dev        # wrangler dev on :8787
+cd cod-server && npm run store:theme -- setup --state <dir>   # a theme's own local store (the starter's npm run store:setup calls it)
 cd cod-client-astro && npm run typecheck && npm test
 cd cod-client-astro && npm run dev  # astro dev on :4321
 
