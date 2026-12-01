@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`npm run setup`**: from a clone, one command installs Wocart and every
+  theme in `cod-astro/`, creates a local store, starts its API and dashboard
+  in the background, publishes Arabic, French and English, points each
+  theme's `.dev.vars` at it, and prints the dashboard's sign-in.
+  `npm run store:start`, `store:stop` and `store:status` run it. The store's
+  files and sign-in stay in `~/.wocart/stores/`, readable by the developer
+  alone. `create-wocart-theme` 0.12.0 makes a project of Wocart with the new
+  theme in `cod-astro/`, ready for it.
 - **Meta ads reporting** (migrations 0089, 0090 and 0092; guide:
   https://docs.wocart.store/features/meta-ads). Wocart reads what the
   merchant's Meta ads spent and what Meta counted, and sets it beside the real

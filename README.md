@@ -74,6 +74,19 @@ really delivered.
 
 ## Get started
 
+Wocart on your machine, with its API, dashboard and a store, in one command
+from a clone:
+
+```sh
+npm run setup
+```
+
+It installs everything, creates a local store, starts the API and the
+dashboard in the background, points every theme in `cod-astro/` at the
+store, and prints the dashboard's address and sign-in. The store's files and
+sign-in stay outside the checkout, in `~/.wocart/stores/`, readable by you
+alone. `npm run store:stop` and `npm run store:start` stop and restart it.
+
 | I want to… | Read |
 | :--- | :--- |
 | Run it on my machine | [Local setup](https://docs.wocart.store/self-hosting/local) |
@@ -104,10 +117,12 @@ Build your own storefront or theme on the same SDKs Theme-00 uses.
 | :--- | :--- |
 | [![@wocart/storefront](https://img.shields.io/npm/v/@wocart/storefront?label=%40wocart%2Fstorefront&color=6D28D9)](https://www.npmjs.com/package/@wocart/storefront) | The storefront SDK: typed catalog reads, basket, checkout, phone verification and order tracking, with Astro adapters |
 | [![@wocart/theme](https://img.shields.io/npm/v/@wocart/theme?label=%40wocart%2Ftheme&color=6D28D9)](https://www.npmjs.com/package/@wocart/theme) | The theme contract: component definitions, JSON page documents, and a reference Astro renderer |
-| [![create-wocart-theme](https://img.shields.io/npm/v/create-wocart-theme?label=create-wocart-theme&color=6D28D9)](https://www.npmjs.com/package/create-wocart-theme) | Starts a new theme on both SDKs |
+| [![create-wocart-theme](https://img.shields.io/npm/v/create-wocart-theme?label=create-wocart-theme&color=6D28D9)](https://www.npmjs.com/package/create-wocart-theme) | Starts a new project: Wocart, with your theme in place of Theme-00 |
 
 ```sh
-npm create wocart-theme@latest my-theme
+npm create wocart-theme@latest my-shop
+cd my-shop
+npm run setup
 ```
 
 ## Repository
