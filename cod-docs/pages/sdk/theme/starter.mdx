@@ -7,8 +7,8 @@ import { Callout } from "zudoku/ui/Callout";
 # Quick start with the starter
 
 The fastest way to a Wocart theme is the theme starter. One command creates a
-complete Astro project on `@wocart/storefront` 3.1.0 and `@wocart/theme`
-4.1.0:
+complete Astro project on `@wocart/storefront` 4.7.0 and `@wocart/theme`
+4.3.0:
 
 ```bash
 npm create wocart-theme@latest my-theme
@@ -40,9 +40,10 @@ You can also build a theme from an empty Astro project with the two SDKs
 you, so start here unless you need to.
 
 <Callout type="info" title="What you need">
-Node.js 22.12 or newer, and a Wocart store to read on platform v7.0.0 or
-newer: the address of its API and a store API key. A self-hosted store's API
-runs on `http://localhost:8787` locally.
+Node.js 22.12 or newer, and a Wocart store to read on platform v9.0.0 or
+newer. The project's `npm run store:setup` runs one on your machine from the
+open-source Wocart API (it needs git); or use your own store's API address
+and a store API key.
 </Callout>
 
 ## Create the project
@@ -88,7 +89,27 @@ starts with a letter, and is at most 64 characters (`summer-shop`).
 `theme-00` and `theme-baby` belong to Wocart's own themes and are refused.
 </Callout>
 
-## Run it against your store
+## Run it against a store
+
+**A local store**, made for this theme:
+
+```bash
+cd my-theme
+npm run store:setup     # a local Wocart store, running; writes .dev.vars
+npm run dev             # http://localhost:4321
+```
+
+`store:setup` uses the Wocart checkout the theme sits in, or else downloads
+[Wocart](https://github.com/bighadj22/Wocart) into `~/.wocart/platform` and
+installs its API there (a few minutes, once). It creates the store with an
+admin, starts it on a free port in the background, publishes Arabic, French
+and English, and writes `COD_SERVER_URL` and `STORE_API_KEY` into
+`.dev.vars`. The store's database, photos and keys stay in the project's
+`.wocart/store/`, apart from any other store. `npm run store:catalog -- <file>`
+fills it with products, photos, collections and reviews from one JSON file;
+`npm run store:stop`, `store:start` and `store:status` run it.
+
+**Your own store** instead:
 
 ```bash
 cd my-theme
@@ -119,7 +140,25 @@ npm test              # every test; no network needed
 npm run build         # the Cloudflare Workers build (dist/)
 npm run preview       # the Cloudflare build, served locally by Wrangler
 npm run build:vercel  # the Vercel build (.vercel/output/)
+npm run store:setup   # a local store for this theme (also store:start, store:stop, store:status, store:catalog)
+npm run design:capture -- https://example.com   # measure a website's pages
+npm run design:compare -- home                  # how closely a page matches them
+npm run theme:qa      # page QA in ar, fr and en
+npm run theme:verify  # check, test, build and build:vercel, recorded
+npm run theme:next    # the next step of recreating a design
 ```
+
+Every command runs the same on Windows, macOS and Linux.
+
+## Recreate a website with an AI agent
+
+The project's `prompts/kickoff.md` holds a message to give an AI coding
+agent with the address of a site you like: a Shopify store, a Framer site,
+any public site. The agent measures the site, runs a local store, rebuilds
+the look with the theme's own code (never the site's) and compares the two,
+page by page at desktop and phone widths, until they match; then it runs the
+theme's checks and writes a report. The instructions it follows ship with
+the project, in `prompts/` and `.agents/skills/`.
 
 A change is done when `npm run check`, `npm test`, `npm run build` and
 `npm run build:vercel` all pass, and you have looked at every page you
