@@ -10,7 +10,7 @@
     "left_out_one": "{count} cost is left out: see above",
     "left_out_other": "{count} costs are left out: see above",
     "ads": "Ad spend",
-    "ads_hint": "Facebook, TikTok, Google…",
+    "ads_hint": "TikTok, Google, influencers… (followed Meta accounts count from Meta)",
     "running": "Running costs",
     "running_hint": "Rent, salaries, subscriptions…",
     "per_order": "Per-order costs",
@@ -96,7 +96,8 @@
     "other": "Other"
   },
   "category_help": {
-    "salaries": "Your confirmation team's pay is already counted in Team → Payroll. Add here only people outside it, like a packer or a driver on a salary."
+    "salaries": "Your confirmation team's pay is already counted in Team → Payroll. Add here only people outside it, like a packer or a driver on a salary.",
+    "ads": "Meta ad accounts you follow in Apps → Meta are counted from Meta: enter here only the ads Wocart cannot read (TikTok, Google, influencers…), or they count twice."
   },
   "currency": {
     "DZD": "DA",
@@ -104,7 +105,6 @@
     "EUR": "€"
   },
   "presets": {
-    "facebook_ads": "Facebook ads",
     "tiktok_ads": "TikTok ads",
     "packaging": "Packaging",
     "call_center": "Call center",
@@ -121,7 +121,7 @@
     "view_title": "Cost",
     "start_from": "Start from",
     "name": "Name",
-    "name_placeholder": "Facebook ads for the summer dress",
+    "name_placeholder": "TikTok ads for the summer dress",
     "category": "Category",
     "charged": "When is it charged?",
     "every": "How often",

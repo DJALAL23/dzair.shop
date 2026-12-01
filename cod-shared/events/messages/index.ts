@@ -95,10 +95,13 @@ function facts(language: MessageLanguage, event: BusinessEvent): string[] {
   switch (event.type) {
     case "order.created":
       return [customer(order), destination(language, order), ...lines(order), total].filter((line): line is string => line !== null);
-    case "order.updated":
-      return [customer(order), destination(language, order), `${words.changed}: ${event.data.changedFields.map((field) => language.fields[field]).join(", ")}`].filter(
+    case "order.updated": {
+      const changed = event.data.changedFields;
+      const money = changed.includes("lines") || changed.includes("deliveryFee") ? [...(changed.includes("lines") ? lines(order) : []), total] : [];
+      return [customer(order), destination(language, order), `${words.changed}: ${changed.map((field) => language.fields[field]).join(", ")}`, ...money].filter(
         (line): line is string => line !== null,
       );
+    }
     case "order.line_returned": {
       const line = order.lines.find((candidate) => candidate.id === event.data.lineId);
       return [customer(order), ...(line ? [`• ${words.refused}: ${line.returnedQuantity} × ${fact(line.name)}`] : [])];

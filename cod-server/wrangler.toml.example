@@ -93,10 +93,21 @@ crons = ["0 * * * *", "*/5 * * * *"]
 #   STOREFRONT_URL   → https://store.yourdomain.com    (optional fallback for landing
 #                      page share URLs when the merchant hasn't set their store domain
 #                      in Store Settings yet)
-#   BETTER_AUTH_URL  → https://dashboard.yourdomain.com/api/auth (the dashboard
-#                       Worker's Better Auth origin — JWT issuer verified here)
+#   BETTER_AUTH_URL  → https://dashboard.yourdomain.com/api/auth (the dashboard's
+#                       address + /api/auth: sign-in runs on this Worker but the
+#                       browser reaches it there, through the dashboard's forwarder)
 #   WORKER_SELF_URL  → https://api.yourdomain.com/     (this Worker's own origin;
 #                       required `aud` claim for MCP bearer tokens)
+#   AUTH_TRUSTED_ORIGINS → optional, comma-separated: other addresses the
+#                       dashboard is opened on (e.g. its workers.dev URL);
+#                       list each in ALLOWED_ORIGINS too
+#
+# Sign-in secrets (wrangler secret put …, never in this file):
+#   BETTER_AUTH_SECRET   → the SAME value the dashboard had: it signs the session
+#                          cookies and encrypts the signing keys in D1, so another
+#                          value signs everyone out. New store: openssl rand -hex 32
+#   AUTH_FORWARD_SECRET  → openssl rand -hex 32, set on the dashboard's host too
+#   MCP_LOGIN_TICKET_SECRET → openssl rand -hex 32 (MCP sign-in)
 #
 # Media (https://docs.wocart.store/self-hosting/media): where the store's files are kept, and how browsers
 # fetch them. Locally: this Worker's own bucket, served by GET /media/:key —

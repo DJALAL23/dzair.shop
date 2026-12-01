@@ -9,7 +9,7 @@ Wocart uses two independent authentication schemes. Use the one that matches the
 | Surface | Header | Identity | Typical caller |
 | --- | --- | --- | --- |
 | Merchant API | `X-API-Key` | A dashboard user and their scopes | Back office, automation, server integration |
-| Merchant API | `Authorization: Bearer <JWT>` | A signed-in dashboard session | The dashboard Worker |
+| Merchant API | `Authorization: Bearer <JWT>` | A signed-in dashboard session | The dashboard |
 | Storefront API | `X-Store-API-Key` | A store | Storefront, theme, checkout |
 
 The API reference shows which scheme each operation accepts.

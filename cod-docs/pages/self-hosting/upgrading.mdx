@@ -51,7 +51,65 @@ after the server, from the same checkout.
 ## What each release asks of you
 
 Newest first. Only the entries for migrations your database has not applied
-concern you.
+concern you. A migration without an entry asks nothing beyond the order
+above.
+
+### 0093: sign-in runs on the API server; the dashboard runs on Cloudflare or Vercel
+
+- Sign-in moves from the dashboard to the API server, on the same database.
+  The browser still signs in at the dashboard's address: the dashboard
+  forwards `/api/auth/*` and `/mcp/oauth/login` to the API server. The
+  dashboard binds no database or KV namespace any more, and builds for
+  Cloudflare or Vercel (`DEPLOY_TARGET`).
+- **Find the dashboard's `BETTER_AUTH_SECRET`** before anything else, and
+  prove it opens your store's signing key (it asks for the value, hidden):
+
+  ```bash
+  cd cod-server
+  npm run auth:check-secret -- --remote
+  ```
+
+  Only a value that passes keeps every member signed in. If you lost it, see
+  the reset below.
+- On the API server, set that value and a new forward secret, then migrate
+  (0093 adds the `rateLimits` table) and deploy. The dashboard you run now
+  keeps signing members in on its own until you replace it:
+
+  ```bash
+  npx wrangler secret put BETTER_AUTH_SECRET --env production    # the dashboard's value
+  npx wrangler secret put AUTH_FORWARD_SECRET --env production   # openssl rand -hex 32
+  ```
+
+  If the dashboard is opened on addresses other than the one
+  `BETTER_AUTH_URL` names (its `PUBLIC_TRUSTED_ORIGINS`), list them in the API
+  server's `AUTH_TRUSTED_ORIGINS` for sign-in, and in its `ALLOWED_ORIGINS`
+  for every other call.
+- In `cod-client-astro/wrangler.toml`, delete `[[d1_databases]]`,
+  `[[kv_namespaces]]`, `PUBLIC_APP_URL` and `PUBLIC_TRUSTED_ORIGINS`, and add
+  `COD_SERVER_URL` (the API's origin). Set the same `AUTH_FORWARD_SECRET` on
+  it, then deploy it: members stay signed in.
+- Afterwards, delete the dashboard's old secrets
+  (`npx wrangler secret delete BETTER_AUTH_SECRET`, then
+  `MCP_LOGIN_TICKET_SECRET`) and its KV namespace: it never held sessions.
+- Sign-in rate limits are now counted per visitor address in the database,
+  for every Worker instance together. Signing out ends a session at once.
+- The dashboard can now run on Vercel instead:
+  [Deploy](/self-hosting/deploy) shows how. Moving it is optional; keep its
+  address and members stay signed in.
+- **Lost the old value?** Set a new `BETTER_AUTH_SECRET` on the API server and
+  retire the signing keys it cannot open; tokens already issued keep working
+  until they expire, and every member signs in once more:
+
+  ```bash
+  npx wrangler d1 execute <database> --remote --command "UPDATE jwkss SET expires_at = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE expires_at IS NULL"
+  ```
+
+### 0092: where Meta showed the ads, and which video sold
+
+- Three tables for the ads report's placements and creatives. Nothing to
+  set: the migration has every followed account read its last 28 days again
+  with them. A run uses at most 20 Meta calls, so this can take a few hourly
+  runs.
 
 ### 0091: no Staging; a store on ImageKit needs no R2
 
@@ -72,6 +130,14 @@ concern you.
   review, never `processing`. A review left `processing` is settled into the
   merchant's queue as pending.
 - `npm run r2:lifecycle` is gone.
+
+### 0089–0090: Meta ads reporting
+
+- The tables of [Meta ads reporting](/features/meta-ads) (0089) and each ad
+  account's real cost (0090). Nothing to set: it runs on the hourly cron
+  every deployment already has, and stays off until the merchant pastes a
+  Meta token in **Apps → Meta → Ads reporting** (`meta:manage`). The Ads
+  page needs `finance:read`.
 
 ### Storefront contract 4 (no migration)
 

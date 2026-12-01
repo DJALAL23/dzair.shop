@@ -65,7 +65,13 @@
     "button_on_many": "Filtres, {count} actifs",
     "button_on_other": "Filtres, {count} actifs",
     "title": "Filtrer les commandes",
-    "show": "Voir les commandes"
+    "show": "Voir les commandes",
+    "same_phone": "Même numéro",
+    "any_same_phone": "Toutes les commandes",
+    "same_phone_only": "Recommandé sous 24 h",
+    "meta": "Meta",
+    "any_meta": "Toutes",
+    "meta_held_back": "Non envoyées à Meta (répétées)"
   },
   "type": {
     "online": "En ligne",
@@ -108,7 +114,13 @@
     "delivery_free_offer": "Offerte — par une offre",
     "line_offer_named": "Offre : {name}",
     "line_reward_named": "🎁 Offert — {name}",
-    "delivery_free_named": "Offerte — {name}"
+    "delivery_free_named": "Offerte — {name}",
+    "station": "Point {code}",
+    "not_given": "Non renseigné",
+    "units_one": "{count} article",
+    "units_many": "{count} articles",
+    "units_other": "{count} articles",
+    "call": "Appeler le {phone}"
   },
   "form": {
     "title_add": "Nouvelle commande",
@@ -620,5 +632,68 @@
     "no_answer_cancel_one": "Après {count} appel sans réponse",
     "no_answer_cancel_many": "Après {count} d'appels sans réponse",
     "no_answer_cancel_other": "Après {count} appels sans réponse"
+  },
+  "same_phone": {
+    "chip_one": "{count} commande, même numéro",
+    "chip_many": "{count} commandes, même numéro",
+    "chip_other": "{count} commandes, même numéro",
+    "chip_tip": "Ce numéro a passé d'autres commandes dans les 24 heures autour de celle-ci. Ouvrez la commande pour les comparer.",
+    "title": "Même numéro, même jour",
+    "help": "Les commandes passées par le numéro de ce client dans les 24 heures autour de celle-ci. Un client qui n'a pas vu la confirmation, ou qu'on n'a pas encore rappelé, commande souvent une deuxième fois ; d'autres en veulent vraiment deux. Un seul appel tranche.",
+    "lead_same_product": "A recommandé le même produit. Un seul appel : annulez le doublon, ou gardez les deux si le client en veut deux.",
+    "lead_another_product": "A passé une autre commande aujourd'hui, pour un autre produit. Un seul appel : vous pouvez les expédier ensemble.",
+    "lead_closed": "Les autres commandes de ce numéro sont annulées.",
+    "same_product": "Même produit",
+    "after": "{gap} après",
+    "before": "{gap} avant",
+    "same_time": "Au même moment"
+  },
+  "lines_edit": {
+    "open": "Modifier les produits",
+    "title": "Modifier les produits",
+    "description": "Changez ce que le client a commandé avant l'expédition. Les produits que vous ne touchez pas gardent leur prix ; les prix viennent de votre catalogue et de vos offres.",
+    "gift": "Cadeau",
+    "added": "Nouveau",
+    "variant": "Variante",
+    "quantity": "Quantité de {product}",
+    "less": "Un de moins",
+    "more": "Un de plus",
+    "remove": "Retirer {product}",
+    "removed_product": "Ce produit a été supprimé du catalogue : la ligne peut seulement être gardée ou retirée.",
+    "removed_title": "Retirés",
+    "short": "Stock insuffisant : {available} en stock",
+    "add_title": "Ajouter un produit",
+    "delivery_fee": "Frais de livraison",
+    "store_fee": "Votre tarif pour ces produits à cette adresse : {amount}",
+    "use_store_fee": "L'appliquer",
+    "coupon": "Code promo",
+    "save": "Enregistrer les produits",
+    "saved": "Produits mis à jour",
+    "error": "Impossible de mettre à jour les produits",
+    "error_changed": "La commande a changé entre-temps. Fermez ce panneau et rouvrez-le.",
+    "error_stock": "Le stock ne suffit pas pour cette modification.",
+    "error_has_shipment": "Cette commande a été remise à la livraison : ses produits ne peuvent plus changer ici.",
+    "error_cancelled": "Une commande annulée ne peut pas être modifiée.",
+    "error_variant_required": "Choisissez une variante pour chaque produit vendu par variante.",
+    "error_unavailable": "Un produit ou une variante n'est plus disponible.",
+    "error_no_lines": "La commande doit garder au moins un produit.",
+    "error_fee": "Saisissez des frais de livraison en dinars entiers, 0 ou plus.",
+    "search_product": "Rechercher par nom ou SKU",
+    "no_product_found": "Aucun produit actif ne correspond"
+  },
+  "meta_purchase": {
+    "title": "Meta",
+    "help": "Ce que Wocart a dit à Meta sur l'achat de cette commande. L'algorithme de Meta apprend des achats : une commande qui en répète une autre n'est pas envoyée.",
+    "sent": "Achat envoyé à Meta",
+    "held": "Non envoyée à Meta : commande répétée",
+    "held_of": "Même client et même produit que",
+    "failed": "Meta a refusé l'achat",
+    "held_chip": "Non envoyée à Meta",
+    "held_tip": "Répète une commande précédente : non envoyée pour que Meta n'apprenne pas d'un doublon.",
+    "stage": {
+      "checkout": "À la commande",
+      "confirmed": "À la confirmation",
+      "delivered": "À la livraison"
+    }
   }
 }

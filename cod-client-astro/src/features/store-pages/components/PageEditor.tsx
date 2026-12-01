@@ -429,6 +429,7 @@ export function PageEditor({
                   <Suspense fallback={plainBody}>
                     <div dir={locale === "ar" ? "rtl" : "ltr"}>
                     <PageBodyEditor
+                      key={locale}
                       value={currentDraft.bodyHtml}
                       onChange={(html) => updateCurrentDraft({ bodyHtml: html })}
                       disabled={!canManage}

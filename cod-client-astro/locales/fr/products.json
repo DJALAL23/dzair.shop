@@ -29,7 +29,8 @@
     "edit": "Modifier",
     "delete": "Supprimer",
     "adjust_stock": "Ajuster le stock",
-    "stock_history": "Historique du stock"
+    "stock_history": "Historique du stock",
+    "duplicate": "Dupliquer"
   },
   "filters": {
     "group": "Groupe",
@@ -71,7 +72,7 @@
     "section_options": "Options & Variantes",
     "section_images": "Images",
     "section_settings": "Paramètres",
-    "name_label": "Nom (Anglais)",
+    "name_label": "Nom",
     "name_ar_label": "Nom (Arabe)",
     "name_placeholder": "ex: T-Shirt en coton",
     "name_ar_placeholder": "مثال: قميص قطني",
@@ -340,5 +341,41 @@
     "orders_to_ship_one": "Une commande encore à expédier le contient : elle garde la ligne, et le produit ne pourra plus revenir en stock",
     "orders_to_ship_many": "{count} commandes encore à expédier le contiennent : elles gardent la ligne, et le produit ne pourra plus revenir en stock",
     "orders_to_ship_other": "{count} commandes encore à expédier le contiennent : elles gardent la ligne, et le produit ne pourra plus revenir en stock"
+  },
+  "duplicate": {
+    "title": "Dupliquer {name}",
+    "description": "Créez un nouveau produit à partir de celui-ci : même description, prix, options, variantes, images, collections et traductions.",
+    "name_label": "Nom de la copie",
+    "default_name": "{name} (copie)",
+    "draft": "Enregistré en brouillon : vos clients ne le voient pas et ne peuvent pas l'acheter tant que vous ne l'activez pas.",
+    "stock": "Le stock part de 0, sur le produit et chaque variante. Renseignez-le avant de vendre.",
+    "sku": "Son lien et ses SKU reçoivent « -copy » pour rester uniques. Modifiez-les si vous le souhaitez.",
+    "not_copied": "Les avis, les offres et l'historique des commandes restent sur l'original.",
+    "submit": "Créer le brouillon",
+    "busy": "Création…",
+    "done": "Copie créée en brouillon. Complétez-la, puis activez-la.",
+    "error": "Impossible de dupliquer le produit."
+  },
+  "detail": {
+    "about_title": "À propos de ce produit",
+    "was": "Avant",
+    "no_cost": "Ajoutez un prix de revient pour la voir",
+    "cost": "Coût {amount} · {rate} %",
+    "not_tracked": "Stock non suivi",
+    "out_of_stock": "Rupture : la boutique refuse les commandes",
+    "low_alert_one": "Alerte stock bas à {count} unité",
+    "low_alert_many": "Alerte stock bas à {count} unités",
+    "low_alert_other": "Alerte stock bas à {count} unités",
+    "no_options": "Sans options",
+    "show_more": "Voir plus",
+    "show_less": "Voir moins",
+    "no_description": "Pas encore de description",
+    "category": "Catégorie",
+    "collections": "Collections",
+    "reviews_one": "{count} avis",
+    "reviews_many": "{count} avis",
+    "reviews_other": "{count} avis",
+    "no_reviews": "Pas encore d'avis",
+    "link": "Lien dans la boutique"
   }
 }

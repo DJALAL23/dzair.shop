@@ -31,7 +31,8 @@
     "apps": "Apps",
     "orders_spam": "Spam",
     "orders_team": "Confirmation team",
-    "costs": "Costs"
+    "costs": "Costs",
+    "ads": "Ads"
   },
   "navbar": {
     "search_placeholder": "Search orders, customers, tracking…"

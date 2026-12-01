@@ -36,8 +36,15 @@ src/
   actions/            placing an order and looking one up, through the SDK
 tests/unit/           contract, guards, Studio, checkout, copy and more
 public/fonts/         the two self-hosted font families and their license
+scripts/wocart/       the local store, the design capture and match, QA and checks (npm run …)
+prompts/kickoff.md    the message that has an AI agent recreate a website as this theme
 .agents/skills/       two skills for coding agents
 ```
+
+The commands write `design/` (design captures, comparisons and the report)
+and `.wocart/` (the recorded checks). Both are git-ignored. The local store's
+database, photos, keys and sign-in live outside the project, in
+`~/.wocart/stores/`.
 
 ## How a request becomes a page
 

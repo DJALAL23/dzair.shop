@@ -31,7 +31,7 @@
     "order-protection": "Protection des commandes"
   },
   "descriptions": {
-    "meta": "Votre pixel Meta sur la vitrine et vos commandes envoyées à Meta, pour mesurer et piloter vos publicités.",
+    "meta": "Votre pixel Meta et les commandes envoyées à Meta, et le rapport de ce que vos publicités ont dépensé face aux commandes qu'elles ont vraiment apportées.",
     "dzverify": "Les clients confirment leur téléphone avec un code WhatsApp avant de commander.",
     "turnstile": "La vérification anti-robots de Cloudflare sur votre formulaire de commande, invisible pour les vrais clients.",
     "sendili": "Les e-mails de votre boutique, comme les invitations d'équipe et les réinitialisations de mot de passe, envoyés depuis votre propre domaine.",
@@ -558,5 +558,10 @@
       "unknown_customer": "Aucun nom donné",
       "source": "Provenance"
     }
+  },
+  "meta_tabs": {
+    "label": "App Meta",
+    "pixel": "Pixel et conversions",
+    "ads": "Rapports publicitaires"
   }
 }

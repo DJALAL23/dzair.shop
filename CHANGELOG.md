@@ -7,7 +7,97 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Meta ads reporting** (migrations 0089, 0090 and 0092; guide:
+  https://docs.wocart.store/features/meta-ads). Wocart reads what the
+  merchant's Meta ads spent and what Meta counted, and sets it beside the real
+  orders each ad's click brought, followed to delivery or return. It only
+  reads: it never changes a campaign, a budget or an ad.
+  - **Apps → Meta → Ads reporting**: paste a Meta token (a system user's
+    never expires), follow the ad accounts to report on, and copy the URL
+    parameters that tie an order to its ad. Only followed accounts are read
+    and counted; an unfollowed account keeps the days already read. The
+    hourly cron reads each followed account within Meta's rate limits, and
+    **Sync now** reads one at once.
+  - **Ads** (`finance:read`): spend in dinars, orders, confirmed, delivered,
+    returned, cost per delivered order, ROAS (cash collected on delivered
+    orders ÷ spend) and what is left after ads, by campaign, ad set and ad,
+    by wilaya, by placement, by video and image (Meta's split), and by
+    product with its break-even cost per order. One summary card shows where
+    the period's orders are now, and **Check against Meta** sets each ad
+    account's spend in its own currency, the purchases Wocart sent and the
+    purchases Meta counted side by side, with why they differ.
+  - **Real cost per ad account** (0090): spend counts at what one top-up
+    really cost the merchant's card (for example 1,000 DA charged by Meta =
+    6.69 € × 280 DA), from the day the merchant chooses; without it, the
+    exchange rate set on the Costs page, and never a guessed rate. Dinars
+    show to the centime on the Ads page.
+  - API: `/api/marketing/meta/connections`, `/api/marketing/meta/accounts`
+    (`meta:read`, `meta:manage`), `GET /api/marketing/report` and the real
+    costs (`finance:read`, `finance:manage`). The MCP tool `getAdsReport`
+    gives an AI agent the same report, read-only.
+- **Repeat orders.** An open order whose customer (the same phone) placed
+  another open order within 24 hours is marked in the orders list
+  (`samePhone=true`), and the order page lists the phone's other orders. A
+  repeat of the same product within 24 hours sends Meta no checkout
+  Purchase, from the server or the browser; `metaHeldBack=true` lists those
+  orders. Purchases reported at confirmation or delivery are always sent.
+- **Change what the customer ordered before it ships**
+  (`POST /api/orders/{id}/lines/quote`, `PUT /api/orders/{id}/lines`,
+  `orders:update`): swap a variant, change a quantity, drop or add a product.
+  An untouched line keeps its price, a changed product is priced again by
+  today's quantity offer, a coupon share never grows, and stock moves by the
+  difference, all in one write. Only before the handoff, never on a
+  cancelled order; the activity log names what changed.
+- **Duplicate a product** (`POST /api/products/{id}/duplicate`,
+  `products:manage`): a draft copy with stock 0, its own handle and SKUs,
+  its options, variants, images, collections and translations; reviews,
+  offers and order history stay with the original.
+- The dashboard's browser tab shows the store's name and logo.
+- **A theme's own local store** (`cd cod-server && npm run store:theme --
+  setup --state <dir>`): its own database, a seeded admin, the API and the
+  dashboard on free ports, and its secrets in files only the developer can
+  read. `npm run store:setup` in a theme made with `create-wocart-theme`
+  0.11.0 calls it. The skills deploy "a theme of your own" in place of
+  Theme-00.
+
+### Security
+
+- Signing out, or turning a team member off, ends the session at once: the
+  dashboard's five-minute session cookie cache is gone. The merchant's API
+  key never reaches a cookie, and a member who is turned off gets no token.
+- Sign-in answers only requests the dashboard forwarded, each one signed
+  with `AUTH_FORWARD_SECRET`; anything else gets 403. Its rate limits count
+  each visitor's own address, for every Worker instance together, in the
+  database (migration 0093). They used to be counted per instance.
+
+### Fixed
+
+- A local API server on the template's `http://localhost` address answered
+  500 to every request: the OAuth library accepts only https issuers.
+- Translations: switching a product's description from one language to
+  another no longer saves the first language's text as the second's, and an
+  emptied editor is never stored as a translation (the store shows the
+  default language instead of a blank description).
+- An amount under one dinar keeps its cents, never `0` or `-0`.
+- An order's page names the delivery as home or stop desk, with the desk's
+  code, the wilaya, the commune and the address on their own rows.
+
 ### Changed
+
+- **Sign-in runs on the API server** (migration 0093; self-hosters change
+  their configuration, see the upgrading guide). The browser still signs in
+  at the dashboard's address, which forwards `/api/auth/*` and
+  `/mcp/oauth/login` to `COD_SERVER_URL`. The dashboard binds no database
+  or KV namespace and builds for Cloudflare or Vercel (`DEPLOY_TARGET`;
+  `npm run deploy -- --vercel`). `BETTER_AUTH_SECRET` moves to the API
+  server with the dashboard's value, which `npm run auth:check-secret`
+  proves first; members stay signed in. A dashboard opened on an address
+  other than the one `BETTER_AUTH_URL` names is listed in the API server's
+  `AUTH_TRUSTED_ORIGINS` (sign-in) and `ALLOWED_ORIGINS` (every other call).
+- The API server checks dashboard tokens against the signing keys in its own
+  database, instead of fetching them from the dashboard.
 
 - What a browser is told about tracking is the pixel only: `/store/config`
   and a landing page's `tracking` no longer send `conversionEvent`, and

@@ -1,0 +1,21 @@
+{
+ "recorded": "2026-11-15",
+ "graphVersion": "v27.0",
+ "pages": [
+  {
+   "status": 400,
+   "headers": {
+    "x-ad-account-usage": "{\"acc_id_util_pct\":0,\"reset_time_duration\":0,\"ads_api_access_tier\":\"development_access\"}",
+    "x-app-usage": "{\"call_count\":2,\"total_cputime\":0,\"total_time\":1}"
+   },
+   "body": {
+    "error": {
+     "message": "(#2) Service temporarily unavailable",
+     "type": "OAuthException",
+     "is_transient": true,
+     "code": 2
+    }
+   }
+  }
+ ]
+}

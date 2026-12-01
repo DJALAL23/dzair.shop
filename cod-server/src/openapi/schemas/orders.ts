@@ -217,6 +217,10 @@ export const OrderListItemSchema = OrderBaseSchema.extend({
   flagged: z.number().int().optional().openapi({
     description: "1 if Order Protection flagged this order, 0 otherwise. List responses only (GET /api/orders).",
   }),
+  metaHeldBack: z.boolean().optional().openapi({ description: "A repeat order Meta was never sent a Purchase for: held back so Meta is not trained on duplicates" }),
+  samePhoneCount: z.number().int().optional().openapi({
+    description: "For an open order, how many other open orders of the same customer (same phone) were placed within 24 hours of it: a duplicate, or a second real order; 0 for a cancelled order. List responses only.",
+  }),
   flagReasons: z
     .array(
       z.object({
@@ -318,6 +322,31 @@ export const OrderDetailSchema = OrderBaseSchema.extend({
   needsAttention: z.boolean().optional().openapi({
     description: "The merchant must act on the delivery: the carrier flagged it, the handoff outcome is unknown, or the carrier cancelled it",
   }),
+  metaPurchase: z
+    .object({
+      state: z.enum(["sent", "failed", "held_back"]),
+      at: z.string().nullable(),
+      stage: z.string().nullable(),
+      error: z.string().nullable(),
+      repeatOf: z.object({ id: z.string(), orderNumber: z.string() }).nullable(),
+    })
+    .nullable()
+    .optional()
+    .openapi({ description: "What Meta was told about this order's purchase: sent, failed, or held back as a repeat; null when nothing was sent, tried or held back" }),
+  samePhoneOrders: z
+    .array(
+      z.object({
+        id: z.string(),
+        orderNumber: z.string(),
+        createdAt: z.string(),
+        status: z.enum(ORDER_STATUSES),
+        total: z.number().openapi({ description: "Price plus delivery, in dinars" }),
+        products: z.array(z.string()).openapi({ description: "The names of its products, as sold" }),
+        sharesProduct: z.boolean().openapi({ description: "It has a product in common with this order: most likely the same order placed twice" }),
+      }),
+    )
+    .optional()
+    .openapi({ description: "The customer's other orders (same phone) placed within 24 hours of this one, cancelled ones too, oldest first. Detail view only." }),
   decidedByName: z.string().nullable().optional().openapi({ description: "The name of the member who first decided it" }),
   confirmedByName: z.string().nullable().optional().openapi({ description: "The name of the member credited with confirming it" }),
   assignmentHistory: z
@@ -383,6 +412,71 @@ export const ReturnProductDataSchema = z
     status: OrderProductStatusEnum,
   })
   .openapi("ReturnProductData");
+
+// ─── Delivery quote ───────────────────────────────────────────────────────────
+
+/** What the store charges for delivery of some lines at a destination, and why it is free when it is. */
+export const DeliveryQuoteSchema = z
+  .union([
+    z.object({ available: z.literal(false) }),
+    z.object({
+      available: z.literal(true),
+      rate: z.number().openapi({ description: "The store's rate there, before anything makes it free" }),
+      fee: z.number().openapi({ description: "What the order charges for delivery" }),
+      free: z
+        .union([
+          z.object({ by: z.literal("threshold"), threshold: z.number() }),
+          z.object({ by: z.literal("offer"), offerId: z.string(), offerName: z.string().nullable() }),
+        ])
+        .nullable(),
+    }),
+  ])
+  .openapi("DeliveryQuote");
+
+// ─── Editing an order's lines ─────────────────────────────────────────────────
+
+const StockChangeSchema = z
+  .object({
+    productId: z.string(),
+    variantId: z.string().nullable(),
+    delta: z.number().int().openapi({ description: "How the stock moves: positive, units back in stock; negative, units taken out" }),
+    available: z.number().int().openapi({ description: "What the stock holds now" }),
+  })
+  .openapi("OrderLinesStockChange");
+
+export const OrderLinesQuoteSchema = z
+  .object({
+    lines: z.array(
+      z.object({
+        id: z.string().nullable().openapi({ description: "The line's id; null for a line the edit adds" }),
+        change: z.enum(["kept", "changed", "added"]).openapi({ description: "What the edit does to the line" }),
+        variantChanged: z.boolean(),
+        productId: z.string().nullable(),
+        variantId: z.string().nullable(),
+        productName: z.string(),
+        variantLabel: z.string().nullable(),
+        sku: z.string().nullable(),
+        quantity: z.number().int(),
+        pricePerUnit: z.number(),
+        lineTotal: z.number(),
+        discount: z.number().int(),
+        offerId: z.string().nullable(),
+        offerName: z.string().nullable(),
+        reward: z.boolean(),
+      }),
+    ),
+    removed: z.array(z.object({ id: z.string(), productName: z.string(), variantLabel: z.string().nullable(), quantity: z.number().int() }).passthrough()),
+    price: z.number().openapi({ description: "What the lines cost together: the order's price" }),
+    couponDiscount: z.number().int(),
+    deliveryFee: z.number(),
+    total: z.number().openapi({ description: "What the customer will owe: the price and the delivery fee" }),
+    before: z.object({ price: z.number(), couponDiscount: z.number().int(), deliveryFee: z.number(), total: z.number() }).openapi({ description: "The order as it is now" }),
+    stock: z.array(StockChangeSchema),
+    shortfalls: z.array(StockChangeSchema).openapi({ description: "Items whose stock cannot cover what the edit takes out: saving is refused (INSUFFICIENT_STOCK) while there are any" }),
+    changed: z.boolean().openapi({ description: "False when the lines come out as they are" }),
+    deliveryQuote: DeliveryQuoteSchema.nullable().openapi({ description: "What the store charges for delivery of these lines there; null when the order has no wilaya yet" }),
+  })
+  .openapi("OrderLinesQuote");
 
 // ─── Re-exports ───────────────────────────────────────────────────────────────
 

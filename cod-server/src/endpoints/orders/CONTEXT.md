@@ -91,8 +91,20 @@ Product subtotal, excluding the delivery fee.
 _Avoid_: Product total, item cost, subtotal
 
 **Delivery Fee**:
-What the customer is charged for delivery, fixed when the order is placed.
+What the customer is charged for delivery, set when the order is placed; the
+merchant may change it with a Lines Edit, before handoff.
 _Avoid_: Shipping fee, freight charge
+
+### Changing What Was Ordered
+
+**Lines Edit**:
+Changing an order's lines before its handoff — a variant swapped, a quantity
+changed, a product removed or added — in the same order, with the same
+delivery (`PUT /orders/{id}/lines`, `cod-shared/orders/line-edit.ts`). A
+product none of whose lines changed keeps what it was sold at; a product one
+of whose lines changed is priced again as a whole, as the store prices it
+today. Stock moves by the difference only.
+_Avoid_: Order modification, re-order, amendment
 
 ### Returns at the Door
 
@@ -134,7 +146,15 @@ and the carrier's records rest on it. The database refuses it too (migration
 
 **Edits after handoff**: once a Shipment exists, the order's address, wilaya,
 commune, phone and delivery type are locked; changing the parcel goes through
-the Shipment, when its carrier allows it.
+the Shipment, when its carrier allows it. Its lines are locked too: the
+carrier holds the cash to collect. Void the Shipment to edit them, then hand
+the order off again.
+
+**A Lines Edit never races its neighbours**: it applies only while the order
+is as it was read (status, last change, lines) and has no Shipment. A cancel
+or a deletion that read the lines before an edit is refused or planned again,
+and a carrier handoff that read the order before an edit is refused, so the
+carrier never gets an amount the order no longer has.
 
 **Auto-customer creation**: an order whose customer does not exist yet creates
 the customer from the order data.

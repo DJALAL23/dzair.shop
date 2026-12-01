@@ -13,6 +13,7 @@ import {
 } from "@/endpoints/landing-pages/ai-tools";
 import { VARIANT_TOOL_SCHEMAS, VARIANT_TOOL_OUTPUT_SCHEMAS } from "@/endpoints/variants/ai-tools";
 import { WILAYA_TOOL_SCHEMAS, WILAYA_TOOL_OUTPUT_SCHEMAS } from "@/endpoints/wilayas/ai-tools";
+import { MARKETING_TOOL_SCHEMAS, MARKETING_TOOL_OUTPUT_SCHEMAS } from "@/endpoints/marketing/ai-tools";
 import { STOCK_TOOL_SCHEMAS, STOCK_TOOL_OUTPUT_SCHEMAS } from "@/endpoints/stock/ai-tools";
 import { SHIPPING_PROFILE_TOOL_SCHEMAS, SHIPPING_PROFILE_TOOL_OUTPUT_SCHEMAS } from "@/endpoints/shipping-profiles/ai-tools";
 import { REVIEW_TOOL_SCHEMAS, REVIEW_TOOL_OUTPUT_SCHEMAS } from "@/endpoints/reviews/ai-tools";
@@ -41,6 +42,7 @@ const SCHEMA_SOURCES: Record<string, z.ZodRawShape>[] = [
   LANDING_PAGE_TOOL_SCHEMAS,
   VARIANT_TOOL_SCHEMAS,
   WILAYA_TOOL_SCHEMAS,
+  MARKETING_TOOL_SCHEMAS,
   STOCK_TOOL_SCHEMAS,
   SHIPPING_PROFILE_TOOL_SCHEMAS,
   REVIEW_TOOL_SCHEMAS,
@@ -78,6 +80,7 @@ const OUTPUT_SCHEMA_SOURCES: Record<string, z.ZodType>[] = [
   LANDING_PAGE_TOOL_OUTPUT_SCHEMAS,
   VARIANT_TOOL_OUTPUT_SCHEMAS,
   WILAYA_TOOL_OUTPUT_SCHEMAS,
+  MARKETING_TOOL_OUTPUT_SCHEMAS,
   STOCK_TOOL_OUTPUT_SCHEMAS,
   SHIPPING_PROFILE_TOOL_OUTPUT_SCHEMAS,
   REVIEW_TOOL_OUTPUT_SCHEMAS,

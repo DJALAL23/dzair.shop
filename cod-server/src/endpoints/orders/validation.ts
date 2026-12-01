@@ -14,6 +14,7 @@ import { SHIPMENT_KINDS } from "../../../../cod-shared/shipments/model";
 import { ORDER_STATUSES } from "../../../../cod-shared/orders/lifecycle";
 import type { CallList } from "../../../../cod-shared/orders/calls";
 import { LAST_WILAYA_ID } from "../../../../cod-shared/places";
+import { MAX_LINE_UNITS, MAX_ORDER_LINES } from "../../../../cod-shared/orders/line-edit";
 
 export const createOrderSchema = z.object({
   customerId: z.string().min(1),
@@ -110,6 +111,49 @@ export const returnOrderProductSchema = z.object({
   returnedQuantity: z.number().int().min(0),
 });
 
+const lineQuantity = z.number().int().min(1).max(MAX_LINE_UNITS);
+
+/**
+ * PUT /orders/:id/lines — every line the order is to have: one of its lines
+ * by `id` (with its variant, left out to keep it, and quantity), or a
+ * product to add. A line of the order left out is removed.
+ */
+export const orderLinesSchema = z.object({
+  lines: z
+    .array(
+      z.union([
+        z.object({
+          id: z.string().min(1).describe("One of the order's lines"),
+          variantId: z.string().min(1).nullable().optional().describe("Another variant of the same product; left out, the line keeps its own"),
+          quantity: lineQuantity,
+        }).strict(),
+        z.object({
+          productId: z.string().min(1).describe("A product to add"),
+          variantId: z.string().min(1).nullable().optional().describe("Its variant: required for a product sold by variant"),
+          quantity: lineQuantity,
+        }).strict(),
+      ]),
+    )
+    .min(1)
+    .max(MAX_ORDER_LINES),
+  deliveryFee: z.number().int().min(0).optional().describe("What delivery will cost the customer, in whole dinars; left out, it stays what the order charges"),
+});
+
+export const editOrderLinesSchema = orderLinesSchema.extend({
+  seen: z
+    .object({
+      updatedAt: z.string().min(1),
+      total: z.number().min(0).optional(),
+    })
+    .optional()
+    .describe(
+      "The order as you read it, its `updatedAt`, and the total the quote showed: the edit applies only while the order is still so and still costs that (409 ORDER_CHANGED otherwise, and nothing is written)",
+    ),
+});
+
+export type OrderLinesInput = z.infer<typeof orderLinesSchema>;
+export type EditOrderLinesInput = z.infer<typeof editOrderLinesSchema>;
+
 export const orderFiltersSchema = z.object({
   status: z.enum(ORDER_STATUSES).optional(),
   stage: z
@@ -138,6 +182,16 @@ export const orderFiltersSchema = z.object({
     .transform(() => true)
     .optional()
     .describe("true: only orders Order Protection flagged"),
+  samePhone: z
+    .enum(["true"])
+    .transform(() => true)
+    .optional()
+    .describe("true: only open orders whose customer (same phone) placed another open order within 24 hours: a duplicate, or a second real order"),
+  metaHeldBack: z
+    .enum(["true"])
+    .transform(() => true)
+    .optional()
+    .describe("true: only repeat orders Meta was never sent a Purchase for (held back so Meta is not trained on duplicates)"),
   channel: z
     .string()
     .optional()

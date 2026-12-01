@@ -1,19 +1,55 @@
 import { useEffect, useState } from "react";
-import { Card } from "@/components/ui";
+import { BarChart3, Radio } from "lucide-react";
+import { Card, Tabs } from "@/components/ui";
 import { useT } from "@/i18n/react";
 import { listEventConsumers } from "@/features/events/api";
 import { ConsumerRow } from "@/features/events/components/ConsumerRow";
 import type { EventConsumer } from "@/features/events/types";
 import { MetaSetupSection } from "@/features/apps/meta/MetaSetupSection";
+import { AdsReportingSection } from "@/features/ads/components/AdsReportingSection";
 import type { AppBodyProps } from "@/features/apps/types";
 import { consumerOwner } from "../../../../../cod-shared/apps/catalog";
 
-/** The Meta App: its setup, then its conversions — the Built-in Consumer it keeps — and how each was delivered. */
+type MetaTab = "pixel" | "ads";
+
+const tabFromUrl = (): MetaTab => (new URLSearchParams(window.location.search).get("tab") === "ads" ? "ads" : "pixel");
+
+/**
+ * The Meta App, in two tabs: the Pixel and the conversions sent to Meta (the
+ * Built-in Consumer it keeps), and ads reporting, which reads from Meta.
+ * `?tab=ads` opens the second, so other pages can link to it.
+ */
 export default function MetaApp({ canManage, onSaved }: AppBodyProps) {
+  const t = useT("apps");
+  const [tab, setTab] = useState<MetaTab>(tabFromUrl);
+
+  function choose(next: MetaTab) {
+    setTab(next);
+    const url = new URL(window.location.href);
+    if (next === "ads") url.searchParams.set("tab", "ads");
+    else url.searchParams.delete("tab");
+    window.history.replaceState(window.history.state, "", url);
+  }
+
   return (
-    <div className="space-y-6">
-      <MetaSetupSection canManage={canManage} onSaved={onSaved} />
-      <MetaConversions canManage={canManage} onChanged={onSaved} />
+    <div className="space-y-5">
+      <Tabs<MetaTab>
+        label={t("meta_tabs.label")}
+        value={tab}
+        onChange={choose}
+        items={[
+          { key: "pixel", label: t("meta_tabs.pixel"), icon: Radio },
+          { key: "ads", label: t("meta_tabs.ads"), icon: BarChart3 },
+        ]}
+      />
+      {tab === "pixel" ? (
+        <div className="space-y-6">
+          <MetaSetupSection canManage={canManage} onSaved={onSaved} />
+          <MetaConversions canManage={canManage} onChanged={onSaved} />
+        </div>
+      ) : (
+        <AdsReportingSection canManage={canManage} />
+      )}
     </div>
   );
 }

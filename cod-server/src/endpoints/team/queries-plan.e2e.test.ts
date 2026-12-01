@@ -58,6 +58,7 @@ describe("the team's reads", () => {
     ["the callbacks, soonest first", (db: never) => getAllOrders(db, { callback: "set", limit: 25 })],
     ["the orders with nobody", (db: never) => getAllOrders(db, { teamQueue: "unassigned", limit: 25 })],
     ["one member's orders", (db: never) => getAllOrders(db, { assigneeId: "u-samira", limit: 25 })],
+    ["the orders of one phone within a day", (db: never) => getAllOrders(db, { samePhone: true, limit: 25 })],
     ["one member's counts", (db: never) => getOrderStageStats(db, { archived: "exclude", assigneeId: "u-samira" })],
     ["sharing out", (db: never) => shareOutWaiting(db, new Date(), SYSTEM)],
     ["taking back", (db: never) => takeBackUntouched(db, new Date(), SYSTEM)],
@@ -67,5 +68,23 @@ describe("the team's reads", () => {
     const plans = await plansOf(read as never);
     expect(plans.some((plan) => /\b(orders|o|w|s)\b/.test(plan))).toBe(true);
     for (const plan of plans) expect(scansOrders(plan), plan).toBe(false);
+  });
+});
+
+describe("the orders of one phone", () => {
+  it("find the customer's other orders through the customer's index, in the list, its filter and the order page", async () => {
+    const { ordersOfPhoneAround } = await import("../../../../cod-shared/orders/repeats");
+    const plans = await plansOf(async (db) => {
+      await getAllOrders(db as never, { samePhone: true, limit: 25 });
+      await ordersOfPhoneAround(db as never, { id: "o-none", customerId: "c-none", createdAt: "2026-11-17T09:00:00.000Z" });
+    });
+    const twins = plans.filter((plan) => /\btwin\b/.test(plan));
+    expect(twins.length).toBeGreaterThan(0);
+    for (const plan of twins) {
+      expect(plan).toMatch(/SEARCH twin USING (COVERING )?INDEX idx_orders_customer/);
+      expect(plan).not.toMatch(/SCAN twin/);
+    }
+    const page = plans.find((plan) => !/\btwin\b/.test(plan) && /idx_orders_customer/.test(plan));
+    expect(page, plans.join("\n")).toBeDefined();
   });
 });

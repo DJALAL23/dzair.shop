@@ -280,6 +280,7 @@ const ALL_TOOLS = [
   "deleteShippingProfile",
   "duplicateLandingPage",
   "findCustomerByPhone",
+  "getAdsReport",
   "getCouponDetails",
   "getCustomerDetails",
   "getCustomerGroupDetails",

@@ -56,7 +56,7 @@ export default function RichTextDescriptionEditor({
   );
 
   return (
-    <div className="overflow-hidden rounded-md border border-border/60 bg-card">
+    <div className="relative overflow-hidden rounded-md border border-border/60 bg-card">
       <SimpleEditor
         value={value}
         onChange={handleChange}

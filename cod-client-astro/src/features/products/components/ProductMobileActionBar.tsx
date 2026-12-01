@@ -1,4 +1,4 @@
-import { ArrowLeft, History, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, History, Pencil, Trash2 } from "lucide-react";
 import { useT } from "@/i18n/react";
 import { LinkButton } from "@/components/ui";
 
@@ -8,11 +8,13 @@ export function ProductMobileActionBar({
   canManage,
   onHistory,
   onDelete,
+  onDuplicate,
 }: {
   editHref: string;
   canManage: boolean;
   onHistory: () => void;
   onDelete: () => void;
+  onDuplicate: () => void;
 }) {
   const t = useT("products");
   const icon = "grid size-11 shrink-0 place-items-center rounded-lg shadow-card";
@@ -26,6 +28,9 @@ export function ProductMobileActionBar({
       </button>
       {canManage && (
         <>
+          <button type="button" aria-label={t("actions.duplicate")} onClick={onDuplicate} className={`${icon} text-muted-foreground`}>
+            <Copy size={18} />
+          </button>
           <button type="button" aria-label={t("actions.delete")} onClick={onDelete} className={`${icon} text-destructive`}>
             <Trash2 size={18} />
           </button>

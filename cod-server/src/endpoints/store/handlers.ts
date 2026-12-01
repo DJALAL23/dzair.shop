@@ -32,6 +32,7 @@ import { resolveStorefrontMenu } from "../../../../cod-shared/queries/menus";
 import { getStorefrontCollection } from "../../../../cod-shared/queries/collections";
 import { findShopperOrder } from "../../../../cod-shared/queries/store-order-status";
 import { conversionEventId, resolveConversionForStage } from "@/lib/meta-conversions";
+import { repeatedPurchaseOf } from "../../../../cod-shared/orders/repeats";
 import { stores, orders } from "../../../../cod-shared/db/schema";
 import { LAST_WILAYA_ID, isWilayaId } from "../../../../cod-shared/places";
 import { eq } from "drizzle-orm";
@@ -206,13 +207,15 @@ export async function getStoreOrderTracking(c: Context<AppContext>) {
   }
 
   const decision = resolveConversionForStage(config.conversionEvent, "checkout");
+  // A repeat of the customer's purchase of the day before fires nothing, as the server sends nothing for it.
+  const repeat = decision.shouldFire ? await repeatedPurchaseOf(db, order.id) : null;
 
   return c.json(
     {
       success: true,
       data: {
         pixelId: config.pixelId,
-        event: decision.shouldFire ? decision.eventName ?? null : null,
+        event: decision.shouldFire && !repeat ? decision.eventName ?? null : null,
         eventId: conversionEventId(order.id),
       },
     },

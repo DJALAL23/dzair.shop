@@ -15,7 +15,8 @@ break existing stores.
 [![Instagram](https://img.shields.io/badge/Instagram-Follow%20us-E4405F?style=for-the-badge&logo=instagram&logoColor=white)](https://www.instagram.com/wocart_dz/)
 
 Run a whole store on your own Cloudflare account: storefront, merchant
-dashboard and API on Workers, D1, R2 and KV, with no transaction fees. Ship to
+dashboard and API on Workers, D1, R2 and KV (the storefront and the dashboard
+can run on Vercel instead), with no transaction fees. Ship to
 Algeria's carriers or your own drivers, and send Meta the orders that were
 really delivered.
 
@@ -114,7 +115,7 @@ npm create wocart-theme@latest my-theme
 | Folder | What it is |
 | :--- | :--- |
 | `cod-server/` | The API: Hono on Cloudflare Workers, D1 through Drizzle |
-| `cod-client-astro/` | The merchant dashboard (Astro) |
+| `cod-client-astro/` | The merchant dashboard (Astro), on Cloudflare or Vercel |
 | `cod-shared/` | Schema, queries, permissions and error codes shared by both |
 | `cod-astro/theme-00/` | The reference storefront theme |
 | `cod-docs/` | The documentation site, in English, French and Arabic |

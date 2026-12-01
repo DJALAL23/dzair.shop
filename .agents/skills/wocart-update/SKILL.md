@@ -10,7 +10,8 @@ description: >-
   secrets an update introduces, applies new migrations without losing data,
   and redeploys what changed, reporting each step in plain language. Use when
   the developer asks to update or upgrade Wocart (or CodFlow), pull the latest
-  release, or apply new migrations. For a first install, use wocart-setup.
+  release, apply new migrations, or move an existing dashboard to Vercel. For
+  a first install, use wocart-setup.
 ---
 
 # Wocart update — agent runbook
@@ -65,7 +66,9 @@ for the migrations this store has not applied yet.
    `bighadj22/Wocart.git`. If not, ask where they take updates from, or add
    it: `git remote add upstream https://github.com/bighadj22/Wocart.git` and
    use `upstream` instead of `origin` below.
-3. **Signed in:** `npx wrangler whoami`.
+3. **Signed in:** `npx wrangler whoami`, and `npx vercel whoami` when item 6
+   below finds anything on Vercel (not signed in: `npx vercel login`, which the
+   developer completes in their browser).
 4. **No local edits in the way:** `git status --porcelain`. The gitignored
    configuration files never show; anything listed is a tracked file the
    developer changed. Show the list and let them choose: keep it on a branch,
@@ -86,9 +89,10 @@ for the migrations this store has not applied yet.
 
    Use the same form for the whole update. Switching would create a second
    Worker without the store's secrets or domain.
-6. **Where the storefront runs:** Cloudflare if `cod-astro/theme-00/.vercel/`
-   is absent and the developer confirms; Vercel if it is present. Ask when
-   unsure.
+6. **Where the storefront and the dashboard run:** the storefront on Vercel
+   if `cod-astro/theme-00/.vercel/` is present, the dashboard on Vercel if
+   `cod-client-astro/.vercel/project.json` is present; otherwise on
+   Cloudflare. Confirm with the developer; ask when unsure.
 7. **The rollback point:**
 
    ```bash
@@ -216,30 +220,108 @@ npx wrangler secret put <NAME> [--env production] < ~/.wocart-secret   # as step
 rm ~/.wocart-secret
 ```
 
-**Never regenerate** an existing secret. `MCP_LOGIN_TICKET_SECRET` holds the
-same value on the API server and the dashboard; `BETTER_AUTH_SECRET` is the
-dashboard's alone, and changing it signs every user out.
+**Never regenerate** an existing secret. `BETTER_AUTH_SECRET` opens the
+store's signing key: a new value signs every member out. `AUTH_FORWARD_SECRET`
+holds the same value on the API server and the dashboard.
 
-**Optional clean-up of unused secrets.** Older guides set secrets on the API
-server that it never reads. List the API Worker's secrets (with `--env
-production` when step 0.5 found that form):
+### Sign-in moves to the API server (0093)
+
+Needed once, when the store comes from before 0093: its
+`cod-client-astro/wrangler.toml` still has a `[[d1_databases]]` block, or the
+API Worker's `npx wrangler secret list` shows no `AUTH_FORWARD_SECRET`. Do it
+in this order; each step keeps members signed in.
+
+1. **Find the dashboard's `BETTER_AUTH_SECRET`.** It is in the setup
+   credentials file. Ask the developer for it; never make a new one. Write it
+   to `~/.wocart-secret` (`chmod 600`).
+2. **Prove it** opens the store's signing key, before setting it anywhere:
+
+   ```bash
+   cd cod-server && npm run auth:check-secret -- --remote < ~/.wocart-secret
+   ```
+
+   - `✓`: go on.
+   - `✗` (exit 1): it is not this store's value. Ask for another; try each
+     the developer has. Never set a value that failed.
+   - No value passes: tell the developer every member will have to sign in
+     once more, and do **Lost the value** below only on their explicit yes.
+3. **Set it on the API Worker**, with a new forward secret:
+
+   ```bash
+   npx wrangler secret put BETTER_AUTH_SECRET [--env production] < ~/.wocart-secret
+   openssl rand -hex 32 > ~/.wocart-forward && chmod 600 ~/.wocart-forward   # keep it in the credentials file
+   npx wrangler secret put AUTH_FORWARD_SECRET [--env production] < ~/.wocart-forward
+   ```
+
+4. **Other dashboard addresses.** If the dashboard's `PUBLIC_TRUSTED_ORIGINS`
+   lists an address other than the one `BETTER_AUTH_URL` names (often its
+   `workers.dev` one), ask whether members still open it. If they do, add it
+   to the API's vars, at the top and on `[env.production]`'s `vars` line, in
+   both `AUTH_TRUSTED_ORIGINS = "https://…"` (sign-in) and `ALLOWED_ORIGINS`
+   (every other call).
+5. **Migrate and deploy the API** (steps 5 and 6). The dashboard running now
+   keeps signing members in on its own until it is replaced.
+6. **The dashboard.** Set its forward secret first (the running dashboard
+   ignores it), then its config, then deploy it (step 6):
+
+   ```bash
+   cd cod-client-astro && npx wrangler secret put AUTH_FORWARD_SECRET < ~/.wocart-forward
+   ```
+
+   In `cod-client-astro/wrangler.toml`, add `COD_SERVER_URL` to `[vars]` (the
+   API's origin, the same as `PUBLIC_API_URL`). The `[[d1_databases]]` and
+   `[[kv_namespaces]]` blocks, `PUBLIC_APP_URL` and `PUBLIC_TRUSTED_ORIGINS`
+   are no longer read; remove them on the developer's yes.
+7. **Check** (step 7), and ask the developer to reload a dashboard tab that
+   was already signed in: it must stay signed in.
+8. `rm ~/.wocart-secret ~/.wocart-forward` once both values are in the
+   credentials file.
+
+**After the developer is happy with the update** (a rollback to the old
+dashboard needs them), offer to delete the dashboard's old secrets and its KV
+namespace, which never held sessions. Only on a yes:
+
+```bash
+cd cod-client-astro
+npx wrangler secret delete BETTER_AUTH_SECRET
+npx wrangler secret delete MCP_LOGIN_TICKET_SECRET
+npx wrangler kv namespace list                     # find <prefix>-dashboard-rate-limit
+npx wrangler kv namespace delete --namespace-id <its id>
+```
+
+Keep `MCP_LOGIN_TICKET_SECRET` on the API Worker: it signs AI agents in.
+
+**Lost the value.** Only after the developer's yes: a new
+`BETTER_AUTH_SECRET` (`openssl rand -hex 32`) on the API Worker, then retire
+the signing keys it cannot open. Tokens already issued keep working until
+they expire; then every member signs in once:
+
+```bash
+cd cod-server && node scripts/d1.mjs execute --remote --command "UPDATE jwkss SET expires_at = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE expires_at IS NULL"
+```
+
+### Optional clean-up of unused API secrets
+
+Older guides set secrets on the API server that it never reads. List the API
+Worker's secrets (with `--env production` when step 0.5 found that form):
 
 ```bash
 cd cod-server && npx wrangler secret list [--env production]
 ```
 
-If it shows `BETTER_AUTH_SECRET`, `MCP_REQUEST_STATE_KEY`,
-`COOKIE_ENCRYPTION_KEY` or `API_KEY_SALT`, offer to delete them: the API
-server reads none of them (the dashboard keeps its own `BETTER_AUTH_SECRET`).
-Only on the developer's yes, one at a time, on the **API Worker only**:
+If it shows `MCP_REQUEST_STATE_KEY`, `COOKIE_ENCRYPTION_KEY` or
+`API_KEY_SALT`, offer to delete them: the API server reads none of them.
+**Never delete `BETTER_AUTH_SECRET`, `AUTH_FORWARD_SECRET` or
+`MCP_LOGIN_TICKET_SECRET` from the API server: sign-in stops.** Only on the
+developer's yes, one at a time, on the **API Worker only**:
 
 ```bash
 npx wrangler secret delete <NAME> [--env production]   # Wrangler asks to confirm
 ```
 
-Never delete a secret from the dashboard or the storefront. Optional features
-(email, WhatsApp verification, Turnstile, Meta, Telegram) stay off until the
-merchant turns them on in **Apps**.
+Never delete a storefront secret, nor a dashboard secret outside the 0093
+clean-up above. Optional features (email, WhatsApp verification, Turnstile,
+Meta, Telegram) stay off until the merchant turns them on in **Apps**.
 
 ## Step 5 — Apply the new migrations (before deploying)
 
@@ -274,12 +356,16 @@ cd cod-server && <API_DEPLOY>                 # from step 0.5
 cd ../cod-client-astro && npm run deploy      # builds, then deploys
 ```
 
+A dashboard on Vercel (step 0.6) deploys with
+`PUBLIC_API_URL=https://<api-domain> npm run deploy -- --vercel` instead.
+
 The storefront:
 
 - **Cloudflare:** `cd ../cod-astro/theme-00 && ASTRO_KEY=<the store's ASTRO_KEY> npm run deploy`.
   The key is in the setup credentials file; without one, the deploy warns and
   pages already cached may need their cache to expire.
 - **Vercel:** `cd ../cod-astro/theme-00 && npx vercel --prod`.
+- **A theme of your own** (made with `npm create wocart-theme`), in its folder: update its `@wocart/storefront` and `@wocart/theme` as its README says, then `npm run build && npx wrangler deploy` on Cloudflare, or `npm run build:vercel && npx vercel deploy --prebuilt --prod` on Vercel.
 
 The dashboard's `npm run deploy` builds with the production `PUBLIC_API_URL`
 and refuses a build that calls `localhost`; never upload a `dist/` built
@@ -296,6 +382,14 @@ A failed build means no deploy: report it and stop.
 | The storefront | the home page shows the store's products |
 | A test order on the storefront | it appears in the dashboard |
 | `node scripts/d1.mjs migrations list --remote` (in `cod-server`) | nothing pending |
+
+Then the CORS check: the API must answer the dashboard's address back. Any
+other value means that address is missing from `ALLOWED_ORIGINS`.
+
+```bash
+curl -s -D - -o /dev/null -X OPTIONS https://<api-domain>/api/orders \
+  -H "Origin: https://<dashboard>" | grep -i access-control-allow-origin
+```
 
 Always send the `Origin` header. If the changelog named a fix or a feature,
 try it once. While a check fails: `npx wrangler tail <worker-name> --format pretty`.
@@ -316,11 +410,49 @@ Tell the developer:
 
 - A Worker: `npx wrangler rollback` in its folder (with `--env production`
   for an API server deployed that way): the previous version, instantly.
+- A dashboard or storefront on Vercel: `npx vercel rollback` in its folder.
 - The code: `git checkout <old commit>`, then redeploy.
 - The configuration: copy the files back from the backup folder.
 - The database: migrations are never undone; the previous code keeps working
   on the newer database. Restoring the backup is a last resort, and only with
   the developer: it loses every order placed since.
+
+## Moving the dashboard to Vercel (only when the developer asks)
+
+A separate job, after an update that passed step 7: never part of an update
+unasked. The store must already be past 0093 (the dashboard's
+`wrangler.toml` has no `[[d1_databases]]`). Keep the dashboard's address:
+then nothing else changes and members stay signed in.
+
+1. **Create, link and configure the project.** `AUTH_FORWARD_SECRET` is the
+   value the API Worker already has, from the credentials file; never a new
+   one. Write it to `~/.wocart-secret` (`chmod 600`) first:
+
+   ```bash
+   cd cod-client-astro
+   npx vercel project add <prefix>-dashboard
+   npx vercel link --yes --project <prefix>-dashboard
+   printf '%s' 'https://<api-domain>' | npx vercel env add COD_SERVER_URL production
+   npx vercel env add AUTH_FORWARD_SECRET production --sensitive < ~/.wocart-secret
+   rm ~/.wocart-secret
+   PUBLIC_API_URL=https://<api-domain> npm run deploy -- --vercel
+   ```
+
+2. **Move the address.** Tell the developer the dashboard is unreachable for
+   a few minutes. In Cloudflare: the dashboard Worker → **Settings → Domains
+   & Routes** → remove its custom domain. In Vercel: the project →
+   **Settings → Domains → Add** the same address, then add the DNS record
+   Vercel shows in the domain's Cloudflare DNS.
+3. **Check** with step 7's dashboard rows, and ask the developer to reload a
+   dashboard tab that was already signed in: it must stay signed in.
+4. **The old Worker** stays until the developer is happy: putting its custom
+   domain back is the rollback. Then, only on their yes:
+   `npx wrangler delete --name <the dashboard Worker's name>`.
+
+A **new address** instead: set `BETTER_AUTH_URL` (`https://<new>/api/auth`)
+and add `https://<new>` to `ALLOWED_ORIGINS` in the API's
+`[env.production]` `vars`, redeploy the API, and tell the developer every
+member signs in once more on the new address.
 
 ## Troubleshooting
 
@@ -331,9 +463,14 @@ Tell the developer:
 | A new feature fails with "not set" or `MEDIA_NOT_CONFIGURED` | A setting or secret from step 4 is missing | Add it on the right Worker, redeploy |
 | Deploy fails: a Workflow or queue already exists | A copied block kept the template's name | Name it after the store (step 3) |
 | A second API Worker appeared (`…-production`, or without it) | The deploy form changed | Delete the new one only after confirming with the developer; keep the step 0.5 form |
-| Sign-in `403 INVALID_ORIGIN` | The dashboard's address left `PUBLIC_TRUSTED_ORIGINS` | Put it back, `npm run deploy` in `cod-client-astro` |
+| Sign-in `403 INVALID_ORIGIN` | The dashboard is opened on an address the API server does not know | `BETTER_AUTH_URL` names the dashboard's address; any other goes in the API's `AUTH_TRUSTED_ORIGINS` and `ALLOWED_ORIGINS`; redeploy the API |
+| Sign-in `503 SIGN_IN_NOT_CONFIGURED` | A sign-in secret is missing | `BETTER_AUTH_SECRET` and `AUTH_FORWARD_SECRET` on the API Worker; `AUTH_FORWARD_SECRET` and `COD_SERVER_URL` on the dashboard |
+| Sign-in `502 SIGN_IN_UNREACHABLE` | The dashboard reaches no API sign-in: the API is older, or `COD_SERVER_URL` is wrong | Deploy the API first; `COD_SERVER_URL` is the API's own domain |
+| Sign-in `403 SIGN_IN_NOT_FORWARDED` | The two `AUTH_FORWARD_SECRET` values differ | Set the same value on both Workers |
+| After the 0093 move, sign-in is accepted but `/api/auth/get-session` answers 500 | The API's `BETTER_AUTH_SECRET` does not open the signing key | Set the proven value (`npm run auth:check-secret`); see **Lost the value** |
+| Signed in, but every screen fails to load, and the browser console names CORS | The dashboard's address is not in the API's `ALLOWED_ORIGINS` | Add it in `[env.production]`'s `vars`; redeploy the API |
 | Signed in, every screen 401 | The API cannot check the dashboard's sign-in | `BETTER_AUTH_URL` (the dashboard's `/api/auth`) and `WORKER_SELF_URL` (the API's own address) in the API's config; redeploy it |
-| Everyone was signed out | `BETTER_AUTH_SECRET` changed on the dashboard | Restore it from the setup credentials file |
+| Everyone was signed out | `BETTER_AUTH_SECRET` changed | Restore it from the setup credentials file, on the API Worker |
 | The dashboard calls `localhost` | A locally built `dist/` was uploaded | `npm run deploy` in `cod-client-astro` |
 | The storefront shows an unavailable store | It cannot read the API | `COD_SERVER_URL` must be the API's domain, `STORE_API_KEY` unchanged; redeploy it |
 | Local dev broken after the update | The local database is behind | `npm run db:migrate:local` in `cod-server` |

@@ -1,0 +1,20 @@
+{
+ "recorded": "2026-11-15",
+ "graphVersion": "v27.0",
+ "pages": [
+  {
+   "status": 401,
+   "headers": {
+    "x-app-usage": "{\"call_count\":0,\"total_cputime\":0,\"total_time\":0}"
+   },
+   "body": {
+    "error": {
+     "message": "Error validating access token: Session has expired on Sunday, 15-Nov-26 14:00:00 PST. The current time is Sunday, 15-Nov-26 14:01:19 PST.",
+     "type": "OAuthException",
+     "code": 190,
+     "error_subcode": 463
+    }
+   }
+  }
+ ]
+}

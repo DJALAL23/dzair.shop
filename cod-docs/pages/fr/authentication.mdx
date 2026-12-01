@@ -9,7 +9,7 @@ CodFlow utilise deux schémas d'authentification indépendants. Utilisez celui q
 | Surface | En-tête | Identité | Appelant typique |
 | --- | --- | --- | --- |
 | API marchand | `X-API-Key` | Un utilisateur du tableau de bord et ses scopes | Back-office, automatisation, intégration serveur |
-| API marchand | `Authorization: Bearer <JWT>` | Une session de tableau de bord connectée | Le Worker du tableau de bord |
+| API marchand | `Authorization: Bearer <JWT>` | Une session de tableau de bord connectée | Le tableau de bord |
 | API vitrine | `X-Store-API-Key` | Une boutique | Vitrine, thème, tunnel de commande |
 
 La référence API indique le schéma accepté par chaque opération.

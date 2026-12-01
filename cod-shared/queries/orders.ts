@@ -62,6 +62,8 @@ import { orderSnapshot } from "../events/snapshots";
 import { enteredAttributionRow } from "../attribution/resolve";
 import { orderAttributionView, orderSourceSummary } from "../attribution/view";
 import type { OrderChannel } from "../attribution/model";
+import { hasOtherOrdersOfPhoneSql, ordersOfPhoneAround, otherOrdersOfPhoneSql } from "../orders/repeats";
+import { metaHeldBackSql, metaPurchaseOf } from "../marketing/meta-sends";
 
 export interface OrderFilters {
   status?: (typeof orders.$inferSelect)["status"] | "all";
@@ -73,6 +75,10 @@ export interface OrderFilters {
   kind?: ShipmentKind;
   /** Only orders Order Protection flagged. */
   flagged?: boolean;
+  /** Only open orders whose phone placed another open order within 24 hours (orders/repeats.ts). */
+  samePhone?: boolean;
+  /** Only repeat orders Meta was never sent a Purchase for (marketing/meta-sends.ts). */
+  metaHeldBack?: boolean;
   /** Only orders from these channels; `unknown` is an order whose source is not known. */
   channel?: readonly (OrderChannel | "unknown")[];
   /** Archived orders: left out (default), the only ones, or included. */
@@ -187,6 +193,14 @@ export async function getAllOrders(db: AppDb, filters: OrderFilters = {}) {
     conditions.push(sql`EXISTS (SELECT 1 FROM order_attempts WHERE order_attempts.order_id = orders.id AND order_attempts.outcome = 'flagged')`);
   }
 
+  if (filters.samePhone) {
+    conditions.push(hasOtherOrdersOfPhoneSql());
+  }
+
+  if (filters.metaHeldBack) {
+    conditions.push(metaHeldBackSql());
+  }
+
   if (filters.wilayaId) {
     conditions.push(eq(orders.wilayaId, filters.wilayaId));
   }
@@ -239,6 +253,8 @@ export async function getAllOrders(db: AppDb, filters: OrderFilters = {}) {
       assigneeName: sql<string | null>`(SELECT users.name FROM users WHERE users.id = orders.assignee_id)`,
       hasReview: sql<number>`EXISTS (SELECT 1 FROM reviews WHERE reviews.order_id = orders.id)`,
       flagged: sql<number>`EXISTS (SELECT 1 FROM order_attempts WHERE order_attempts.order_id = orders.id AND order_attempts.outcome = 'flagged')`,
+      samePhoneCount: otherOrdersOfPhoneSql(),
+      metaHeldBack: sql<number>`${metaHeldBackSql()}`,
       shipmentId: sql<string | null>`${shipments.id}`,
       shipmentKind: sql<ShipmentKind | null>`${shipments.kind}`,
       carrierName: sql<string | null>`${deliveryCompanies.name}`,
@@ -275,8 +291,10 @@ export async function getAllOrders(db: AppDb, filters: OrderFilters = {}) {
     .limit(filters.limit ?? 50)
     .offset(offset)
     .all();
-  return rows.map(({ flagMatchesJson, sourceRow, ...row }) => ({
+  return rows.map(({ flagMatchesJson, sourceRow, metaHeldBack, ...row }) => ({
     ...row,
+    /** A repeat order Meta was never sent a Purchase for (marketing/meta-sends.ts). */
+    metaHeldBack: Boolean(metaHeldBack),
     flagReasons: flagReasonsOf(flagMatchesJson),
     /** Where the order came from (ADR 0026); null when it is not known. */
     source: orderSourceSummary(sourceRow?.orderId ? sourceRow : null),
@@ -334,8 +352,14 @@ export async function getOrderById(db: AppDb, orderId: string, options: { withCo
       .orderBy(desc(businessEvents.seq)),
   ]);
 
+  const [samePhoneOrders, metaPurchase] = await Promise.all([ordersOfPhoneAround(db, { id: order.id, customerId: order.customerId, createdAt: order.createdAt }), metaPurchaseOf(db, order.id)]);
+
   return {
     ...order,
+    /** The customer's other orders from the 24 hours around this one, oldest first: a duplicate, or a second real order. */
+    samePhoneOrders,
+    /** What Meta was told about this order's purchase; null when nothing was sent, tried or held back. */
+    metaPurchase,
     /** What each line cost the merchant, only for a member who may see finance. */
     products: orderProductsList.map(({ unitCost, unitCostSource, ...line }) => (options.withCosts ? { ...line, unitCost, unitCostSource } : line)),
     /** Who the order was given to, newest first, as its Business Events recorded it. */
@@ -541,7 +565,9 @@ function handlingOf(newStatus: OrderStatus, author: Author, now: string) {
  * a cancel racing a handoff loses to it (an order with a shipment has no
  * status change). With `seen`, it applies only while the order still is as
  * its author saw it: a call without an answer is counted once, and a move on
- * an order someone else confirmed or cancelled meanwhile is refused.
+ * an order someone else confirmed or cancelled meanwhile is refused. A cancel
+ * puts back the lines it read, so it applies only while the order is unchanged
+ * since: an edit of its lines in between makes it `changed`.
  */
 export async function updateOrderStatus(
   db: AppDb,
@@ -568,6 +594,7 @@ export async function updateOrderStatus(
         and(
           eq(orders.id, orderId),
           eq(orders.status, order.status),
+          newStatus === "cancelled" ? eq(orders.updatedAt, order.updatedAt) : undefined,
           seen === undefined ? undefined : eq(orders.unansweredCalls, seen.unansweredCalls),
           sql`not exists (select 1 from ${shipments} where ${shipments.orderId} = ${orderId})`,
         ),
@@ -621,7 +648,7 @@ export interface UpdateOrderData {
 /**
  * Partial edit of an order's customer/destination fields. Identity (id,
  * orderNumber), pricing, and dispatch state are deliberately not patchable —
- * pricing is fixed at creation. Once the order has a shipment its delivery
+ * the lines and what they cost change only through `editOrderLines`. Once the order has a shipment its delivery
  * details are refused here (`has_shipment`): the parcel carries them, so they
  * change through the shipment, which edits the carrier first and then calls
  * this with `throughShipment`.

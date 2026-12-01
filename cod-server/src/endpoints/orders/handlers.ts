@@ -12,7 +12,8 @@ import type { AppContext } from "@/types";
 import { getDb } from "@/db";
 import * as queries from "./queries";
 import * as validation from "./validation";
-import { lineReturnRefusal, refusalFor } from "./refusals";
+import { lineReturnRefusal, linesEditRefusal, refusalFor } from "./refusals";
+import { editOrderLines, quoteOrderLines } from "../../../../cod-shared/queries/order-lines";
 import { loadOrderDetail } from "./detail";
 import { orderDelivery } from "./delivery";
 import { quoteOrderDelivery } from "../../../../cod-shared/queries/delivery-quote";
@@ -301,6 +302,41 @@ export async function returnOrderProduct(c: Context<AppContext>) {
   }, { productLineId, returnedQuantity: result.returnedQuantity, status: result.status });
 
   return c.json({ success: true, data: result, message: "Return recorded" }, 200);
+}
+
+/**
+ * POST /orders/:id/lines/quote
+ * What editing the order's lines would give — every line with its price, the
+ * totals before and after, the stock it cannot cover, and the store's delivery
+ * fee for them — without writing anything.
+ */
+export async function quoteLines(c: Context<AppContext>) {
+  const db = getDb(c.env.DB);
+  const orderId = c.req.param("id")!;
+  const body = (c.req as any).valid("json") as validation.OrderLinesInput;
+  const outcome = await quoteOrderLines(db, orderId, body);
+  if (!outcome.ok) throw linesEditRefusal(outcome, orderId);
+  return c.json({ success: true, data: outcome.quote }, 200);
+}
+
+/**
+ * PUT /orders/:id/lines
+ * Give the order these lines, and the delivery fee when one is given — before
+ * its handoff, while it is not cancelled. Returns the refreshed order.
+ */
+export async function editLines(c: Context<AppContext>) {
+  const db = getDb(c.env.DB);
+  const orderId = c.req.param("id")!;
+  const { seen, ...body } = (c.req as any).valid("json") as validation.EditOrderLinesInput;
+  const outcome = await editOrderLines(db, orderId, body, c.get("author"), seen);
+  if (!outcome.ok) throw linesEditRefusal(outcome, orderId);
+
+  const order = await loadOrderDetail(db, orderId, { withCosts: hasPermission(c.get("user").scopes, SCOPES.FINANCE_READ) });
+  if (!order) throw new NotFoundError("Order", orderId);
+  if (outcome.changed) {
+    await logActivity(db, c.get("user"), ACTIONS.ORDER_UPDATED, { type: "order", id: orderId, label: order.orderNumber }, { fields: outcome.changedFields });
+  }
+  return c.json({ success: true, data: order, message: outcome.changed ? "Order lines updated" : "Nothing to change" }, 200);
 }
 
 /**

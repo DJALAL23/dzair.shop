@@ -10,6 +10,7 @@ import { sql } from "drizzle-orm";
 import { STORE_LOCALES } from "../i18n/locales";
 import { COST_CATEGORIES, COST_CHARGES, CURRENCIES, FOREIGN_CURRENCIES } from "../finance/model";
 import { DISTRIBUTIONS, PAY_KINDS } from "../team/model";
+import { CONNECTION_STATUSES, MARKETING_PLATFORMS, OBJECT_LEVELS, SYNC_CAUSES, SYNC_OUTCOMES } from "../marketing/model";
 import { THEME_DRAFT_PART_KINDS } from "../themes/drafts";
 import { ORDER_STATUSES } from "../orders/lifecycle";
 import { ATTRIBUTION_METHODS, ATTRIBUTION_PLATFORMS, CLICK_ID_TYPES, ORDER_CHANNELS } from "../attribution/model";
@@ -469,7 +470,8 @@ export const orders = sqliteTable("orders", {
   stationCode: text("station_code"),
   /**
    * Delivery fee charged to the customer (from the store's shipping profile).
-   * Set at order creation and NEVER changed after that.
+   * Set at order creation; changed only by the merchant editing the order's
+   * lines before its handoff (`editOrderLines`).
    */
   deliveryFee: real("delivery_fee").notNull().default(0),
   /** What the customer owes on delivery: the price and the delivery fee, set at creation. */
@@ -1127,8 +1129,9 @@ export const storeContentOverrides = sqliteTable("store_content_overrides", {
 /**
  * A store's saved composition for one theme and storefront surface
  * (migrations 0033, 0054) — the PageData JSON verbatim, parsed (never
- * evaluated) at read time. Written by CodFlow Cloud's editor only; this
- * repository never writes it.
+ * evaluated) at read time. Written by Wocart Cloud's editor; this repository
+ * writes it only into a local theme store's test data
+ * (cod-server/scripts/theme-store.mjs document).
  */
 export const pageDocuments = sqliteTable("page_documents", {
   id: text("id").primaryKey(),
@@ -2068,6 +2071,17 @@ export const verifications = sqliteTable("verifications", {
   identifierIdx: index("verifications_identifier_idx").on(t.identifier),
 }));
 
+// Better Auth's rate-limit counters (rateLimit.storage = "database"): one row per
+// client address and sign-in path, updated atomically, pruned hourly.
+export const rateLimits = sqliteTable("rateLimits", {
+  id:          text("id").primaryKey(),
+  key:         text("key").notNull().unique(),
+  count:       integer("count").notNull(),
+  lastRequest: integer("last_request").notNull(),
+}, (t) => ({
+  lastRequestIdx: index("rate_limits_last_request_idx").on(t.lastRequest),
+}));
+
 // ─── better-auth jwt() plugin ─────────────────────────────────────────────────
 // RSA keypair storage for signing OAuth access tokens. The public half is
 // exposed via /api/auth/jwks so cod-server can verify tokens offline.
@@ -2507,3 +2521,237 @@ export const exchangeRates = sqliteTable("exchange_rates", {
 }, (t) => ({
   from: uniqueIndex("exchange_rates_from").on(t.currency, t.validFrom),
 }));
+
+// ─── Ads reporting (migration 0089) ──────────────────────────────────────────
+// See cod-shared/marketing/model.ts for the words. Days are the ad account's
+// days; money is in the account's currency, in micro-units.
+
+/** One token the merchant pasted. The token never leaves the API. */
+export const marketingConnections = sqliteTable("marketing_connections", {
+  id: text("id").primaryKey(),
+  platform: text("platform", { enum: MARKETING_PLATFORMS }).notNull(),
+  label: text("label").notNull(),
+  accessToken: text("access_token").notNull(),
+  subjectId: text("subject_id"),
+  subjectName: text("subject_name"),
+  tokenType: text("token_type"),
+  /** JSON array of the permissions Meta says the token has. */
+  scopes: text("scopes"),
+  expiresAt: text("expires_at"),
+  dataAccessExpiresAt: text("data_access_expires_at"),
+  status: text("status", { enum: CONNECTION_STATUSES }).notNull(),
+  errorKind: text("error_kind"),
+  errorMessage: text("error_message"),
+  checkedAt: text("checked_at"),
+  createdBy: text("created_by"),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+/** An ad account a connection can see; only followed ones are synced. */
+export const marketingAccounts = sqliteTable("marketing_accounts", {
+  platform: text("platform", { enum: MARKETING_PLATFORMS }).notNull(),
+  accountId: text("account_id").notNull(),
+  connectionId: text("connection_id").references(() => marketingConnections.id, { onDelete: "set null" }),
+  name: text("name").notNull(),
+  currency: text("currency").notNull(),
+  timezoneName: text("timezone_name").notNull(),
+  timezoneOffsetHours: real("timezone_offset_hours"),
+  accountStatus: integer("account_status"),
+  followed: integer("followed", { mode: "boolean" }).notNull().default(false),
+  followedAt: text("followed_at"),
+  /** The first day the merchant asked to read (account day). */
+  backfillFrom: text("backfill_from"),
+  /** The earliest day already read; the backfill is done once it reaches backfillFrom. */
+  backfilledFrom: text("backfilled_from"),
+  entitiesSyncedAt: text("entities_synced_at"),
+  recentSyncedAt: text("recent_synced_at"),
+  /** The account day on which the last 28 days were read again. */
+  windowSyncedOn: text("window_synced_on"),
+  regionsSyncedOn: text("regions_synced_on"),
+  /** Meta asked to wait: no call before this time. */
+  retryAfter: text("retry_after"),
+  errorKind: text("error_kind"),
+  errorMessage: text("error_message"),
+  errorAt: text("error_at"),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+  /** Where a sync cut short stopped (JSON: the step, its range and Meta's cursor), so the next run goes on from there. */
+  resumeJson: text("resume_json"),
+}, (t) => [primaryKey({ columns: [t.platform, t.accountId] }), index("marketing_accounts_connection").on(t.connectionId)]);
+
+/** A campaign, ad set or ad, as Meta last described it. */
+export const marketingObjects = sqliteTable("marketing_objects", {
+  platform: text("platform", { enum: MARKETING_PLATFORMS }).notNull(),
+  objectId: text("object_id").notNull(),
+  level: text("level", { enum: OBJECT_LEVELS }).notNull(),
+  accountId: text("account_id").notNull(),
+  campaignId: text("campaign_id"),
+  adsetId: text("adset_id"),
+  name: text("name").notNull(),
+  effectiveStatus: text("effective_status"),
+  configuredStatus: text("configured_status"),
+  objective: text("objective"),
+  optimizationGoal: text("optimization_goal"),
+  promotedPixelId: text("promoted_pixel_id"),
+  promotedEvent: text("promoted_event"),
+  attributionSpec: text("attribution_spec"),
+  dailyBudgetMinor: integer("daily_budget_minor"),
+  lifetimeBudgetMinor: integer("lifetime_budget_minor"),
+  createdTime: text("created_time"),
+  updatedTime: text("updated_time"),
+  creativeId: text("creative_id"),
+  creativeType: text("creative_type"),
+  urlTags: text("url_tags"),
+  link: text("link"),
+  /** For an ad: whether its URL parameters tell Wocart which ad it is. */
+  carriesAdId: integer("carries_ad_id", { mode: "boolean" }),
+  thumbnailUrl: text("thumbnail_url"),
+  thumbnailExpiresAt: text("thumbnail_expires_at"),
+  videoId: text("video_id"),
+  firstSeenAt: text("first_seen_at").notNull(),
+  lastSeenAt: text("last_seen_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.platform, t.objectId] }), index("marketing_objects_account").on(t.platform, t.accountId, t.level)]);
+
+/** One ad's numbers on one ad-account day. Meta's results are its default window; `windowsJson` keeps the others. */
+export const marketingDaily = sqliteTable("marketing_daily", {
+  platform: text("platform", { enum: MARKETING_PLATFORMS }).notNull(),
+  adId: text("ad_id").notNull(),
+  day: text("day").notNull(),
+  accountId: text("account_id").notNull(),
+  campaignId: text("campaign_id").notNull(),
+  adsetId: text("adset_id").notNull(),
+  currency: text("currency").notNull(),
+  attributionSetting: text("attribution_setting"),
+  spendMicros: integer("spend_micros").notNull(),
+  impressions: integer("impressions").notNull(),
+  reach: integer("reach").notNull(),
+  clicks: integer("clicks").notNull(),
+  linkClicks: integer("link_clicks").notNull(),
+  outboundClicks: integer("outbound_clicks").notNull(),
+  landingPageViews: integer("landing_page_views").notNull(),
+  videoPlays: integer("video_plays").notNull(),
+  video3sViews: integer("video_3s_views").notNull(),
+  videoThruplays: integer("video_thruplays").notNull(),
+  videoP25: integer("video_p25").notNull(),
+  videoP50: integer("video_p50").notNull(),
+  videoP75: integer("video_p75").notNull(),
+  videoP95: integer("video_p95").notNull(),
+  videoP100: integer("video_p100").notNull(),
+  purchases: integer("purchases").notNull(),
+  purchaseValueMicros: integer("purchase_value_micros").notNull(),
+  leads: integer("leads").notNull(),
+  checkouts: integer("checkouts").notNull(),
+  addsToCart: integer("adds_to_cart").notNull(),
+  contentViews: integer("content_views").notNull(),
+  messagingStarted: integer("messaging_started").notNull(),
+  windowsJson: text("windows_json"),
+  fetchedAt: text("fetched_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.platform, t.adId, t.day] }), index("marketing_daily_account_day").on(t.platform, t.accountId, t.day)]);
+
+/** A campaign's spend in one of Meta's regions on one day; `wilayaId` is the 1984 wilaya, null when Meta could not place it. */
+export const marketingDailyRegions = sqliteTable("marketing_daily_regions", {
+  platform: text("platform", { enum: MARKETING_PLATFORMS }).notNull(),
+  campaignId: text("campaign_id").notNull(),
+  day: text("day").notNull(),
+  region: text("region").notNull(),
+  accountId: text("account_id").notNull(),
+  currency: text("currency").notNull(),
+  wilayaId: integer("wilaya_id"),
+  spendMicros: integer("spend_micros").notNull(),
+  impressions: integer("impressions").notNull(),
+  linkClicks: integer("link_clicks").notNull(),
+  fetchedAt: text("fetched_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.platform, t.campaignId, t.day, t.region] }), index("marketing_daily_regions_account_day").on(t.platform, t.accountId, t.day)]);
+
+/** What one sync of one account did. Never holds a token. */
+export const marketingSyncRuns = sqliteTable("marketing_sync_runs", {
+  id: text("id").primaryKey(),
+  platform: text("platform", { enum: MARKETING_PLATFORMS }).notNull(),
+  accountId: text("account_id"),
+  connectionId: text("connection_id"),
+  cause: text("cause", { enum: SYNC_CAUSES }).notNull(),
+  startedAt: text("started_at").notNull(),
+  finishedAt: text("finished_at"),
+  outcome: text("outcome", { enum: SYNC_OUTCOMES }),
+  /** JSON array of the steps done. */
+  steps: text("steps"),
+  calls: integer("calls").notNull().default(0),
+  rowsWritten: integer("rows_written").notNull().default(0),
+  maxUsagePct: real("max_usage_pct"),
+  errorKind: text("error_kind"),
+  errorMessage: text("error_message"),
+}, (t) => [index("marketing_sync_runs_account").on(t.platform, t.accountId, t.startedAt), index("marketing_sync_runs_started").on(t.startedAt)]);
+
+/**
+ * What an ad account's spend really costs the merchant (migration 0090): one
+ * top-up as the card statement shows it, holding from its account day until
+ * the account's next row. Meta charged `chargedMicros` of the account's
+ * currency; it cost `paidCentimes` dinar centimes.
+ */
+export const marketingAccountRates = sqliteTable("marketing_account_rates", {
+  id: text("id").primaryKey(),
+  platform: text("platform", { enum: MARKETING_PLATFORMS }).notNull(),
+  accountId: text("account_id").notNull(),
+  validFrom: text("valid_from").notNull(),
+  chargedMicros: integer("charged_micros").notNull(),
+  paidCentimes: integer("paid_centimes").notNull(),
+  createdBy: text("created_by"),
+  createdAt: text("created_at").notNull(),
+}, (t) => [uniqueIndex("marketing_account_rates_from").on(t.platform, t.accountId, t.validFrom)]);
+
+/** Meta's spend and results of one ad set on one of its account's days, by placement (migration 0092). */
+export const marketingDailyPlacements = sqliteTable("marketing_daily_placements", {
+  platform: text("platform", { enum: MARKETING_PLATFORMS }).notNull(),
+  adsetId: text("adset_id").notNull(),
+  day: text("day").notNull(),
+  /** Meta's names: `facebook`, `instagram`, `messenger`, `audience_network`, `threads`, `whatsapp`. */
+  publisherPlatform: text("publisher_platform").notNull(),
+  /** Meta's names: `feed`, `facebook_reels`, `instagram_stories`… */
+  platformPosition: text("platform_position").notNull(),
+  accountId: text("account_id").notNull(),
+  campaignId: text("campaign_id").notNull(),
+  currency: text("currency").notNull(),
+  spendMicros: integer("spend_micros").notNull(),
+  impressions: integer("impressions").notNull(),
+  linkClicks: integer("link_clicks").notNull(),
+  purchases: integer("purchases").notNull(),
+  fetchedAt: text("fetched_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.platform, t.adsetId, t.day, t.publisherPlatform, t.platformPosition] }), index("marketing_daily_placements_day").on(t.platform, t.day)]);
+
+export const MARKETING_ASSET_KINDS = ["video", "image", "title", "body"] as const;
+
+/** A video, image, headline or primary text Meta showed in an ad (migration 0092). */
+export const marketingAssets = sqliteTable("marketing_assets", {
+  platform: text("platform", { enum: MARKETING_PLATFORMS }).notNull(),
+  accountId: text("account_id").notNull(),
+  /** `video:<video id>`, `image:<hash>`, `title:<id>` or `body:<id>`. */
+  assetKey: text("asset_key").notNull(),
+  kind: text("kind", { enum: MARKETING_ASSET_KINDS }).notNull(),
+  /** A video's or image's name in the account's library. */
+  name: text("name"),
+  /** A headline's or primary text's words. */
+  text: text("text"),
+  thumbnailUrl: text("thumbnail_url"),
+  firstSeenAt: text("first_seen_at").notNull(),
+  lastSeenAt: text("last_seen_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.platform, t.accountId, t.assetKey] })]);
+
+/** Meta's split of one ad's day by the video, image, headline or text it showed (migration 0092). */
+export const marketingDailyAssets = sqliteTable("marketing_daily_assets", {
+  platform: text("platform", { enum: MARKETING_PLATFORMS }).notNull(),
+  adId: text("ad_id").notNull(),
+  day: text("day").notNull(),
+  assetKey: text("asset_key").notNull(),
+  kind: text("kind", { enum: MARKETING_ASSET_KINDS }).notNull(),
+  accountId: text("account_id").notNull(),
+  campaignId: text("campaign_id").notNull(),
+  adsetId: text("adset_id").notNull(),
+  currency: text("currency").notNull(),
+  spendMicros: integer("spend_micros").notNull(),
+  impressions: integer("impressions").notNull(),
+  linkClicks: integer("link_clicks").notNull(),
+  purchases: integer("purchases").notNull(),
+  video3sViews: integer("video_3s_views").notNull(),
+  fetchedAt: text("fetched_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.platform, t.adId, t.day, t.assetKey] }), index("marketing_daily_assets_day").on(t.platform, t.day)]);

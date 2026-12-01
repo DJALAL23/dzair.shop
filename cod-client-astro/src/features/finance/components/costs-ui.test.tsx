@@ -173,13 +173,15 @@ describe("adding a cost", () => {
   it("starts from what stores usually pay for, and sends exactly what was chosen", async () => {
     await open();
     await click(buttons(host, "Add a cost")[0]);
-    await click(buttons(sheet(), "Facebook ads")[0]);
-    expect(field("Name")?.value).toBe("Facebook ads");
+    // Meta ads are counted from Meta (Apps → Meta): no preset invites them in twice.
+    expect(buttons(sheet(), "Facebook ads")).toHaveLength(0);
+    await click(buttons(sheet(), "TikTok ads")[0]);
+    expect(field("Name")?.value).toBe("TikTok ads");
     expect(sheet().textContent).toContain("No rate is set for this currency yet");
     await type(field("Amount"), "20");
     api.createCost.mockResolvedValue(cost({}));
     await click(buttons(sheet(), "Save")[0]);
-    expect(api.createCost).toHaveBeenCalledWith({ name: "Facebook ads", category: "ads", charge: "daily", amount: 20, currency: "USD", startsOn: "2026-11-14", stopsOn: null, productId: null });
+    expect(api.createCost).toHaveBeenCalledWith({ name: "TikTok ads", category: "ads", charge: "daily", amount: 20, currency: "USD", startsOn: "2026-11-14", stopsOn: null, productId: null });
     expect(toast.success).toHaveBeenCalledWith("Cost added");
     expect(sheet()).toBeNull();
   });

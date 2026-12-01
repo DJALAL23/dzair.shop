@@ -52,6 +52,10 @@ export interface OrderQuery {
   stages?: readonly OrderStage[];
   attention?: boolean;
   flagged?: boolean;
+  /** Only open orders whose phone placed another open order within 24 hours. */
+  samePhone?: boolean;
+  /** Only repeat orders Meta was never sent a Purchase for. */
+  metaHeldBack?: boolean;
   /** Only orders from these channels (`unknown`: not known). */
   channels?: readonly string[];
   kind?: ShipmentKind;
@@ -77,6 +81,8 @@ export async function listOrders(params: OrderQuery = {}): Promise<OrderPage> {
   if (params.stages?.length) query.set("stage", params.stages.join(","));
   if (params.attention !== undefined) query.set("attention", String(params.attention));
   if (params.flagged) query.set("flagged", "true");
+  if (params.samePhone) query.set("samePhone", "true");
+  if (params.metaHeldBack) query.set("metaHeldBack", "true");
   if (params.channels?.length) query.set("channel", params.channels.join(","));
   if (params.kind) query.set("kind", params.kind);
   if (params.orderType) query.set("orderType", params.orderType);
@@ -256,6 +262,25 @@ export async function listProducts() {
   return (await apiFetch<ListEnvelope<Product>>("/api/products?status=ACTIVE&limit=100&offset=0")).data;
 }
 
+/** Active products matching what the merchant typed (by name or SKU), a short list. */
+export async function searchProducts(search: string) {
+  const query = new URLSearchParams({ status: "ACTIVE", limit: "20", offset: "0" });
+  if (search) query.set("search", search);
+  return (await apiFetch<ListEnvelope<Product>>(`/api/products?${query}`)).data;
+}
+
+/** These products, each with its variants; a product that no longer exists is left out. */
+export async function productsByIds(ids: readonly string[]) {
+  const found = await Promise.all(
+    [...new Set(ids)].map((id) =>
+      apiFetch<DataEnvelope<Product>>(`/api/products/${encodeURIComponent(id)}`)
+        .then((response) => response.data)
+        .catch(() => null),
+    ),
+  );
+  return found.filter((product): product is Product => product !== null);
+}
+
 
 /** Why delivery is free on an order being entered. */
 export type FreeDelivery = { by: "threshold"; threshold: number } | { by: "offer"; offerId: string; offerName: string | null };
@@ -271,6 +296,62 @@ export async function quoteDelivery(body: {
   deliveryType: "home" | "stop_desk";
 }): Promise<DeliveryQuote> {
   return (await apiFetch<DataEnvelope<DeliveryQuote>>("/api/orders/delivery-quote", json({ method: "POST", body: JSON.stringify(body) }))).data;
+}
+
+/** A line an order's lines edit asks for: one of its lines by `id`, or a product to add. */
+export type LineEditRequest = { id: string; variantId?: string | null; quantity: number } | { productId: string; variantId: string | null; quantity: number };
+
+export interface LinesQuoteLine {
+  /** Null for a line the edit adds. */
+  id: string | null;
+  change: "kept" | "changed" | "added";
+  variantChanged: boolean;
+  productId: string | null;
+  variantId: string | null;
+  productName: string;
+  variantLabel: string | null;
+  sku: string | null;
+  quantity: number;
+  pricePerUnit: number;
+  lineTotal: number;
+  discount: number;
+  offerId: string | null;
+  offerName: string | null;
+  reward: boolean;
+}
+
+/** How one item's stock would move: + back in stock, − taken out. */
+export interface LinesStockChange {
+  productId: string;
+  variantId: string | null;
+  delta: number;
+  available: number;
+}
+
+/** What editing an order's lines would give, priced by the server. */
+export interface LinesQuote {
+  /** In the order asked. */
+  lines: LinesQuoteLine[];
+  removed: Array<{ id: string; productName: string; variantLabel: string | null; quantity: number; reward: boolean }>;
+  price: number;
+  couponDiscount: number;
+  deliveryFee: number;
+  total: number;
+  before: { price: number; couponDiscount: number; deliveryFee: number; total: number };
+  stock: LinesStockChange[];
+  shortfalls: LinesStockChange[];
+  changed: boolean;
+  /** The store's fee for these lines at the order's destination; null without a wilaya. */
+  deliveryQuote: DeliveryQuote | null;
+}
+
+export async function quoteOrderLines(orderId: string, body: { lines: LineEditRequest[]; deliveryFee?: number }): Promise<LinesQuote> {
+  return (await apiFetch<DataEnvelope<LinesQuote>>(`/api/orders/${encodeURIComponent(orderId)}/lines/quote`, json({ method: "POST", body: JSON.stringify(body) }))).data;
+}
+
+/** `seen`: the order as shown and the total quoted; an order that changed since is refused (ORDER_CHANGED). */
+export async function editOrderLines(orderId: string, body: { lines: LineEditRequest[]; deliveryFee?: number; seen: { updatedAt: string; total: number } }): Promise<OrderDetail> {
+  return (await apiFetch<DataEnvelope<OrderDetail>>(`/api/orders/${encodeURIComponent(orderId)}/lines`, json({ method: "PUT", body: JSON.stringify(body) }))).data;
 }
 
 export async function createOrder(body: Record<string, unknown>) {

@@ -34,6 +34,7 @@ import {
 } from "../../../../cod-shared/i18n/translations";
 import { mediaDeliveryOf } from "@/lib/media";
 import { storedRichText, toServedHtml } from "../../../../cod-shared/media/rich-text";
+import { isBlankRichText } from "../../../../cod-shared/lib/rich-text";
 import { getStore, listStoreLocales } from "../../../../cod-shared/queries/stores";
 import { listResourceTranslations, writeTranslations } from "../../../../cod-shared/queries/translations";
 import { storeLanguages } from "../../../../cod-shared/stores/settings";
@@ -192,7 +193,8 @@ export function registerTranslationRoutes(router: OpenAPIHono<AppContext>, optio
         if (!target && !(value === null && key.startsWith(OPTION_KEY_PREFIX))) {
           throw new ValidationError(`${key} is not a translatable field of this ${label.toLowerCase()}`, ERROR_CODES.VALIDATION_FAILED, { field: key });
         }
-        if (value === null) {
+        // An emptied editor's `<p></p>` is no translation: the default language shows instead.
+        if (value === null || (target?.field.kind === "html" && isBlankRichText(value))) {
           remove.push(key);
           continue;
         }

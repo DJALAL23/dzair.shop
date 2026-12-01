@@ -11,7 +11,7 @@
     "left_out_many": "{count} de dépenses ne sont pas comptées : voir plus haut",
     "left_out_other": "{count} dépenses ne sont pas comptées : voir plus haut",
     "ads": "Publicité",
-    "ads_hint": "Facebook, TikTok ou Google…",
+    "ads_hint": "TikTok, Google, influenceurs… (les comptes Meta suivis comptent depuis Meta)",
     "running": "Frais fixes",
     "running_hint": "Loyer, salaires, abonnements…",
     "per_order": "Frais par commande",
@@ -99,7 +99,8 @@
     "other": "Autre"
   },
   "category_help": {
-    "salaries": "La paie de votre équipe de confirmation est déjà comptée dans Équipe → Paie. Ajoutez ici seulement les personnes en dehors, comme un préparateur ou un livreur salarié."
+    "salaries": "La paie de votre équipe de confirmation est déjà comptée dans Équipe → Paie. Ajoutez ici seulement les personnes en dehors, comme un préparateur ou un livreur salarié.",
+    "ads": "Les comptes Meta que vous suivez dans Applications → Meta sont comptés depuis Meta : n'entrez ici que les publicités que Wocart ne lit pas (TikTok, Google, influenceurs…), sinon elles comptent deux fois."
   },
   "currency": {
     "DZD": "DA",
@@ -107,7 +108,6 @@
     "EUR": "€"
   },
   "presets": {
-    "facebook_ads": "Publicité Facebook",
     "tiktok_ads": "Publicité TikTok",
     "packaging": "Emballage",
     "call_center": "Centre d'appel",
@@ -124,7 +124,7 @@
     "view_title": "Dépense",
     "start_from": "Partir de",
     "name": "Nom",
-    "name_placeholder": "Publicité Facebook pour la robe d'été",
+    "name_placeholder": "Publicité TikTok pour la robe d'été",
     "category": "Catégorie",
     "charged": "Quand est-elle comptée ?",
     "every": "Fréquence",

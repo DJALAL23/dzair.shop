@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "astro build && node scripts/after-build.mjs",
     "preview": "astro preview",
     "check": "astro check",
     "deploy": "node scripts/deploy.mjs",
@@ -14,12 +14,13 @@
     "seed:admin:remote": "node scripts/seed-admin.mjs --remote",
     "typecheck": "astro check",
     "test": "vitest --run",
+    "test:auth-contract": "node --test scripts/auth-contract.test.mjs",
     "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.3.1",
     "@astrojs/react": "^7.1.4",
-    "@better-auth/oauth-provider": "^1.7.20",
+    "@astrojs/vercel": "^11.0.21",
     "@floating-ui/react": "^0.27.20",
     "@fontsource-variable/cairo": "^5.3.0",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
@@ -40,7 +41,6 @@
     "@tiptap/starter-kit": "3.33.1",
     "astro": "^7.4.10",
     "better-auth": "^1.7.20",
-    "better-auth-cloudflare": "^0.3.1",
     "lodash.throttle": "^4.1.1",
     "lucide-react": "^1.37.0",
     "react": "19.3.1",

@@ -63,10 +63,10 @@ async function tracking(conversionEvent: "Lead" | "Purchase" | "Purchase_Confirm
 }
 
 /** A shopper's order at the storefront, with the ad click's cookies. */
-async function checkout(extra: { wilayaId?: number; communeId?: string; landingPageId?: string | null; customerEmail?: string } = {}) {
+async function checkout(extra: { wilayaId?: number; communeId?: string; landingPageId?: string | null; customerEmail?: string; productId?: string; customerId?: string; phone?: string } = {}) {
   const order = await createStoreOrder(d1.db, {
-    customerName: "Amina Benali", phone: "0551234567", wilayaId: extra.wilayaId ?? 16, communeId: extra.communeId ?? "c-16-001", deliveryType: "home",
-    productId: "robe", productName: "Robe", quantity: 2, pricePerUnit: 2500, customerId: "c1", deliveryFee: 400, locale: "ar",
+    customerName: "Amina Benali", phone: extra.phone ?? "0551234567", wilayaId: extra.wilayaId ?? 16, communeId: extra.communeId ?? "c-16-001", deliveryType: "home",
+    productId: extra.productId ?? "robe", productName: "Robe", quantity: 2, pricePerUnit: 2500, customerId: extra.customerId ?? "c1", deliveryFee: 400, locale: "ar",
     fbc: "fb.1.1709136167115.IwAR2F4abc", fbp: "fb.1.1596403881668.1116446470", ipAddress: "41.100.1.2", userAgent: "Mozilla/5.0", landingPageId: extra.landingPageId ?? null,
     customerEmail: extra.customerEmail,
   });
@@ -167,9 +167,9 @@ describe("the checkout stage", () => {
 
   it("sends the shopper's email, hashed, only for an order that carries one", async () => {
     await tracking("Purchase");
-    await checkout({ customerEmail: "amina@example.com" });
+    const withEmail = await checkout({ customerEmail: "amina@example.com" });
     await drain(env());
-    await d1.db.delete(schema.capiEventLog);
+    await d1.db.update(schema.orders).set({ createdAt: "2026-10-01T08:00:00.000Z" }).where(eq(schema.orders.id, withEmail));
     await checkout();
     await drain(env());
     expect(sent).toHaveLength(2);
@@ -315,5 +315,70 @@ describe("what the merchant's settings say", () => {
     await drain(env());
     expect(sent).toEqual([]);
     expect(await skipReasons()).toContain("The order no longer exists");
+  });
+});
+
+describe("a repeat purchase", () => {
+  const placedAt = (orderId: string, at: string) => d1.db.update(schema.orders).set({ createdAt: at }).where(eq(schema.orders.id, orderId));
+  const numberOf = async (orderId: string) => (await d1.db.select({ n: schema.orders.orderNumber }).from(schema.orders).where(eq(schema.orders.id, orderId)).get())!.n;
+  const sac = () =>
+    d1.db.insert(schema.products).values({
+      id: "sac", name: "Sac", handle: "sac", sku: "SAC", price: 4000, hasVariants: false, inventory: 10, lowStockThreshold: 1,
+      trackInventory: false, status: "ACTIVE", visibility: true, showInStore: true, createdAt: T0, updatedAt: T0,
+    });
+
+  it("is counted once: the customer's second order of the same product within 24 hours sends nothing, and says which it repeats", async () => {
+    await tracking("Purchase");
+    const first = await checkout();
+    const second = await checkout();
+    await placedAt(first, "2026-11-17T09:16:39.770Z");
+    await placedAt(second, "2026-11-17T09:17:59.000Z");
+    await drain(env());
+    expect(sent.map((s) => s.event.event_id)).toEqual([first]);
+    expect(await skipReasons()).toEqual([expect.stringContaining(`A repeat of order ${await numberOf(first)}`)]);
+  });
+
+  it("still counts an order placed more than 24 hours after the last one", async () => {
+    await tracking("Purchase");
+    const first = await checkout();
+    const second = await checkout();
+    await placedAt(first, "2026-11-16T09:00:00.000Z");
+    await placedAt(second, "2026-11-17T09:00:00.001Z");
+    await drain(env());
+    expect(sent.map((s) => s.event.event_id)).toEqual([first, second]);
+  });
+
+  it("is not one when the earlier order was cancelled, or is for another product, or was another customer's", async () => {
+    await tracking("Purchase");
+    await sac();
+    await d1.db.insert(schema.customers).values({ id: "c2", name: "Yacine", phone: "0661234567", wilaya: "Oran", createdAt: T0 });
+    const cancelled = await checkout();
+    await d1.db.update(schema.orders).set({ status: "cancelled" }).where(eq(schema.orders.id, cancelled));
+    const kept = await checkout();
+    const otherProduct = await checkout({ productId: "sac" });
+    const otherCustomer = await checkout({ customerId: "c2", phone: "0661234567" });
+    await drain(env());
+    expect(sent.map((s) => s.event.event_id)).toEqual([cancelled, kept, otherProduct, otherCustomer]);
+  });
+
+  it("is not one when the earlier order was entered by the merchant: Meta never heard of it", async () => {
+    await tracking("Purchase");
+    const { createOrder } = await import("../../../../cod-shared/queries/orders");
+    await createOrder(d1.db, {
+      id: "manual", orderNumber: "ORD-MANUAL", customerId: "c1", customerName: "Amina", phone: "0551234567", wilayaId: 16, communeId: "c-16-001",
+      price: 5000, deliveryFee: 400, codAmount: 5400, createdAt: new Date(Date.now() - 3_600_000).toISOString(), updatedAt: T0,
+    }, [{ id: "manual-line", orderId: "manual", productId: "robe", productName: "Robe", quantity: 2, pricePerUnit: 2500, lineTotal: 5000, createdAt: T0 }], staff());
+    const shopper = await checkout();
+    await drain(env());
+    expect(sent.map((s) => s.event.event_id)).toEqual([shopper]);
+  });
+
+  it("is still confirmed and delivered: those conversions are a person's decision", async () => {
+    await tracking("Purchase_Confirmed");
+    const first = await checkout();
+    const second = await checkout();
+    for (const id of [first, second]) await updateOrderStatus(d1.db, id, "confirmed", AGENT);
+    await drain(env());
+    expect(sent.map((s) => s.event.event_id).sort()).toEqual([first, second].sort());
   });
 });

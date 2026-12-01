@@ -1,6 +1,7 @@
 import { getStoreSummary, updateMyStore } from "./api";
 import type { MediaImage } from "../../../../cod-shared/media/model";
 import type { StoreConfig, UpdateStoreData } from "./types";
+import { showStoreIdentity } from "./store-identity";
 
 export interface StoreSummary {
   name: string;
@@ -14,6 +15,7 @@ const watchers = new Set<(store: StoreSummary) => void>();
 
 function remember({ name, domain, logo }: StoreSummary): StoreSummary {
   const summary = { name, domain, logo };
+  showStoreIdentity(summary);
   try {
     sessionStorage.setItem(CACHE, JSON.stringify(summary));
   } catch {

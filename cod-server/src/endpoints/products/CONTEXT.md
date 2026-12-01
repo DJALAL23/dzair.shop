@@ -54,6 +54,10 @@ _Avoid_: Excerpt, summary, text version
 `DRAFT`, `ACTIVE`, or `ARCHIVED`. Changing to ACTIVE re-stamps the publish timestamp every time — it records the latest activation, not the first.
 _Avoid_: State, stage, enabled flag
 
+**Duplicate**:
+A new product copied from another as a `DRAFT` (`POST /products/{id}/duplicate`, `cod-shared/queries/product-duplicate.ts`): every column, variant, image row, collection and translation, with stock 0 and its own handle and SKUs (`-copy` / `-COPY`, then `-2`, …). Its images show the same files. Reviews, offers, coupons, landing pages, orders and stock history stay with the original.
+_Avoid_: Clone, template, copy of stock
+
 **Published At**:
 Timestamp of the product's most recent activation. Cleared products carry null until first activated.
 _Avoid_: Creation date, launch date

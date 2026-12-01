@@ -35,9 +35,18 @@
 # as it is, since the dashboard's sign-in is checked against it.
 # TELEGRAM_UPDATES_ORIGIN=https://<name>.trycloudflare.com
 
+# ── Sign-in ───────────────────────────────────────────────────────────────────
+# The dashboard's sign-in runs on this server, reached through the dashboard's
+# forwarder. Better Auth's secret (the same value the dashboard had before, or
+# a new one for a new store) and the secret the forwarder signs with — set the
+# SAME AUTH_FORWARD_SECRET in the dashboard's .dev.vars. Generate each with:
+#   openssl rand -hex 32
+# BETTER_AUTH_SECRET=
+# AUTH_FORWARD_SECRET=
+
 # ── MCP sign-in ───────────────────────────────────────────────────────────────
-# HMAC key shared with the Astro dashboard for MCP OAuth login tickets
-# (must be >= 32 bytes). Set the SAME value on cod-client-astro. Generate with:
+# HMAC key for MCP OAuth login tickets (must be >= 32 bytes). This server
+# alone reads it; the dashboard no longer has it. Generate with:
 #   openssl rand -hex 32
 # MCP_LOGIN_TICKET_SECRET=
 

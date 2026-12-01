@@ -1,0 +1,118 @@
+{
+ "recorded": "2026-11-15",
+ "graphVersion": "v27.0",
+ "pages": [
+  {
+   "status": 200,
+   "headers": {
+    "x-business-use-case-usage": "{\"90000000000000002\":[{\"type\":\"ads_management\",\"call_count\":3,\"total_cputime\":2,\"total_time\":2,\"estimated_time_to_regain_access\":0,\"ads_api_access_tier\":\"development_access\"}]}"
+   },
+   "body": {
+    "data": [
+     {
+      "id": "900000000000000155",
+      "account_id": "90000000000000002",
+      "adset_id": "900000000000000144",
+      "campaign_id": "900000000000000136",
+      "configured_status": "PAUSED",
+      "effective_status": "PAUSED",
+      "name": "Name 75",
+      "created_time": "2026-06-02T14:02:26+0000",
+      "updated_time": "2026-11-11T11:12:57+0000",
+      "creative": {
+       "id": "9000000000000156",
+       "object_type": "SHARE",
+       "thumbnail_url": "https://scontent.example.fbcdn.net/v/thumb-38.jpg?stp=c0.5000x0.5000f_dst-emg0_p320x320_q75_tt6&oe=6AFBEF27"
+      }
+     },
+     {
+      "id": "900000000000000157",
+      "account_id": "90000000000000002",
+      "adset_id": "900000000000000146",
+      "campaign_id": "900000000000000138",
+      "configured_status": "PAUSED",
+      "effective_status": "PAUSED",
+      "name": "Name 76",
+      "created_time": "2026-05-01T23:28:45+0000",
+      "updated_time": "2026-11-11T11:12:32+0000",
+      "creative": {
+       "id": "9000000000000158",
+       "object_type": "STATUS",
+       "thumbnail_url": "https://scontent.example.fbcdn.net/v/thumb-39.jpg?stp=c0.5000x0.5000f_dst-emg0_p320x320_q75_tt6&oe=6AFFEA18"
+      }
+     },
+     {
+      "id": "900000000000000159",
+      "account_id": "90000000000000002",
+      "adset_id": "900000000000000154",
+      "campaign_id": "900000000000000143",
+      "configured_status": "ARCHIVED",
+      "effective_status": "ARCHIVED",
+      "name": "Name 74",
+      "created_time": "2025-10-19T18:48:34+0000",
+      "updated_time": "2026-05-01T21:59:16+0000",
+      "creative": {
+       "id": "900000000000160",
+       "object_type": "STATUS",
+       "thumbnail_url": "https://scontent.example.fbcdn.net/v/thumb-40.jpg?stp=c0.5000x0.5000f_dst-emg0_p320x320_q75_tt6&oe=6AFFF3A7"
+      }
+     },
+     {
+      "id": "900000000000000161",
+      "account_id": "90000000000000002",
+      "adset_id": "900000000000000148",
+      "campaign_id": "900000000000000139",
+      "configured_status": "ARCHIVED",
+      "effective_status": "ARCHIVED",
+      "name": "Name 77",
+      "created_time": "2026-05-01T00:24:34+0000",
+      "updated_time": "2026-05-01T21:55:32+0000",
+      "creative": {
+       "id": "9000000000000162",
+       "object_type": "STATUS",
+       "thumbnail_url": "https://scontent.example.fbcdn.net/v/thumb-41.jpg?stp=c0.5000x0.5000f_dst-emg0_p320x320_q75_tt6&oe=6AFFEA18"
+      }
+     },
+     {
+      "id": "900000000000000163",
+      "account_id": "90000000000000002",
+      "adset_id": "900000000000000151",
+      "campaign_id": "900000000000000141",
+      "configured_status": "PAUSED",
+      "effective_status": "PAUSED",
+      "name": "Name 78",
+      "created_time": "2025-10-31T03:06:28+0000",
+      "updated_time": "2026-05-01T00:27:34+0000",
+      "creative": {
+       "id": "9000000000000164",
+       "object_type": "STATUS",
+       "thumbnail_url": "https://scontent.example.fbcdn.net/v/thumb-42.jpg?stp=c0.5000x0.5000f_dst-emg0_p320x320_q75_tt6&oe=6AFFE56A"
+      }
+     },
+     {
+      "id": "900000000000000165",
+      "account_id": "90000000000000002",
+      "adset_id": "900000000000000153",
+      "campaign_id": "900000000000000142",
+      "configured_status": "ARCHIVED",
+      "effective_status": "ARCHIVED",
+      "name": "Name 79",
+      "created_time": "2025-10-31T02:53:42+0000",
+      "updated_time": "2025-10-31T03:00:12+0000",
+      "creative": {
+       "id": "9000000000000166",
+       "object_type": "STATUS",
+       "thumbnail_url": "https://scontent.example.fbcdn.net/v/thumb-43.jpg?stp=c0.5000x0.5000f_dst-emg0_p320x320_q75_tt6&oe=6AFFDB43"
+      }
+     }
+    ],
+    "paging": {
+     "cursors": {
+      "before": "QVFIVC1WRXBfM3BEM21nUVY1M2R4RjdNdGlka0ViZAjU2RklwcGJESDZAxNFc4Rk11dm5tTHotX3JXTk5MRjc1dUV3YXh6a3llOGhMR2xMYVVQUjRzZAWF1dnd3",
+      "after": "QVFIVHNUanY4OVlPNmwyRnVHMnBOV2t5Wkg2SlVDNGV5RTl2UERucGJ0YUlYSjFSRG9nUXlNV3NDdzNUUDFUQS1oaGxUNVNJMmRNV3lsbU5HT1FscFMxa0Fn"
+     }
+    }
+   }
+  }
+ ]
+}

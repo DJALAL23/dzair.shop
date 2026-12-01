@@ -15,6 +15,9 @@ ads and optimize them. It uses two channels:
 
 It is off by default: until it is on, no Pixel loads and nothing is sent.
 
+To read what your ads spent beside the orders they brought, see
+[Meta ads reporting](/features/meta-ads).
+
 ## Before you start
 
 From Meta Events Manager:
@@ -53,6 +56,14 @@ The **conversion event** decides the moment an order becomes a conversion:
 - **At confirmation or delivery**, only the server sends it, later, for orders
   that were confirmed or delivered. Delivery counts only the cash actually
   collected.
+- **A repeat order sends no checkout conversion.** When a shopper orders a
+  product they already ordered from the same phone in the 24 hours before,
+  and that earlier order is not cancelled, neither the browser nor the server
+  sends a `Purchase` or `Lead` for the new one: Meta counts the customer once.
+  Meta merges a browser and a server copy of one event, but never two server
+  events, so the repeat is not sent at all. An order the merchant entered in
+  the dashboard does not count as the earlier one. At confirmation and at
+  delivery every order is sent: a person decided it.
 - Meta refuses an event more than 7 days old. For the far southern wilayas,
   where a delivery can take longer, a delivery conversion is sent when the
   parcel goes out for delivery.

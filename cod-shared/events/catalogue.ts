@@ -18,7 +18,7 @@ export type EventSubject = "order" | "shipment" | "review";
 /** Each Event Type: its subject, its current version, and what it means, as the published reference says it. */
 export const EVENT_CATALOGUE = {
   "order.created": { subject: "order", version: 1, summary: "An order was placed: on the store, in the dashboard, through the API or by an AI agent." },
-  "order.updated": { subject: "order", version: 1, summary: "An order's customer, destination or notes were edited." },
+  "order.updated": { subject: "order", version: 1, summary: "An order's customer, destination, notes, lines or delivery fee were edited." },
   "order.confirmed": { subject: "order", version: 1, summary: "The customer confirmed the order, usually on the phone." },
   "order.unreachable": { subject: "order", version: 1, summary: "A call to confirm the order had no answer; it is sent again for each further call without an answer, and the order's unansweredCalls says which call it was." },
   "order.preparing": { subject: "order", version: 1, summary: "The order is being prepared." },
@@ -76,7 +76,7 @@ export const MILESTONE_EVENT = {
 } as const satisfies Record<Milestone, EventType>;
 
 /** The parts of an order an edit can change, as `order.updated` names them. */
-export const ORDER_FIELDS = ["customerName", "customerPhone", "customerEmail", "destination", "notes"] as const;
+export const ORDER_FIELDS = ["customerName", "customerPhone", "customerEmail", "destination", "notes", "lines", "deliveryFee"] as const;
 export type OrderField = (typeof ORDER_FIELDS)[number];
 
 /** A member of the confirmation team, as an event names them. */

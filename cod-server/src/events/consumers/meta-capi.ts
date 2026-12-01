@@ -15,6 +15,9 @@
  * the event itself; only the private attribution (the ad click's cookies, the
  * shopper's address and browser) is read from the order.
  *
+ * A shopper's order that repeats their purchase of the day before sends no
+ * checkout conversion (`orders/repeats.ts`): Meta counts the customer once.
+ *
  * `capi_event_log` is Meta's sent-once ledger: a conversion is claimed by
  * the Delivery that sends it, so an order delivered after a long-haul
  * out-for-delivery already counted is never sent twice; a retry of the claiming Delivery may send again, and Meta
@@ -26,6 +29,7 @@ import { capiEventLog, landingPages, orders, stores } from "@/db/schema";
 import { sendCapiEvent } from "@/lib/capi";
 import { conversionEventId, conversionSourceUrl, isLongHaulWilaya, resolveCapiDispatch, resolveConversionForStage, type ConversionStage } from "@/lib/meta-conversions";
 import { resolveTrackingConfig } from "../../../../cod-shared/queries/tracking-config";
+import { repeatedPurchaseOf } from "../../../../cod-shared/orders/repeats";
 import type { BusinessEvent } from "../../../../cod-shared/events/log";
 import type { ConsumerKind } from "./kind";
 
@@ -81,6 +85,11 @@ export const metaCapi: ConsumerKind = {
     const dispatch = resolveCapiDispatch(tracking, decision.eventName, stage);
     if (!dispatch.send) return { kind: "skipped", reason: dispatch.message };
     const pixel = tracking!;
+
+    if (stage === "checkout") {
+      const earlier = await repeatedPurchaseOf(db, order.id);
+      if (earlier) return { kind: "skipped", reason: `A repeat of order ${earlier}: the same customer bought this product in the 24 hours before, and Meta counts one purchase` };
+    }
 
     if (now.getTime() - Date.parse(event.occurredAt) >= META_WINDOW_MS) {
       return { kind: "skipped", reason: `The ${stage} happened on ${event.occurredAt}, outside Meta's 7-day window` };

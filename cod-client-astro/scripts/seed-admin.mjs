@@ -28,7 +28,8 @@ import { promisify } from "node:util";
 import { writeFileSync, unlinkSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { getCloudEnv } from "../../cod-server/scripts/cloud-env.mjs";
 
 const { dbName } = getCloudEnv();
@@ -54,21 +55,23 @@ function uid() {
   return randomBytes(16).toString("hex");
 }
 
-function run(cmd, opts = {}) {
-  console.log(`\n$ ${cmd}`);
-  execSync(cmd, { stdio: "inherit", ...opts });
+const PACKAGE_DIR = fileURLToPath(new URL("../", import.meta.url));
+const SERVER_CONFIG = join(PACKAGE_DIR, "..", "cod-server", "wrangler.toml");
+
+function run(cmd, quiet) {
+  if (!quiet) console.log(`\n$ ${cmd}`);
+  execSync(cmd, { stdio: quiet ? "pipe" : "inherit", cwd: PACKAGE_DIR });
 }
 
-async function main() {
-  const args = process.argv.slice(2);
-  const remote = args.includes("--remote");
-  const persistArg = args.find((a) => a.startsWith("--persist-to="));
-  const persistTo = persistArg ? persistArg.slice("--persist-to=".length) : "../.wrangler-shared";
-  const passwordArg = args.find((a) => !a.startsWith("--"));
-  const password = passwordArg ?? randomBytes(12).toString("base64url");
-
-  const email = process.env.ADMIN_EMAIL ?? "admin@example.com";
-  const name  = process.env.ADMIN_NAME ?? "Admin";
+export async function seedAdmin({
+  email = "admin@example.com",
+  name = "Admin",
+  password = randomBytes(12).toString("base64url"),
+  persistTo = "../.wrangler-shared",
+  remote = false,
+  quiet = false,
+} = {}) {
+  const statePath = resolve(PACKAGE_DIR, persistTo);
   const now   = Date.now();
 
   const userId    = uid();
@@ -110,16 +113,31 @@ WHERE user_id = (SELECT id FROM users WHERE email = '${email}') AND provider_id 
   writeFileSync(tmpFile, sql, "utf8");
 
   try {
-    console.log("\n=== Seeding admin (local) ===");
-    run(`npx wrangler d1 execute ${dbName} --local --persist-to ${persistTo} --file "${tmpFile}"`);
+    if (!quiet) console.log("\n=== Seeding admin (local) ===");
+    run(`npx wrangler d1 execute ${dbName} --config "${SERVER_CONFIG}" --local --persist-to "${statePath}" --file "${tmpFile}"`, quiet);
 
     if (remote) {
-      console.log("\n=== Seeding admin (remote) ===");
-      run(`npx wrangler d1 execute ${dbName} --remote --file "${tmpFile}"`);
+      if (!quiet) console.log("\n=== Seeding admin (remote) ===");
+      run(`npx wrangler d1 execute ${dbName} --config "${SERVER_CONFIG}" --remote --file "${tmpFile}"`, quiet);
     }
   } finally {
     unlinkSync(tmpFile);
   }
+
+  return { email, name, password, apiKey };
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const persistArg = args.find((a) => a.startsWith("--persist-to="));
+  const passwordArg = args.find((a) => !a.startsWith("--"));
+  const { email, password, apiKey } = await seedAdmin({
+    email: process.env.ADMIN_EMAIL,
+    name: process.env.ADMIN_NAME,
+    password: passwordArg,
+    persistTo: persistArg ? persistArg.slice("--persist-to=".length) : undefined,
+    remote: args.includes("--remote"),
+  });
 
   console.log("\n╔══════════════════════════════════════════════════════════╗");
   console.log("║                 Admin user seeded                       ║");
@@ -132,7 +150,9 @@ WHERE user_id = (SELECT id FROM users WHERE email = '${email}') AND provider_id 
   console.log("\nSave these credentials — they won't be shown again.\n");
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

@@ -25,7 +25,6 @@ npx wrangler d1 create mystore-db
 npx wrangler r2 bucket create mystore-media   # only for a store on R2
 npx wrangler kv namespace create RATE_LIMIT
 npx wrangler kv namespace create OAUTH_KV
-npx wrangler kv namespace create DASHBOARD_RATE_LIMIT
 npx wrangler queues create mystore-events
 ```
 
@@ -79,20 +78,25 @@ profile; running it again changes nothing the store has. Generate the key with
 ```bash
 cd cod-server
 npm run deploy -- --env production
+npx wrangler secret put BETTER_AUTH_SECRET --env production
+npx wrangler secret put AUTH_FORWARD_SECRET --env production
 npx wrangler secret put MCP_LOGIN_TICKET_SECRET --env production
 npx wrangler secret put REVIEW_UPLOAD_SECRET --env production
 npx wrangler secret put IMAGEKIT_PRIVATE_KEY --env production   # with ImageKit
 ```
 
-**The dashboard.** In `cod-client-astro/wrangler.toml`, set the same D1
-database, the `DASHBOARD_RATE_LIMIT` namespace's ID as `RATE_LIMIT_KV`, and
-`PUBLIC_APP_URL`, `PUBLIC_API_URL`, `PUBLIC_TRUSTED_ORIGINS`. Then:
+Generate each secret with `openssl rand -hex 32`. Sign-in runs on the API
+server; `AUTH_FORWARD_SECRET` is shared with the dashboard, which forwards
+sign-in to it.
+
+**The dashboard.** In `cod-client-astro/wrangler.toml`, set `PUBLIC_API_URL`
+and `COD_SERVER_URL` to the API's origin. The dashboard binds no database.
+Then:
 
 ```bash
 cd cod-client-astro
 npm run deploy
-npx wrangler secret put BETTER_AUTH_SECRET
-npx wrangler secret put MCP_LOGIN_TICKET_SECRET      # the same value as the API server's
+npx wrangler secret put AUTH_FORWARD_SECRET      # the same value as the API server's
 ADMIN_EMAIL=you@yourdomain.com ADMIN_NAME=You npm run seed:admin:remote
 ```
 
@@ -112,12 +116,43 @@ Theme-00 also builds for Vercel (`npm run build:vercel`) with the same three
 values; see [Production and upgrades](/sdk/theme/production) for a theme of
 your own.
 
+**The dashboard on Vercel, instead.** Link `cod-client-astro` to a Vercel
+project, give it the two values it reads when it runs, then deploy. The deploy
+builds on your machine and uploads the finished build:
+
+```bash
+cd cod-client-astro
+npx vercel project add mystore-dashboard
+npx vercel link --yes --project mystore-dashboard
+printf '%s' 'https://api.yourdomain.com' | npx vercel env add COD_SERVER_URL production
+npx vercel env add AUTH_FORWARD_SECRET production --sensitive   # the same value as the API server's
+PUBLIC_API_URL=https://api.yourdomain.com npm run deploy -- --vercel
+ADMIN_EMAIL=you@yourdomain.com ADMIN_NAME=You npm run seed:admin:remote
+```
+
+Like the Cloudflare deploy, it refuses a `localhost` `PUBLIC_API_URL` and a
+build that would call one, and answers the dashboard's detail pages with its
+app shell. Give the project the address `BETTER_AUTH_URL` names (**Settings →
+Domains**), and open the dashboard only there.
+
+<Callout type="info" title="One address for the dashboard">
+Sign-in accepts the address `BETTER_AUTH_URL` names and those in
+`AUTH_TRUSTED_ORIGINS`; every other call to the API accepts only the
+addresses in `ALLOWED_ORIGINS`. Give the dashboard one address, put it in
+both `BETTER_AUTH_URL` and `ALLOWED_ORIGINS`, and open it only there. A
+second address (its `workers.dev` one, a `*.vercel.app` one) goes in both
+`AUTH_TRUSTED_ORIGINS` and `ALLOWED_ORIGINS`: missing from the first, sign-in
+answers `403 INVALID_ORIGIN`; missing from the second, sign-in works and the
+browser refuses every other answer.
+</Callout>
+
 ## 5. Domains
 
 <Callout type="caution" title="The API needs a custom domain">
 Cloudflare blocks a Worker on `*.workers.dev` from calling another
-`*.workers.dev` Worker (error 1042), so a storefront on `workers.dev` cannot
-reach an API on `workers.dev`. Put at least the API on your own domain.
+`*.workers.dev` Worker (error 1042), so neither a storefront nor a dashboard on
+`workers.dev` can reach an API on `workers.dev`: the dashboard's sign-in goes
+through the API. Put at least the API on your own domain.
 </Callout>
 
 In the Cloudflare dashboard, open each Worker, then **Settings → Domains &
@@ -130,7 +165,7 @@ changed:
 | Where | Values |
 | --- | --- |
 | `cod-server/wrangler.toml` | `WORKER_URL`, `WORKER_SELF_URL`, `BETTER_AUTH_URL`, `ALLOWED_ORIGINS`, `STOREFRONT_URL` |
-| `cod-client-astro/wrangler.toml` | `PUBLIC_APP_URL`, `PUBLIC_API_URL`, `PUBLIC_TRUSTED_ORIGINS`. A changed `PUBLIC_API_URL` needs `npm run deploy`, which rebuilds |
+| `cod-client-astro/wrangler.toml` | `PUBLIC_API_URL`, `COD_SERVER_URL`. A changed `PUBLIC_API_URL` needs `npm run deploy`, which rebuilds |
 | Root `.env` | `COD_SERVER_URL`, then the storefront's `npm run deploy` |
 
 ## 6. Check it
@@ -147,7 +182,11 @@ it appears in the dashboard's orders.
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | Sign-in answers 500 | The deployed database is not migrated | `npm run db:migrate:remote` in `cod-server` |
-| Sign-in answers `403 INVALID_ORIGIN` | The dashboard's address is not in `PUBLIC_TRUSTED_ORIGINS` | Add it, then `npm run deploy` |
+| Sign-in answers `403 INVALID_ORIGIN` | The dashboard is opened on an address the API server does not know | `BETTER_AUTH_URL` names the dashboard's address; list any other one in `AUTH_TRUSTED_ORIGINS` and `ALLOWED_ORIGINS`, then redeploy the API server |
+| Sign-in answers `503 SIGN_IN_NOT_CONFIGURED` | A sign-in secret is missing or shorter than 32 characters | `BETTER_AUTH_SECRET` and `AUTH_FORWARD_SECRET` on the API server, `AUTH_FORWARD_SECRET` and `COD_SERVER_URL` on the dashboard |
+| Sign-in answers `502 SIGN_IN_UNREACHABLE` | The dashboard cannot reach the API's sign-in, or the API is older than the dashboard | `COD_SERVER_URL` must be the API's own domain; deploy the API server first |
+| Sign-in answers `403 SIGN_IN_NOT_FORWARDED` | The two `AUTH_FORWARD_SECRET` values differ | Set the same value on both |
+| Signed in, but every screen fails to load, and the browser console names CORS | The dashboard's address is not in `ALLOWED_ORIGINS` | Add it, then redeploy the API server |
 | Signed in, but every screen fails with 401 | The API server does not accept the dashboard's tokens | `BETTER_AUTH_URL` must be the dashboard's `/api/auth` address, and `WORKER_SELF_URL` the API's own origin |
 | The storefront shows an empty, unavailable store | It cannot read the API | `COD_SERVER_URL` must be the API's public domain, and `STORE_API_KEY` the key given to `db:seed:remote` |
 | Image uploads fail | Media is not configured | The error code names what is missing: [Media](/self-hosting/media#when-uploads-fail) |

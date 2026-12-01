@@ -132,3 +132,19 @@ describe("languageInfo", () => {
     expect(languageInfo("fr").direction).toBe("ltr");
   });
 });
+
+describe("an emptied rich-text editor is no translation", () => {
+  it("never saves the editor's empty paragraph as a description", () => {
+    expect(patchFor(view(), "fr", { name: "Téléphone", description: "<p></p>" })).toBeNull();
+    expect(patchFor(view(), "fr", { name: "Téléphone", description: "<p> <br> &nbsp;</p>" })).toBeNull();
+  });
+
+  it("emptying a translated description removes it, so the default language shows", () => {
+    const translated = view({ translations: { fr: { name: { value: "Téléphone", outdated: false }, description: { value: "<p>Un téléphone</p>", outdated: false } } } });
+    expect(patchFor(translated, "fr", { name: "Téléphone", description: "<p></p>" })).toEqual({ locale: "fr", values: { description: null } });
+  });
+
+  it("keeps a description that is only a picture", () => {
+    expect(patchFor(view(), "fr", { name: "Téléphone", description: '<p><img src="https://x/a.webp"></p>' })?.values.description).toBe('<p><img src="https://x/a.webp"></p>');
+  });
+});

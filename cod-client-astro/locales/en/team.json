@@ -146,7 +146,14 @@
       "finance.cost_changed": "Changed a cost",
       "finance.cost_removed": "Deleted a cost",
       "finance.rate_set": "Set an exchange rate",
-      "finance.rate_removed": "Removed an exchange rate"
+      "finance.rate_removed": "Removed an exchange rate",
+      "ads.connected": "Connected a Meta ads token",
+      "ads.token_replaced": "Replaced a Meta ads token",
+      "ads.disconnected": "Removed a Meta ads token",
+      "ads.account_followed": "Followed an ad account",
+      "ads.account_unfollowed": "Stopped following an ad account",
+      "ads.real_cost_set": "Set an ad account's real cost",
+      "ads.real_cost_removed": "Removed an ad account's real cost"
     },
     "table": {
       "action": "Action",

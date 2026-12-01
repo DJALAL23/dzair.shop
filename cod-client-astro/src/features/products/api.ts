@@ -56,6 +56,11 @@ export async function getProduct(id: string) {
   return (await apiFetch<DataEnvelope<Product>>(`/api/products/${encodeURIComponent(id)}`)).data;
 }
 
+/** Copy a product as a draft with no stock, its own handle and SKUs; resolves the copy. */
+export async function duplicateProduct(id: string, name: string) {
+  return (await apiFetch<DataEnvelope<Product>>(`/api/products/${encodeURIComponent(id)}/duplicate`, json({ method: "POST", body: JSON.stringify({ name }) }))).data;
+}
+
 export function createProduct(body: Partial<Product>) {
   return apiFetch<DataEnvelope<Product>>("/api/products", json({ method: "POST", body: JSON.stringify(body) }));
 }

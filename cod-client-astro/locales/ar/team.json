@@ -146,7 +146,14 @@
       "finance.cost_changed": "عدّل مصروفًا",
       "finance.cost_removed": "حذف مصروفًا",
       "finance.rate_set": "حدّد سعر صرف",
-      "finance.rate_removed": "أزال سعر صرف"
+      "finance.rate_removed": "أزال سعر صرف",
+      "ads.connected": "ربط رمز إعلانات Meta",
+      "ads.token_replaced": "استبدل رمز إعلانات Meta",
+      "ads.disconnected": "أزال رمز إعلانات Meta",
+      "ads.account_followed": "تابع حسابًا إعلانيًا",
+      "ads.account_unfollowed": "أوقف متابعة حساب إعلاني",
+      "ads.real_cost_set": "حدّد التكلفة الحقيقية لحساب إعلاني",
+      "ads.real_cost_removed": "حذف التكلفة الحقيقية لحساب إعلاني"
     },
     "table": {
       "action": "الإجراء",

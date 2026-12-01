@@ -100,7 +100,13 @@ export function TranslationsCard({
   }
 
   const draft = drafts[active] ?? draftFor(view, active, keys);
-  const patch = patchFor(view, active, draft, keys);
+  // Every language with unsaved edits: one save keeps them all, so switching tabs never loses one.
+  const patches = view.targetLocales.flatMap(({ locale }) => {
+    const edited = drafts[locale];
+    const patch = edited ? patchFor(view, locale, edited, keys) : null;
+    return patch ? [patch] : [];
+  });
+  const unsaved = new Set(patches.map((patch) => patch.locale));
   const target = languageInfo(active);
   const source = languageInfo(view.sourceLocale);
 
@@ -116,6 +122,9 @@ export function TranslationsCard({
 
   /** A field the default language leaves empty has nothing to translate. */
   const untranslatable = (key: string) => (view!.source[key] ?? "").trim() === "";
+  const textFields = fields.filter((field) => field.part.kind === "field");
+  // Named once instead of an input that cannot be used; one already translated stays, to be cleared.
+  const nothingToTranslate = textFields.filter((field) => untranslatable(field.key) && !view!.translations[active!]?.[field.key]);
 
   function controlProps({ key }: { key: string }) {
     const field = fields.find((candidate) => candidate.key === key);
@@ -125,6 +134,7 @@ export function TranslationsCard({
       lang: active!,
       dir: target.direction,
       disabled: saving || !canEdit || (field?.part.kind === "field" && untranslatable(key)),
+      placeholder: t("falls_back", { language: source.nativeName }),
     };
   }
 
@@ -133,19 +143,25 @@ export function TranslationsCard({
   }
 
   async function save() {
-    if (!view || !patch) return;
+    if (!view || patches.length === 0) return;
     setSaving(true);
     try {
-      const saved = await saveTranslations(resource, id, patch);
-      setView(saved);
-      setDrafts((current) => {
-        const next = { ...current };
-        delete next[patch.locale];
-        return next;
-      });
+      for (const patch of patches) {
+        try {
+          const saved = await saveTranslations(resource, id, patch);
+          setView(saved);
+          setDrafts((current) => {
+            const next = { ...current };
+            delete next[patch.locale];
+            return next;
+          });
+        } catch {
+          setActive(patch.locale);
+          notify.error(t("save_error_language", { language: languageInfo(patch.locale).nativeName }));
+          return;
+        }
+      }
       notify.success(t("saved"));
-    } catch {
-      notify.error(t("save_error"));
     } finally {
       setSaving(false);
     }
@@ -174,14 +190,26 @@ export function TranslationsCard({
             >
               <span lang={locale}>{languageInfo(locale).nativeName}</span>
               {!published && <Badge tone="neutral" size="sm">{t("draft")}</Badge>}
-              {pending > 0 && <Badge tone="warning" size="sm">{pending}</Badge>}
+              {unsaved.has(locale) ? (
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
+                  <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
+                  {t("unsaved")}
+                </span>
+              ) : (
+                pending > 0 && <Badge tone="warning" size="sm">{pending}</Badge>
+              )}
             </button>
           );
         })}
       </div>
 
       <div role="tabpanel" className="space-y-5">
-        {fields.filter((field) => field.part.kind === "field").map((field) => {
+        {nothingToTranslate.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            {t("nothing_to_translate", { language: source.nativeName, fields: nothingToTranslate.map((field) => t(`fields.${resource}.${field.key}`)).join(", ") })}
+          </p>
+        )}
+        {textFields.filter((field) => !nothingToTranslate.includes(field)).map((field) => {
           const sourceReference = (
             <p
               lang={view.sourceLocale}
@@ -198,6 +226,7 @@ export function TranslationsCard({
                 {sourceReference}
                 <div lang={active} dir={target.direction}>
                   <RichTextField
+                    key={active}
                     value={draft[field.key] ?? ""}
                     onChange={(html) => edit(field.key, html)}
                     busy={saving}
@@ -251,9 +280,9 @@ export function TranslationsCard({
 
       {canEdit && (
         <div className="mt-5 flex justify-end">
-          <Button type="button" onClick={() => void save()} disabled={!patch || saving}>
+          <Button type="button" onClick={() => void save()} disabled={patches.length === 0 || saving}>
             {saving ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <Save size={15} aria-hidden="true" />}
-            {saving ? t("saving") : t("save")}
+            {saving ? t("saving") : patches.length > 1 ? t("save_languages", { count: patches.length }) : t("save")}
           </Button>
         </div>
       )}

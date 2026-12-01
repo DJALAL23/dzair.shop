@@ -41,13 +41,14 @@ cp wrangler.toml.example wrangler.toml
 cp .dev.vars.example .dev.vars
 ```
 
-Then set three values:
+Then set these values. Sign-in runs on the API server; the dashboard
+forwards it there, signed with a secret both share:
 
 | File | Value |
 | --- | --- |
-| `cod-client-astro/wrangler.toml` | `database_id`: the same value as in `cod-server/wrangler.toml`, so both read the same database |
-| `cod-client-astro/.dev.vars` | `BETTER_AUTH_SECRET`: any long random value (`openssl rand -hex 32`) |
-| `cod-client-astro/.dev.vars` | `PUBLIC_API_URL=http://localhost:8787` |
+| `cod-server/.dev.vars` | `BETTER_AUTH_SECRET` and `AUTH_FORWARD_SECRET`: two long random values (`openssl rand -hex 32`) |
+| `cod-client-astro/.dev.vars` | `AUTH_FORWARD_SECRET`: the same value as the API server's |
+| `cod-client-astro/.dev.vars` | `PUBLIC_API_URL=http://localhost:8787` and `COD_SERVER_URL=http://localhost:8787` |
 
 Everything else works as shipped. [Configuration](/self-hosting/configuration)
 lists every value.
@@ -121,7 +122,7 @@ Each of these is off until you configure it, and the store works without it:
 | Service | Locally |
 | --- | --- |
 | Media on ImageKit | Images are kept in the local bucket and served by the API at `/media/<key>`. To use ImageKit, see [Media](/self-hosting/media) |
-| AI agents (MCP) | Set the same `MCP_LOGIN_TICKET_SECRET` in both `.dev.vars` files |
+| AI agents (MCP) | Set `MCP_LOGIN_TICKET_SECRET` in `cod-server/.dev.vars` |
 | Review photos and voice notes | Set `REVIEW_UPLOAD_SECRET` in `cod-server/.dev.vars`; without it reviews are text only |
 | Telegram | Telegram cannot call `localhost`: put a tunnel's https origin in `TELEGRAM_UPDATES_ORIGIN` |
 

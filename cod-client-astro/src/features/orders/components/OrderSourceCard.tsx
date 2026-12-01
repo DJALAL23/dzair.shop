@@ -1,5 +1,5 @@
 import { Bot, ChevronRight, CircleHelp, Code, Globe, Link2, Mail, Megaphone, MousePointerClick, Search, Share2, Signpost, Sparkles, UserRound, type LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Card, Dialog } from "@/components/ui";
 import { useT } from "@/i18n/react";
 import type { Locale } from "@/i18n/config";
@@ -212,7 +212,7 @@ function SourceDetails({ open, onClose, steps, attribution, orderedAt, locale, l
  * that led to the order in time order with the credited one marked, and every
  * fact in a side panel. Nothing here is chosen by hand.
  */
-export function OrderSourceCard({ order, locale }: { order: OrderDetail; locale: Locale }) {
+export function OrderSourceCard({ order, locale, footer }: { order: OrderDetail; locale: Locale; footer?: ReactNode }) {
   const t = useT("orders");
   const label = useSourceLabel();
   const labels = useSourceLabels();
@@ -231,6 +231,7 @@ export function OrderSourceCard({ order, locale }: { order: OrderDetail; locale:
             <p className="mt-1 text-xs text-muted-foreground">{t("source.unknown_hint")}</p>
           </div>
         </div>
+        {footer && <div className="mt-4 border-t border-border pt-4">{footer}</div>}
       </Card>
     );
   }
@@ -296,6 +297,7 @@ export function OrderSourceCard({ order, locale }: { order: OrderDetail; locale:
           <SourceDetails open={detailsOpen} onClose={() => setDetailsOpen(false)} steps={steps} attribution={attribution} orderedAt={order.createdAt} locale={locale} labels={labels} />
         </>
       )}
+      {footer && <div className="mt-4 border-t border-border pt-4">{footer}</div>}
     </Card>
   );
 }

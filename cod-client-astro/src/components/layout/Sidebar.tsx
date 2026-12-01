@@ -3,6 +3,7 @@ import { ChevronDown } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useIdentity } from "@/features/auth/components/RequireAuth";
 import { cachedStoreSummary, readStoreSummary, watchStoreSummary, type StoreSummary } from "@/features/settings/store-summary";
+import { storeInitials } from "@/features/settings/store-identity";
 import { useT } from "@/i18n/react";
 import { NewBadge } from "@/components/ui/new-badge";
 import {
@@ -44,9 +45,7 @@ function StoreBlock() {
     );
   }
 
-  const words = store.name.split(/\s+/).filter(Boolean);
-  const latin = /^[A-Za-z]/.test(store.name.trim());
-  const initials = (latin ? words.slice(0, 2) : words.slice(0, 1)).map((word) => word.charAt(0).toUpperCase()).join("");
+  const initials = storeInitials(store.name);
   const mark = store.logo ? (
     <img src={store.logo.url} alt="" className="size-12 rounded-2xl bg-card object-contain shadow-card" />
   ) : (

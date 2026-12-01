@@ -39,7 +39,10 @@ export type OrderRefusal = "order_not_found" | "order_not_ready" | "order_has_sh
 /** Why an order could not be given to a driver: the order's reasons, no street address to bring it to, or the driver no longer takes orders. */
 export type ReservationRefusal = OrderRefusal | "order_missing_address" | "driver_unavailable";
 
-export type Reserved<R extends ReservationRefusal = OrderRefusal> = { ok: true; shipmentId: string } | { ok: false; reason: R };
+/** Why a carrier reservation was refused: the order also changed since the handoff read it. */
+export type CarrierReservationRefusal = OrderRefusal | "order_changed";
+
+export type Reserved<R extends ReservationRefusal | CarrierReservationRefusal = OrderRefusal> = { ok: true; shipmentId: string } | { ok: false; reason: R };
 
 function isUniqueViolation(error: unknown): boolean {
   const text = `${(error as Error)?.message ?? ""} ${String((error as { cause?: unknown })?.cause ?? "")}`;
@@ -57,7 +60,7 @@ async function orderRefusal(db: AppDb, orderId: string): Promise<OrderRefusal> {
 const driverCanTake = (driverId: string) =>
   sql`exists (select 1 from ${drivers} where ${drivers.id} = ${driverId} and ${drivers.status} <> 'inactive')`;
 
-interface ReservationRules<R extends ReservationRefusal> {
+interface ReservationRules<R extends ReservationRefusal | CarrierReservationRefusal> {
   /** Another condition the order's reservation needs, checked in the same statement. */
   also?: SQL;
   /** Why the reservation was refused, read after the fact. */
@@ -65,7 +68,7 @@ interface ReservationRules<R extends ReservationRefusal> {
   history?: { source: ShipmentEventSource; step: string; actorId: string | null };
 }
 
-async function insertReservation<R extends ReservationRefusal>(
+async function insertReservation<R extends ReservationRefusal | CarrierReservationRefusal>(
   db: AppDb,
   orderId: string,
   values: Partial<Record<keyof typeof shipments._.columns, SQL>>,
@@ -115,6 +118,8 @@ export interface CarrierReservation {
   shippingCost: number | null;
   returnFee: number | null;
   createdBy: string | null;
+  /** The order's `updatedAt` when the handoff read what it sends the carrier: the reservation applies only while it still is. */
+  readAt?: string;
 }
 
 /**
@@ -122,8 +127,8 @@ export interface CarrierReservation {
  * The cash to collect is the order's price plus its delivery fee, read in
  * the same statement; the store's cost is frozen with it.
  */
-export function reserveCarrierShipment(db: AppDb, input: CarrierReservation): Promise<Reserved> {
-  return insertReservation(
+export function reserveCarrierShipment(db: AppDb, input: CarrierReservation): Promise<Reserved<CarrierReservationRefusal>> {
+  return insertReservation<CarrierReservationRefusal>(
     db,
     input.orderId,
     {
@@ -139,7 +144,15 @@ export function reserveCarrierShipment(db: AppDb, input: CarrierReservation): Pr
       returnFee: value(input.returnFee),
       createdBy: value(input.createdBy),
     },
-    { refusal: () => orderRefusal(db, input.orderId) },
+    {
+      also: input.readAt === undefined ? undefined : eq(orders.updatedAt, input.readAt),
+      refusal: async () => {
+        const reason = await orderRefusal(db, input.orderId);
+        if (reason !== "order_not_ready" || input.readAt === undefined) return reason;
+        const order = await db.select({ status: orders.status, updatedAt: orders.updatedAt }).from(orders).where(eq(orders.id, input.orderId)).get();
+        return order?.status === "ready" && order.updatedAt !== input.readAt ? "order_changed" : reason;
+      },
+    },
   );
 }
 

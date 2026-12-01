@@ -82,6 +82,7 @@ export const TOOL_TITLES: Record<string, string> = {
   // ─── Wilayas ──────────────────────────────────────────────────────────────
   listWilayas: "List wilayas",
   listWilayaCommunes: "List wilaya communes",
+  getAdsReport: "Get the ads report",
 
   // ─── Stock ────────────────────────────────────────────────────────────────
   getStockOverview: "Get stock overview",

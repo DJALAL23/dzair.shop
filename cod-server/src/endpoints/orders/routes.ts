@@ -24,6 +24,8 @@ import {
   updateOrderStatusSchema,
   returnOrderProductSchema,
   orderFiltersSchema,
+  orderLinesSchema,
+  editOrderLinesSchema,
 } from "./validation";
 
 import {
@@ -37,6 +39,8 @@ import {
   OrderCreatedDataSchema,
   ReturnProductDataSchema,
   OrderRemovalSchema,
+  DeliveryQuoteSchema,
+  OrderLinesQuoteSchema,
 } from "@/openapi/schemas";
 
 const jsonContent = <T extends z.ZodType>(schema: T) => ({
@@ -93,25 +97,7 @@ const deliveryQuoteRoute = defineRoute({
   responses: {
     200: {
       description: "The quote",
-      content: jsonContent(
-        z.object({
-          success: z.boolean(),
-          data: z.union([
-            z.object({ available: z.literal(false) }),
-            z.object({
-              available: z.literal(true),
-              rate: z.number().openapi({ description: "The store's rate there, before anything makes it free" }),
-              fee: z.number().openapi({ description: "What the order charges for delivery" }),
-              free: z
-                .union([
-                  z.object({ by: z.literal("threshold"), threshold: z.number() }),
-                  z.object({ by: z.literal("offer"), offerId: z.string(), offerName: z.string().nullable() }),
-                ])
-                .nullable(),
-            }),
-          ]),
-        }),
-      ),
+      content: jsonContent(SuccessResponseSchema(DeliveryQuoteSchema)),
     },
   },
   handler: handlers.quoteDelivery,
@@ -339,6 +325,65 @@ Refused (422) once the order is cancelled or its parcel came back — every rema
 
 
 
+// ─── Editing an order's lines ─────────────────────────────────────────────────
+
+const LINES_RULES = `Send every line the order is to have: one of its lines by \`id\` — with \`variantId\` to swap it for another variant of the same product, and its \`quantity\` — or \`{ productId, variantId, quantity }\` to add a product. A line left out is removed.
+
+How the lines are priced:
+- A product none of whose lines changed keeps exactly what it was sold at: its price, its offer, its gift and its coupon share.
+- A product one of whose lines changed is priced again as a whole, the way the store prices it today: its quantity-pricing offer counts every unit of it. A changed or added line is priced from the catalog; a line of it that did not change keeps the unit price it was sold at.
+- A changed line keeps its coupon share for the units it still has, never more than it had; a line an offer prices takes none, and an added line has none.
+- A gift, or a line whose product was removed, can be kept or removed, not changed (ORDER_LINE_LOCKED). Gifts are never added.
+- A product and variant appear on one line (DUPLICATE_ENTITY); a product sold by variant names an active variant (VARIANT_REQUIRED, VARIANT_NOT_FOUND).
+
+The stock moves by the difference only. Only before the handoff (409 ORDER_HAS_SHIPMENT) and never on a cancelled order (422 INVALID_STATUS_TRANSITION).`;
+
+const quoteLinesRoute = defineRoute({
+  method: "post",
+  path: "/{id}/lines/quote",
+  auth: { scope: SCOPES.ORDERS_UPDATE },
+  tags: ["Orders"],
+  summary: "Quote an edit of an order's lines",
+  description: `What \`PUT /orders/{id}/lines\` would do, without writing anything: every line with its price and what the edit does to it, the lines removed, the totals before and after, how the stock would move and what it cannot cover, and what the store charges for delivery of these lines there.
+
+${LINES_RULES}`,
+  operationId: "quoteOrderLines",
+  params: IdParamSchema,
+  body: orderLinesSchema,
+  responses: {
+    200: { description: "The quote", content: jsonContent(SuccessResponseSchema(OrderLinesQuoteSchema)) },
+    400: { description: "Validation error (REQUIRED_FIELD_MISSING, VALUE_OUT_OF_RANGE, DUPLICATE_ENTITY, VARIANT_REQUIRED)" },
+    404: { description: "Order, order line or product not found" },
+    409: { description: "The order has a shipment (ORDER_HAS_SHIPMENT)" },
+    422: { description: "The order is cancelled (INVALID_STATUS_TRANSITION), a gift or removed product's line was changed (ORDER_LINE_LOCKED), or a variant is not an active one of its product (VARIANT_NOT_FOUND)" },
+  },
+  handler: handlers.quoteLines,
+});
+
+const editLinesRoute = defineRoute({
+  method: "put",
+  path: "/{id}/lines",
+  auth: { scope: SCOPES.ORDERS_UPDATE },
+  tags: ["Orders"],
+  summary: "Edit an order's lines",
+  description: `Changes what the customer ordered before the order is handed off — a size or colour swapped, a quantity changed, a product removed or added — in the same order, with the same delivery. The lines, the stock, the order's price, coupon discount and cash to collect, and \`order.updated\` (\`changedFields\`: \`lines\`, \`deliveryFee\`) are written together or not at all. \`deliveryFee\` sets what delivery costs; left out, it stays. A free-delivery offer stays recorded on the order only while delivery is free.
+
+${LINES_RULES}
+
+With \`seen\`, the edit applies only while the order is still as you read it and still costs the total you were shown (409 ORDER_CHANGED otherwise). Refused with 422 INSUFFICIENT_STOCK when the stock cannot cover what the edit takes out (\`context.shortfalls\`).`,
+  operationId: "editOrderLines",
+  params: IdParamSchema,
+  body: editOrderLinesSchema,
+  responses: {
+    200: { description: "Lines updated — returns the refreshed order detail", content: jsonContent(SuccessWithMessageSchema(OrderDetailSchema)) },
+    400: { description: "Validation error (REQUIRED_FIELD_MISSING, VALUE_OUT_OF_RANGE, DUPLICATE_ENTITY, VARIANT_REQUIRED)" },
+    404: { description: "Order, order line or product not found" },
+    409: { description: "The order has a shipment (ORDER_HAS_SHIPMENT), or it changed meanwhile (ORDER_CHANGED)" },
+    422: { description: "The order is cancelled (INVALID_STATUS_TRANSITION), a gift or removed product's line was changed (ORDER_LINE_LOCKED), a variant is not an active one of its product (VARIANT_NOT_FOUND), or the stock cannot cover the edit (INSUFFICIENT_STOCK)" },
+  },
+  handler: handlers.editLines,
+});
+
 // ─── Confirmation team ────────────────────────────────────────────────────────
 
 const assignOrdersRoute = defineRoute({
@@ -393,6 +438,8 @@ router.openapi(archiveOrderRoute.route, archiveOrderRoute.handler);
 router.openapi(unarchiveOrderRoute.route, unarchiveOrderRoute.handler);
 router.openapi(updateStatusRoute.route, updateStatusRoute.handler);
 router.openapi(returnOrderProductRoute.route, returnOrderProductRoute.handler);
+router.openapi(quoteLinesRoute.route, quoteLinesRoute.handler);
+router.openapi(editLinesRoute.route, editLinesRoute.handler);
 router.openapi(handOffOrderRoute.route, handOffOrderRoute.handler);
 router.openapi(assignOrdersRoute.route, assignOrdersRoute.handler);
 router.openapi(callbackRoute.route, callbackRoute.handler);

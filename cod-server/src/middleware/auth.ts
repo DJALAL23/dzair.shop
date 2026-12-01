@@ -7,7 +7,7 @@
 
 import { Context, Next } from "hono";
 import type { AppContext } from "@/types";
-import { verifySessionJwt } from "@/lib/session-auth";
+import { signingKeysIn, verifySessionJwt } from "@/lib/session-auth";
 import { getDb } from "@/db";
 import { users, userScopes } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -23,7 +23,7 @@ export async function authMiddleware(c: Context<AppContext>, next: Next) {
 
   if (bearerMatch) {
     try {
-      const payload = await verifySessionJwt(bearerMatch[1], c.env);
+      const payload = await verifySessionJwt(bearerMatch[1], c.env, signingKeysIn(db));
       user = await db.select().from(users).where(eq(users.id, payload.sub)).get();
     } catch (err) {
       console.error("[auth] JWT verification failed:", err);

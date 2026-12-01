@@ -27,6 +27,8 @@ export const ERROR_CODES = {
   PERMISSION_DENIED: "PERMISSION_DENIED",
   SESSION_EXPIRED: "SESSION_EXPIRED",
   UNAUTHORIZED: "UNAUTHORIZED",
+  SIGN_IN_NOT_FORWARDED: "SIGN_IN_NOT_FORWARDED",
+  SIGN_IN_NOT_CONFIGURED: "SIGN_IN_NOT_CONFIGURED",
   
   // ============================================================================
   // BUSINESS LOGIC ERRORS - GENERAL (404, 409, 422)
@@ -87,6 +89,10 @@ export const ERROR_CODES = {
   ORDER_HAS_SHIPMENT: "ORDER_HAS_SHIPMENT",
   ORDER_NOT_FINISHED: "ORDER_NOT_FINISHED",
   ORDER_CHANGED: "ORDER_CHANGED",
+  /** A gift, or a line whose product was removed, can be kept or removed, never changed. */
+  ORDER_LINE_LOCKED: "ORDER_LINE_LOCKED",
+  /** A product sold by variant: its line names one of its active variants. */
+  VARIANT_REQUIRED: "VARIANT_REQUIRED",
   /** A checkout key already placed an order for another phone: it is never merged into it. */
   CHECKOUT_KEY_IN_USE: "CHECKOUT_KEY_IN_USE",
   MISSING_WILAYA_COMMUNE: "MISSING_WILAYA_COMMUNE",
@@ -241,6 +247,24 @@ export const ERROR_CODES = {
   COST_DATES_INVALID: "COST_DATES_INVALID",
   /** The cost was changed or deleted by someone else since it was read: nothing was written. */
   COST_CHANGED: "COST_CHANGED",
+
+  // ============================================================================
+  // BUSINESS LOGIC ERRORS - ADS REPORTING
+  // ============================================================================
+  /** Meta refused the token: expired, revoked, or not a token. */
+  ADS_TOKEN_REFUSED: "ADS_TOKEN_REFUSED",
+  /** Meta accepts the token, but it may not read ads (`ads_read`). */
+  ADS_TOKEN_CANNOT_READ: "ADS_TOKEN_CANNOT_READ",
+  /** Meta did not answer, or asked to wait: try again in a few minutes. */
+  ADS_PLATFORM_UNAVAILABLE: "ADS_PLATFORM_UNAVAILABLE",
+  /** That connection does not exist. */
+  ADS_CONNECTION_NOT_FOUND: "ADS_CONNECTION_NOT_FOUND",
+  /** That ad account is not one any connection has seen. */
+  ADS_ACCOUNT_NOT_FOUND: "ADS_ACCOUNT_NOT_FOUND",
+  /** The ad account's connection was removed: connect a token that sees it first. */
+  ADS_ACCOUNT_NOT_CONNECTED: "ADS_ACCOUNT_NOT_CONNECTED",
+  /** The ad account was synced moments ago. */
+  ADS_SYNC_TOO_SOON: "ADS_SYNC_TOO_SOON",
   
   // ============================================================================
   // BUSINESS LOGIC ERRORS - OFFERS

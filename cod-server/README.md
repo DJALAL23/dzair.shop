@@ -84,8 +84,9 @@ npm run dev
 # OpenAPI spec → http://localhost:8787/api/openapi.json
 ```
 
-Local D1 state is shared with the dashboard through `<repo-root>/.wrangler-shared`,
-so dashboard and server read the same SQLite file during development.
+Local D1 state lives in `<repo-root>/.wrangler-shared`; the dashboard's admin
+seeder writes there too. The dashboard itself binds no database: it forwards
+sign-in here.
 
 ### 5. Test
 
@@ -120,7 +121,8 @@ wrangler secret put IMAGEKIT_PRIVATE_KEY --env production
 | `MEDIA_DELIVERY` | How browsers fetch them: `direct` (as kept), `cloudflare` (resized by Cloudflare) or `imagekit` | `direct` |
 | `MEDIA_ORIGIN` | Where the store's files are served from | `http://localhost:8787/media` |
 | `IMAGEKIT_PUBLIC_KEY`, `IMAGEKIT_FOLDER` | With `MEDIA_HOST = "imagekit"` only | — |
-| `BETTER_AUTH_URL` | Dashboard Worker's Better Auth origin — `iss` + JWKS source for the JWTs the dashboard issues | `http://localhost:4321/api/auth` |
+| `BETTER_AUTH_URL` | The dashboard's address + `/api/auth`: Better Auth's base URL here, the cookies' site and the JWT `iss` | `http://localhost:4321/api/auth` |
+| `AUTH_TRUSTED_ORIGINS` | Other addresses the dashboard is opened on (comma-separated), allowed to sign in; list each in `ALLOWED_ORIGINS` too | — |
 | `WORKER_SELF_URL` | This Worker's own origin — required `aud` claim for MCP tokens | `http://localhost:8787/` |
 
 ### Secrets (`.dev.vars` locally / `wrangler secret put` in prod)
@@ -128,7 +130,9 @@ wrangler secret put IMAGEKIT_PRIVATE_KEY --env production
 | Variable | Purpose |
 |----------|---------|
 | `STORE_API_KEY` | Shared secret the storefront sends as `X-Store-API-Key` (SHA-256 hashed at rest) |
-| `MCP_LOGIN_TICKET_SECRET` | HMAC key for the MCP OAuth login-ticket relay — must match cod-client-astro's |
+| `BETTER_AUTH_SECRET` | Sign-in: signs sessions and encrypts the JWT signing keys in `jwkss`. Never change it on a live store (`npm run auth:check-secret` proves a value) |
+| `AUTH_FORWARD_SECRET` | Proves a sign-in request came through the dashboard's forwarder; the same value on the dashboard |
+| `MCP_LOGIN_TICKET_SECRET` | HMAC key for the MCP OAuth login-ticket relay (`/api/auth/mcp-login` → `/authorize`) |
 | `IMAGEKIT_PRIVATE_KEY` | ImageKit private key, with `MEDIA_HOST = "imagekit"` only |
 
 ## Project Structure
@@ -187,8 +191,8 @@ Public routes: `/`, `/health`, `/images`, `/api` (OpenAPI spec + docs),
 `src/mcp/` implements an MCP (Model Context Protocol) server so AI agents can
 manage the store, fronted by `@cloudflare/workers-oauth-provider` (discovery,
 dynamic client registration, tokens, revocation; state in `OAUTH_KV`). The
-dashboard's sign-in sessions mint the access tokens via the login-ticket relay
-(`/authorize`), and destructive tools are labelled so the client asks the
+dashboard's sign-in sessions (Better Auth, in `src/auth/`) mint the access
+tokens via the login-ticket relay (`/api/auth/mcp-login` → `/authorize`), and destructive tools are labelled so the client asks the
 merchant before running them. The tool factories are gated by RBAC scopes.
 
 ### Meta conversions

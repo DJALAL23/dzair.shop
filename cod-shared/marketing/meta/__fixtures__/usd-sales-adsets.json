@@ -1,0 +1,411 @@
+{
+ "recorded": "2026-11-15",
+ "graphVersion": "v27.0",
+ "pages": [
+  {
+   "status": 200,
+   "headers": {
+    "x-ad-account-usage": "{\"acc_id_util_pct\":0,\"reset_time_duration\":0,\"ads_api_access_tier\":\"development_access\"}",
+    "x-app-usage": "{\"call_count\":3,\"total_cputime\":0,\"total_time\":1}"
+   },
+   "body": {
+    "data": [
+     {
+      "id": "900000000000000030",
+      "account_id": "9000000000000001",
+      "campaign_id": "900000000000000024",
+      "name": "Name 25",
+      "effective_status": "CAMPAIGN_PAUSED",
+      "configured_status": "ACTIVE",
+      "created_time": "2026-10-17T21:50:06+0000",
+      "updated_time": "2026-10-17T21:50:26+0000",
+      "optimization_goal": "OFFSITE_CONVERSIONS",
+      "promoted_object": {
+       "pixel_id": "9000000000000031",
+       "custom_event_type": "PURCHASE",
+       "smart_pse_enabled": false
+      },
+      "attribution_spec": [
+       {
+        "event_type": "CLICK_THROUGH",
+        "window_days": 7
+       },
+       {
+        "event_type": "VIEW_THROUGH",
+        "window_days": 1
+       }
+      ],
+      "destination_type": "WEBSITE_AND_PHONE_CALL"
+     },
+     {
+      "id": "900000000000000032",
+      "account_id": "9000000000000001",
+      "campaign_id": "900000000000000025",
+      "name": "Name 25",
+      "effective_status": "CAMPAIGN_PAUSED",
+      "configured_status": "ACTIVE",
+      "created_time": "2026-09-16T01:56:44+0000",
+      "updated_time": "2026-09-16T01:57:03+0000",
+      "optimization_goal": "OFFSITE_CONVERSIONS",
+      "promoted_object": {
+       "pixel_id": "9000000000000031",
+       "custom_event_type": "PURCHASE",
+       "smart_pse_enabled": false
+      },
+      "attribution_spec": [
+       {
+        "event_type": "CLICK_THROUGH",
+        "window_days": 7
+       },
+       {
+        "event_type": "VIEW_THROUGH",
+        "window_days": 1
+       },
+       {
+        "event_type": "ENGAGED_VIDEO_VIEW",
+        "window_days": 1
+       }
+      ],
+      "destination_type": "WEBSITE"
+     },
+     {
+      "id": "900000000000000033",
+      "account_id": "9000000000000001",
+      "campaign_id": "900000000000000026",
+      "name": "Name 26",
+      "effective_status": "CAMPAIGN_PAUSED",
+      "configured_status": "ACTIVE",
+      "created_time": "2026-09-13T21:50:21+0000",
+      "updated_time": "2026-09-13T21:50:41+0000",
+      "optimization_goal": "OFFSITE_CONVERSIONS",
+      "promoted_object": {
+       "pixel_id": "9000000000000031",
+       "custom_event_type": "PURCHASE",
+       "smart_pse_enabled": false
+      },
+      "attribution_spec": [
+       {
+        "event_type": "CLICK_THROUGH",
+        "window_days": 7
+       },
+       {
+        "event_type": "VIEW_THROUGH",
+        "window_days": 1
+       },
+       {
+        "event_type": "ENGAGED_VIDEO_VIEW",
+        "window_days": 1
+       }
+      ],
+      "daily_budget": "700",
+      "lifetime_budget": "0",
+      "destination_type": "WEBSITE"
+     },
+     {
+      "id": "900000000000000034",
+      "account_id": "9000000000000001",
+      "campaign_id": "900000000000000026",
+      "name": "Name 27",
+      "effective_status": "CAMPAIGN_PAUSED",
+      "configured_status": "ACTIVE",
+      "created_time": "2026-09-14T09:25:14+0000",
+      "updated_time": "2026-09-14T09:25:34+0000",
+      "optimization_goal": "OFFSITE_CONVERSIONS",
+      "promoted_object": {
+       "pixel_id": "9000000000000031",
+       "custom_event_type": "PURCHASE",
+       "smart_pse_enabled": false
+      },
+      "attribution_spec": [
+       {
+        "event_type": "CLICK_THROUGH",
+        "window_days": 7
+       },
+       {
+        "event_type": "VIEW_THROUGH",
+        "window_days": 1
+       },
+       {
+        "event_type": "ENGAGED_VIDEO_VIEW",
+        "window_days": 1
+       }
+      ],
+      "daily_budget": "700",
+      "lifetime_budget": "0",
+      "destination_type": "WEBSITE"
+     },
+     {
+      "id": "900000000000000035",
+      "account_id": "9000000000000001",
+      "campaign_id": "900000000000000026",
+      "name": "Name 28",
+      "effective_status": "CAMPAIGN_PAUSED",
+      "configured_status": "ACTIVE",
+      "created_time": "2026-09-14T09:25:14+0000",
+      "updated_time": "2026-09-14T09:25:32+0000",
+      "optimization_goal": "OFFSITE_CONVERSIONS",
+      "promoted_object": {
+       "pixel_id": "9000000000000031",
+       "custom_event_type": "PURCHASE",
+       "smart_pse_enabled": false
+      },
+      "attribution_spec": [
+       {
+        "event_type": "CLICK_THROUGH",
+        "window_days": 7
+       },
+       {
+        "event_type": "VIEW_THROUGH",
+        "window_days": 1
+       },
+       {
+        "event_type": "ENGAGED_VIDEO_VIEW",
+        "window_days": 1
+       }
+      ],
+      "daily_budget": "700",
+      "lifetime_budget": "0",
+      "destination_type": "WEBSITE"
+     },
+     {
+      "id": "900000000000000036",
+      "account_id": "9000000000000001",
+      "campaign_id": "900000000000000027",
+      "name": "Name 29",
+      "effective_status": "ARCHIVED",
+      "configured_status": "ARCHIVED",
+      "created_time": "2026-09-11T17:08:05+0000",
+      "updated_time": "2026-09-11T18:51:07+0000",
+      "optimization_goal": "OFFSITE_CONVERSIONS",
+      "promoted_object": {
+       "pixel_id": "9000000000000031",
+       "custom_event_type": "PURCHASE",
+       "smart_pse_enabled": false
+      },
+      "attribution_spec": [
+       {
+        "event_type": "CLICK_THROUGH",
+        "window_days": 7
+       },
+       {
+        "event_type": "VIEW_THROUGH",
+        "window_days": 1
+       },
+       {
+        "event_type": "ENGAGED_VIDEO_VIEW",
+        "window_days": 1
+       }
+      ],
+      "daily_budget": "700",
+      "lifetime_budget": "0",
+      "destination_type": "WEBSITE"
+     },
+     {
+      "id": "900000000000000037",
+      "account_id": "9000000000000001",
+      "campaign_id": "900000000000000028",
+      "name": "‎إعلان تجريبي 30‎",
+      "effective_status": "PAUSED",
+      "configured_status": "PAUSED",
+      "created_time": "2026-08-18T16:54:08+0000",
+      "updated_time": "2026-08-20T13:56:25+0000",
+      "optimization_goal": "OFFSITE_CONVERSIONS",
+      "promoted_object": {
+       "pixel_id": "9000000000000038",
+       "custom_event_type": "PURCHASE",
+       "smart_pse_enabled": false
+      },
+      "attribution_spec": [
+       {
+        "event_type": "CLICK_THROUGH",
+        "window_days": 7
+       },
+       {
+        "event_type": "VIEW_THROUGH",
+        "window_days": 1
+       },
+       {
+        "event_type": "ENGAGED_VIDEO_VIEW",
+        "window_days": 1
+       }
+      ],
+      "daily_budget": "700",
+      "lifetime_budget": "0",
+      "destination_type": "UNDEFINED"
+     },
+     {
+      "id": "900000000000000039",
+      "account_id": "9000000000000001",
+      "campaign_id": "900000000000000028",
+      "name": "إعلان تجريبي 31",
+      "effective_status": "PAUSED",
+      "configured_status": "PAUSED",
+      "created_time": "2026-08-18T16:54:43+0000",
+      "updated_time": "2026-09-14T09:20:48+0000",
+      "optimization_goal": "OFFSITE_CONVERSIONS",
+      "promoted_object": {
+       "pixel_id": "9000000000000038",
+       "custom_event_type": "PURCHASE",
+       "smart_pse_enabled": false
+      },
+      "attribution_spec": [
+       {
+        "event_type": "CLICK_THROUGH",
+        "window_days": 7
+       },
+       {
+        "event_type": "VIEW_THROUGH",
+        "window_days": 1
+       },
+       {
+        "event_type": "ENGAGED_VIDEO_VIEW",
+        "window_days": 1
+       }
+      ],
+      "daily_budget": "500",
+      "lifetime_budget": "0",
+      "destination_type": "UNDEFINED"
+     },
+     {
+      "id": "900000000000000040",
+      "account_id": "9000000000000001",
+      "campaign_id": "900000000000000028",
+      "name": "‎إعلان تجريبي 32‎",
+      "effective_status": "PAUSED",
+      "configured_status": "PAUSED",
+      "created_time": "2026-08-18T16:54:43+0000",
+      "updated_time": "2026-08-23T15:08:00+0000",
+      "optimization_goal": "OFFSITE_CONVERSIONS",
+      "promoted_object": {
+       "pixel_id": "9000000000000038",
+       "custom_event_type": "PURCHASE",
+       "smart_pse_enabled": false
+      },
+      "attribution_spec": [
+       {
+        "event_type": "CLICK_THROUGH",
+        "window_days": 7
+       },
+       {
+        "event_type": "VIEW_THROUGH",
+        "window_days": 1
+       },
+       {
+        "event_type": "ENGAGED_VIDEO_VIEW",
+        "window_days": 1
+       }
+      ],
+      "daily_budget": "700",
+      "lifetime_budget": "0",
+      "destination_type": "UNDEFINED"
+     },
+     {
+      "id": "900000000000000041",
+      "account_id": "9000000000000001",
+      "campaign_id": "900000000000000029",
+      "name": "‎إعلان تجريبي 32‎",
+      "effective_status": "ARCHIVED",
+      "configured_status": "ARCHIVED",
+      "created_time": "2026-08-18T00:50:40+0000",
+      "updated_time": "2026-08-18T16:55:39+0000",
+      "optimization_goal": "OFFSITE_CONVERSIONS",
+      "promoted_object": {
+       "pixel_id": "9000000000000038",
+       "custom_event_type": "PURCHASE",
+       "smart_pse_enabled": false
+      },
+      "attribution_spec": [
+       {
+        "event_type": "CLICK_THROUGH",
+        "window_days": 7
+       },
+       {
+        "event_type": "VIEW_THROUGH",
+        "window_days": 1
+       },
+       {
+        "event_type": "ENGAGED_VIDEO_VIEW",
+        "window_days": 1
+       }
+      ],
+      "daily_budget": "700",
+      "lifetime_budget": "0",
+      "destination_type": "UNDEFINED"
+     },
+     {
+      "id": "900000000000000042",
+      "account_id": "9000000000000001",
+      "campaign_id": "900000000000000029",
+      "name": "‎إعلان تجريبي 30‎",
+      "effective_status": "ARCHIVED",
+      "configured_status": "ARCHIVED",
+      "created_time": "2026-08-18T00:44:11+0000",
+      "updated_time": "2026-08-18T16:55:39+0000",
+      "optimization_goal": "OFFSITE_CONVERSIONS",
+      "promoted_object": {
+       "pixel_id": "9000000000000038",
+       "custom_event_type": "PURCHASE",
+       "smart_pse_enabled": false
+      },
+      "attribution_spec": [
+       {
+        "event_type": "CLICK_THROUGH",
+        "window_days": 7
+       },
+       {
+        "event_type": "VIEW_THROUGH",
+        "window_days": 1
+       },
+       {
+        "event_type": "ENGAGED_VIDEO_VIEW",
+        "window_days": 1
+       }
+      ],
+      "daily_budget": "700",
+      "lifetime_budget": "0",
+      "destination_type": "UNDEFINED"
+     },
+     {
+      "id": "900000000000000043",
+      "account_id": "9000000000000001",
+      "campaign_id": "900000000000000029",
+      "name": "إعلان تجريبي 31",
+      "effective_status": "ARCHIVED",
+      "configured_status": "ARCHIVED",
+      "created_time": "2026-08-18T00:49:48+0000",
+      "updated_time": "2026-08-18T16:55:39+0000",
+      "optimization_goal": "OFFSITE_CONVERSIONS",
+      "promoted_object": {
+       "pixel_id": "9000000000000038",
+       "custom_event_type": "PURCHASE",
+       "smart_pse_enabled": false
+      },
+      "attribution_spec": [
+       {
+        "event_type": "CLICK_THROUGH",
+        "window_days": 7
+       },
+       {
+        "event_type": "VIEW_THROUGH",
+        "window_days": 1
+       },
+       {
+        "event_type": "ENGAGED_VIDEO_VIEW",
+        "window_days": 1
+       }
+      ],
+      "daily_budget": "700",
+      "lifetime_budget": "0",
+      "destination_type": "UNDEFINED"
+     }
+    ],
+    "paging": {
+     "cursors": {
+      "before": "QVFIVHBMLU5ocTJnVDY2VllRQ21FQXlSb0hEcEpqeTRWanctYndIM0JDVUZAEV2RJcUxSS3VvYjBoYzgtVUNnUGZA0QlRXbTNEbnVkS19PTWpaNmtoZAUFua2xB",
+      "after": "QVFIVHVxZA2VGVG9TNW5zSnlwUGlZAMlFJRmdDTWY3dGI5UU1SSTJQUlJseHRyTDd3QWVWNWQ5SnF5ejJLdExXWERfcVFoUkVuYXlmWVE5UkpLLUFEcl9hZAS1B"
+     }
+    }
+   }
+  }
+ ]
+}

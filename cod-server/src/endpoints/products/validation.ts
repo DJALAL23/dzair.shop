@@ -82,6 +82,12 @@ export const updateProductSchema = z.object({
   metaDescription: seoText(SEO_TEXT.descriptionMax),
 });
 
+export const duplicateProductSchema = z.object({
+  name: z.string().trim().min(1).max(255).optional().describe("The copy's name; left out, the original's with \" (copy)\""),
+}).strict();
+
+export type DuplicateProductInput = z.infer<typeof duplicateProductSchema>;
+
 export const updateStatusSchema = z.object({
   status: z.enum(["DRAFT", "ACTIVE", "ARCHIVED"]),
 });

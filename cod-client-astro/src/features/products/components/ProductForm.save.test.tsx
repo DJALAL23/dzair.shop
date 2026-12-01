@@ -206,7 +206,7 @@ describe("editing a product's images saves exactly what the merchant sees", () =
 
     expect(alertText()).toBe("");
     expect(savedSources()).toEqual(["https://cdn.test/products/new.png"]);
-    expect(assign).toHaveBeenCalledWith("/products");
+    expect(assign).toHaveBeenCalledWith(`/products/${PRODUCT_ID}`);
   });
 
   it("keeps every position at 1 or more when several images are removed and added", async () => {
@@ -258,7 +258,7 @@ describe("editing a product's images saves exactly what the merchant sees", () =
       "products/two.png",
       "products/two.png",
     ]);
-    expect(assign).toHaveBeenCalledWith("/products");
+    expect(assign).toHaveBeenCalledWith(`/products/${PRODUCT_ID}`);
   });
 
   it("removes an image and reorders the rest, then saves both changes together", async () => {
@@ -346,7 +346,7 @@ describe("editing a product's variants", () => {
       ["L", "KAF-002"],
       ["XL", "KAF-003"],
     ]);
-    expect(assign).toHaveBeenCalledWith("/products");
+    expect(assign).toHaveBeenCalledWith(`/products/${PRODUCT_ID}`);
   });
 });
 
@@ -399,5 +399,14 @@ describe("turning a product's options off", () => {
     type(host.querySelector<HTMLInputElement>('input[placeholder="e.g., PROD-001"]')!, "KAF");
     await save();
     expect(api.updateProduct).toHaveBeenCalledWith(PRODUCT_ID, expect.objectContaining({ hasVariants: false, sku: "KAF" }));
+  });
+});
+
+describe("saving keeps what the merchant set", () => {
+  it("an alert threshold of 0 stays 0, and the tags are kept", async () => {
+    server.product = { ...server.product, lowStockThreshold: 0, tags: ["été", "sport"] };
+    await mountEditor();
+    await save();
+    expect(api.updateProduct).toHaveBeenCalledWith(PRODUCT_ID, expect.objectContaining({ lowStockThreshold: 0, tags: ["été", "sport"] }));
   });
 });

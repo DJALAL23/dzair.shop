@@ -146,7 +146,14 @@
       "finance.cost_changed": "A modifié une dépense",
       "finance.cost_removed": "A supprimé une dépense",
       "finance.rate_set": "A indiqué un taux de change",
-      "finance.rate_removed": "A retiré un taux de change"
+      "finance.rate_removed": "A retiré un taux de change",
+      "ads.connected": "A connecté un jeton Meta Ads",
+      "ads.token_replaced": "A remplacé un jeton Meta Ads",
+      "ads.disconnected": "A retiré un jeton Meta Ads",
+      "ads.account_followed": "A suivi un compte publicitaire",
+      "ads.account_unfollowed": "A cessé de suivre un compte publicitaire",
+      "ads.real_cost_set": "A défini le coût réel d'un compte publicitaire",
+      "ads.real_cost_removed": "A supprimé le coût réel d'un compte publicitaire"
     },
     "table": {
       "action": "Action",

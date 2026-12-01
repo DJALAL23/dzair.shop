@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeAll, afterEach, vi } from "vitest";
-import { verifySessionJwt } from "./session-auth";
+import { describe, it, expect, beforeAll } from "vitest";
+import { verifySessionJwt, type SigningKeys } from "./session-auth";
 
 /**
  * Session-JWT verification for dashboard bearer tokens.
@@ -43,53 +43,40 @@ beforeAll(async () => {
   } as JsonWebKey & { kid?: string };
 });
 
-afterEach(() => vi.unstubAllGlobals());
-
-function stubJwks() {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () =>
-      new Response(JSON.stringify({ keys: [publicJwk] }), { status: 200 })
-    )
-  );
-}
+const keys: SigningKeys = { find: async (kid) => (kid === "test-kid" ? publicJwk : undefined) };
 
 describe("verifySessionJwt", () => {
   it("accepts a valid token and returns its subject", async () => {
-    stubJwks();
     const token = await signJwt({
       sub: "user_1",
       iss: ENV.BETTER_AUTH_URL,
       aud: "https://api.example.com",
       exp: Math.floor(Date.now() / 1000) + 600,
     });
-    const payload = await verifySessionJwt(token, ENV);
+    const payload = await verifySessionJwt(token, ENV, keys);
     expect(payload.sub).toBe("user_1");
   });
 
   it("rejects an expired token", async () => {
-    stubJwks();
     const token = await signJwt({
       sub: "user_1",
       iss: ENV.BETTER_AUTH_URL,
       aud: "https://api.example.com",
       exp: Math.floor(Date.now() / 1000) - 10,
     });
-    await expect(verifySessionJwt(token, ENV)).rejects.toThrow(/expired/i);
+    await expect(verifySessionJwt(token, ENV, keys)).rejects.toThrow(/expired/i);
   });
 
   it("rejects a token without an expiry, even signed by the right key", async () => {
-    stubJwks();
     const token = await signJwt({
       sub: "user_1",
       iss: ENV.BETTER_AUTH_URL,
       aud: "https://api.example.com",
     });
-    await expect(verifySessionJwt(token, ENV)).rejects.toThrow(/missing exp/i);
+    await expect(verifySessionJwt(token, ENV, keys)).rejects.toThrow(/missing exp/i);
   });
 
   it("rejects a token signed with a different key", async () => {
-    stubJwks();
     const otherPair = (await crypto.subtle.generateKey(
       { name: "Ed25519" },
       true,
@@ -105,33 +92,54 @@ describe("verifySessionJwt", () => {
       exp: Math.floor(Date.now() / 1000) + 600,
     });
     privateKey = realVerifyKey;
-    await expect(verifySessionJwt(forged, ENV)).rejects.toThrow();
+    await expect(verifySessionJwt(forged, ENV, keys)).rejects.toThrow();
   });
 
   it("rejects a wrong issuer", async () => {
-    stubJwks();
     const token = await signJwt({
       sub: "user_1",
       iss: "https://evil.example.com",
       aud: "https://api.example.com",
       exp: Math.floor(Date.now() / 1000) + 600,
     });
-    await expect(verifySessionJwt(token, ENV)).rejects.toThrow(/issuer/i);
+    await expect(verifySessionJwt(token, ENV, keys)).rejects.toThrow(/issuer/i);
   });
 
   it("rejects a wrong audience", async () => {
-    stubJwks();
     const token = await signJwt({
       sub: "user_1",
       iss: ENV.BETTER_AUTH_URL,
       aud: "https://wrong-api.example.com",
       exp: Math.floor(Date.now() / 1000) + 600,
     });
-    await expect(verifySessionJwt(token, ENV)).rejects.toThrow(/audience/i);
+    await expect(verifySessionJwt(token, ENV, keys)).rejects.toThrow(/audience/i);
   });
 
   it("rejects a malformed token", async () => {
-    stubJwks();
-    await expect(verifySessionJwt("not-a-jwt", ENV)).rejects.toThrow(/malformed/i);
+    await expect(verifySessionJwt("not-a-jwt", ENV, keys)).rejects.toThrow(/malformed/i);
+  });
+
+  it("rejects a token without an issuer or an audience, even signed by the right key", async () => {
+    const exp = Math.floor(Date.now() / 1000) + 600;
+    const noIssuer = await signJwt({ sub: "user_1", aud: "https://api.example.com", exp });
+    await expect(verifySessionJwt(noIssuer, ENV, keys)).rejects.toThrow(/issuer/i);
+    const noAudience = await signJwt({ sub: "user_1", iss: ENV.BETTER_AUTH_URL, exp });
+    await expect(verifySessionJwt(noAudience, ENV, keys)).rejects.toThrow(/missing aud/i);
+  });
+
+  it("rejects any algorithm but EdDSA, and a token whose key is unknown", async () => {
+    const payload = { sub: "user_1", iss: ENV.BETTER_AUTH_URL, aud: "https://api.example.com", exp: Math.floor(Date.now() / 1000) + 600 };
+    const valid = await signJwt(payload);
+    const [, body, sig] = valid.split(".");
+    for (const alg of ["none", "HS256", "RS256"]) {
+      const header = b64url(JSON.stringify({ alg, typ: "JWT", kid: "test-kid" }));
+      await expect(verifySessionJwt(`${header}.${body}.${sig}`, ENV, keys)).rejects.toThrow(/algorithm/i);
+    }
+    await expect(verifySessionJwt(await signJwt(payload, "other-kid"), ENV, keys)).rejects.toThrow(/unknown signing key/i);
+  });
+
+  it("rejects a token whose header or body is not JSON", async () => {
+    await expect(verifySessionJwt("e30.bm90LWpzb24.c2ln", ENV, keys)).rejects.toThrow(/malformed|algorithm/i);
+    await expect(verifySessionJwt("bm90LWpzb24.e30.c2ln", ENV, keys)).rejects.toThrow(/malformed/i);
   });
 });

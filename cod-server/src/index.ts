@@ -20,6 +20,8 @@ import { INBOUND_CRON, runInboundCron } from "@/inbound/cron";
 import usersRoutes from "@/endpoints/users/routes";
 import teamRoutes from "@/endpoints/team/routes";
 import financeRoutes from "@/endpoints/finance/routes";
+import marketingRoutes from "@/endpoints/marketing/routes";
+import { runMetaSync } from "@/marketing/meta-runner";
 import customersRoutes from "@/endpoints/customers/routes";
 import customerGroupsRoutes from "@/endpoints/customer-groups/routes";
 import customerTagsRoutes from "@/endpoints/customer-tags/routes";
@@ -61,6 +63,8 @@ import { getDb } from "@/db";
 import { sweepAbandonedOrders } from "@/cron/sweep-abandoned-orders";
 import { sweepOrderAttempts } from "../../cod-shared/queries/order-protection";
 import { refreshCarrierPlaces } from "@/cron/refresh-carrier-places";
+import { pruneSignInRateLimits } from "../../cod-shared/queries/sign-in-rate-limits";
+import { signInRoutes } from "@/auth/routes";
 
 // MCP remote server (remote Model Context Protocol endpoint for Claude / AI agents).
 // The OAuthProvider owns OAuth (discovery, client registration, tokens, revocation)
@@ -69,6 +73,7 @@ import { OAuthProvider, type OAuthProviderOptions, type TokenExchangeCallbackOpt
 import { createCodMcpHandler } from "@/mcp/server-factory";
 import { authorizeGet, authorizePost } from "@/mcp/authorize";
 import { recordMcpLastUsed } from "@/mcp/last-used";
+import { mcpResourceMetadata } from "@/mcp/resource-metadata";
 import { ALL_SCOPES } from "../../cod-shared/rbac/scopes";
 
 // OpenAPIHono extends Hono: existing routes/middleware keep working, and
@@ -103,6 +108,9 @@ app.route("/store", storeOtpRoutes);
 app.get("/authorize", authorizeGet);
 app.post("/authorize", authorizePost);
 
+// Sign-in, for the dashboard's forwarder only — before the /api/* API auth.
+app.route("/api/auth", signInRoutes);
+
 // Health check (no auth required)
 app.get("/", (c) => {
   return c.json({
@@ -131,6 +139,7 @@ app.route("/api/shipments", shipmentsRoutes);
 app.route("/api/users", usersRoutes);
 app.route("/api/team", teamRoutes);
 app.route("/api/finance", financeRoutes);
+app.route("/api/marketing", marketingRoutes);
 app.route("/api/customers", customersRoutes);
 app.route("/api/customer-groups", customerGroupsRoutes);
 app.route("/api/customer-tags", customerTagsRoutes);
@@ -181,7 +190,6 @@ app.notFound((c) => {
 let oauthProviderInstance: OAuthProvider<Env> | undefined;
 
 function oauthProviderOptions(env: Env): OAuthProviderOptions<Env> {
-  const resourceOrigin = new URL(env.WORKER_SELF_URL);
   return {
     apiRoute: "/mcp",
     apiHandler: {
@@ -195,12 +203,7 @@ function oauthProviderOptions(env: Env): OAuthProviderOptions<Env> {
     clientRegistrationEndpoint: "/oauth/register",
     clientIdMetadataDocumentEnabled: true,
     scopesSupported: ALL_SCOPES,
-    resourceMetadata: {
-      resource: new URL("/mcp", resourceOrigin).toString(),
-      authorization_servers: [resourceOrigin.origin],
-      scopes_supported: ALL_SCOPES,
-      resource_name: "CodFlow MCP",
-    },
+    resourceMetadata: mcpResourceMetadata(env.WORKER_SELF_URL),
     accessTokenTTL: 60 * 60,
     refreshTokenTTL: 60 * 60 * 24 * 30,
     tokenExchangeCallback: (options: TokenExchangeCallbackOptions) =>
@@ -243,6 +246,8 @@ export default {
     ctx.waitUntil(getOAuthProvider(env).purgeExpiredData(env, { batchSize: 50 }));
     ctx.waitUntil(pruneEventLog(getDb(env.DB), new Date()));
     ctx.waitUntil(sweepOrderAttempts(getDb(env.DB), new Date()));
+    ctx.waitUntil(pruneSignInRateLimits(getDb(env.DB), new Date()));
     ctx.waitUntil(refreshCarrierPlaces(env));
+    ctx.waitUntil(runMetaSync(env, { cause: "schedule" }).catch((error: unknown) => console.error("[ads] scheduled sync failed:", (error as Error)?.message)));
   },
 };

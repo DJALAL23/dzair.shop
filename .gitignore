@@ -5,6 +5,7 @@ node_modules/
 .wrangler/
 .wrangler-shared/
 .wrangler-backpacks/
+/.wrangler-*/
 cod-server/dist/
 cod-client-astro/dist/
 

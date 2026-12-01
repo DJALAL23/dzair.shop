@@ -31,7 +31,7 @@
     "order-protection": "Order Protection"
   },
   "descriptions": {
-    "meta": "Your Meta pixel on the storefront and your orders sent to Meta, to measure and steer your ads.",
+    "meta": "Your Meta pixel and the orders sent to Meta, and a report of what your ads spent beside the orders they really brought.",
     "dzverify": "Customers confirm their phone with a WhatsApp code before they order.",
     "turnstile": "Cloudflare's bot check on your order form, invisible to real customers.",
     "sendili": "Your store's emails, such as team invites and password resets, sent from your own domain.",
@@ -546,5 +546,10 @@
       "unknown_customer": "No name given",
       "source": "Where it came from"
     }
+  },
+  "meta_tabs": {
+    "label": "Meta App",
+    "pixel": "Pixel and conversions",
+    "ads": "Ads reporting"
   }
 }

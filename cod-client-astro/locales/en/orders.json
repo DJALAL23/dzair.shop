@@ -64,7 +64,13 @@
     "button_on_one": "Filters, {count} on",
     "button_on_other": "Filters, {count} on",
     "title": "Filter orders",
-    "show": "Show orders"
+    "show": "Show orders",
+    "same_phone": "Same phone",
+    "any_same_phone": "Any order",
+    "same_phone_only": "Ordered again within 24 h",
+    "meta": "Meta",
+    "any_meta": "Any",
+    "meta_held_back": "Held back from Meta (repeats)"
   },
   "type": {
     "online": "Online",
@@ -107,7 +113,12 @@
     "delivery_free_offer": "Free — from an offer",
     "line_offer_named": "Offer: {name}",
     "line_reward_named": "🎁 Free — {name}",
-    "delivery_free_named": "Free — {name}"
+    "delivery_free_named": "Free — {name}",
+    "station": "Desk {code}",
+    "not_given": "Not given",
+    "units_one": "{count} item",
+    "units_other": "{count} items",
+    "call": "Call {phone}"
   },
   "form": {
     "title_add": "New order",
@@ -594,5 +605,67 @@
   "status_card": {
     "no_answer_cancel_one": "After {count} call without an answer",
     "no_answer_cancel_other": "After {count} calls without an answer"
+  },
+  "same_phone": {
+    "chip_one": "{count} order, same phone",
+    "chip_other": "{count} orders, same phone",
+    "chip_tip": "This phone placed other orders within 24 hours of this one. Open the order to compare them.",
+    "title": "Same phone, same day",
+    "help": "The orders this customer's phone placed within 24 hours of this one. A shopper who did not see the confirmation, or was not called back yet, often orders again; others want a second one. One call decides.",
+    "lead_same_product": "Ordered the same product again. Call once: cancel the duplicate, or keep both if the customer wants two.",
+    "lead_another_product": "Placed another order today, of another product. Call once: you can ship them together.",
+    "lead_closed": "The other orders of this phone are cancelled.",
+    "same_product": "Same product",
+    "after": "{gap} after",
+    "before": "{gap} before",
+    "same_time": "At the same time"
+  },
+  "lines_edit": {
+    "open": "Edit products",
+    "title": "Edit products",
+    "description": "Change what the customer ordered before it is shipped. Products you don't touch keep their price; prices come from your catalog and offers.",
+    "gift": "Gift",
+    "added": "New",
+    "variant": "Variant",
+    "quantity": "Quantity of {product}",
+    "less": "One less",
+    "more": "One more",
+    "remove": "Remove {product}",
+    "removed_product": "This product was deleted from the catalog: the line can only be kept or removed.",
+    "removed_title": "Removed",
+    "short": "Not enough stock: {available} in stock",
+    "add_title": "Add a product",
+    "delivery_fee": "Delivery fee",
+    "store_fee": "Your rate for these products there: {amount}",
+    "use_store_fee": "Use it",
+    "coupon": "Coupon",
+    "save": "Save products",
+    "saved": "Products updated",
+    "error": "Could not update the products",
+    "error_changed": "The order changed meanwhile. Close this panel and open it again.",
+    "error_stock": "There is not enough stock for this change.",
+    "error_has_shipment": "This order was handed to delivery: its products can no longer change here.",
+    "error_cancelled": "A cancelled order cannot be edited.",
+    "error_variant_required": "Choose a variant for each product sold by variant.",
+    "error_unavailable": "A product or variant is no longer available.",
+    "error_no_lines": "The order needs at least one product.",
+    "error_fee": "Enter a delivery fee in whole dinars, 0 or more.",
+    "search_product": "Search by name or SKU",
+    "no_product_found": "No active product matches"
+  },
+  "meta_purchase": {
+    "title": "Meta",
+    "help": "What Wocart told Meta about this order's purchase. Meta's algorithm learns from purchases, so a repeat of an earlier order is held back.",
+    "sent": "Purchase sent to Meta",
+    "held": "Not sent to Meta: a repeat order",
+    "held_of": "Same customer and product as",
+    "failed": "Meta refused the purchase",
+    "held_chip": "Not sent to Meta",
+    "held_tip": "A repeat of an earlier order: held back so Meta is not trained on a duplicate.",
+    "stage": {
+      "checkout": "When the order was placed",
+      "confirmed": "When the order was confirmed",
+      "delivered": "When the order was delivered"
+    }
   }
 }

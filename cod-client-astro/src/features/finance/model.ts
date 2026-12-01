@@ -26,7 +26,6 @@ export interface CostPreset {
 
 /** What an Algerian store usually pays for: picking one fills the form, and everything stays editable. */
 export const PRESETS: readonly CostPreset[] = [
-  { key: "facebook_ads", category: "ads", charge: "daily", currency: "USD" },
   { key: "tiktok_ads", category: "ads", charge: "daily", currency: "USD" },
   { key: "packaging", category: "packaging", charge: "per_shipped", currency: "DZD" },
   { key: "call_center", category: "calls", charge: "per_delivered", currency: "DZD" },
@@ -66,8 +65,13 @@ export function formatAmount(amount: number, currency: Currency, locale: Locale)
   return new Intl.NumberFormat(intlLocale(locale), { style: "currency", currency, currencyDisplay: "narrowSymbol", ...digits }).format(amount);
 }
 
-/** Dinars a summary counted, to the dinar. */
-export const formatDinars = (amount: number, locale: Locale) => formatMoney(Math.round(amount), locale);
+/** Dinars a summary counted, to the dinar; an amount under one dinar keeps its exact cents, never shown as 0. */
+export function formatDinars(amount: number, locale: Locale): string {
+  const whole = Math.round(amount);
+  if (whole !== 0 || amount === 0) return formatMoney(whole === 0 ? 0 : whole, locale);
+  const fraction = Math.min(6, Math.max(2, 1 - Math.floor(Math.log10(Math.abs(amount)))));
+  return `${new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : `${locale}-DZ`, { minimumFractionDigits: 2, maximumFractionDigits: fraction }).format(amount)} DA`;
+}
 
 /** Where a cost stands on a day. */
 export type CostStatus = "running" | "scheduled" | "stopped" | "paid";

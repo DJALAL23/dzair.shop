@@ -4,6 +4,8 @@ import { SHIPMENT_ACTIONS } from "../../../../cod-shared/shipments/actions";
 import type { OrderAttributionView } from "../../../../cod-shared/attribution/view";
 import { ORDER_CHANNELS, type AttributionPlatform } from "../../../../cod-shared/attribution/model";
 import {
+  placedApart,
+  samePhoneSummary,
   adFacts,
   beforeOrder,
   readablePlacement,
@@ -719,5 +721,30 @@ describe("an order's journey: the visits that led to it, oldest first", () => {
   it("has no steps for an order entered by the team or one whose source is unknown", () => {
     expect(sourceJourney(view({ channel: "dashboard", platform: "none" }))).toEqual([]);
     expect(sourceJourney(view({ channel: null }))).toEqual([]);
+  });
+});
+
+describe("orders of the same phone", () => {
+  it("says how far apart each was placed, after or before, in seconds, minutes or hours", () => {
+    const at = "2026-11-17T09:16:39.770Z";
+    expect(placedApart(at, "2026-11-17T09:17:59.000Z")).toEqual({ after: true, amount: 79, unit: "second" });
+    expect(placedApart(at, "2026-11-17T09:16:39.770Z")).toEqual({ after: true, amount: 0, unit: "second" });
+    expect(placedApart(at, "2026-11-17T10:05:19.217Z")).toEqual({ after: true, amount: 49, unit: "minute" });
+    expect(placedApart("2026-11-17T16:25:04.474Z", "2026-11-17T09:21:16.291Z")).toEqual({ after: false, amount: 7, unit: "hour" });
+    expect(placedApart(at, "2026-11-17T09:18:39.000Z")).toEqual({ after: true, amount: 119, unit: "second" });
+    expect(placedApart(at, "2026-11-17T09:18:40.000Z")).toEqual({ after: true, amount: 2, unit: "minute" });
+    expect(placedApart(at, "2026-11-17T10:16:39.000Z")).toEqual({ after: true, amount: 60, unit: "minute" });
+    expect(placedApart(at, "2026-11-17T10:16:40.000Z")).toEqual({ after: true, amount: 1, unit: "hour" });
+  });
+
+  it("counts the open ones, and of those the ones with a product in common", () => {
+    expect(samePhoneSummary([])).toEqual({ open: 0, sameProduct: 0 });
+    expect(
+      samePhoneSummary([
+        { status: "new", sharesProduct: true },
+        { status: "cancelled", sharesProduct: true },
+        { status: "confirmed", sharesProduct: false },
+      ]),
+    ).toEqual({ open: 2, sameProduct: 1 });
   });
 });

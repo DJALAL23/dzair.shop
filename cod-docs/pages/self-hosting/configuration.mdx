@@ -71,7 +71,8 @@ complete, or a production deploy ships without the missing one.
 | `ENVIRONMENT` | `production` | `development` locally |
 | `WORKER_URL` | `https://api.yourdomain.com` | The server's public URL |
 | `WORKER_SELF_URL` | `https://api.yourdomain.com/` | The server's own origin: AI-agent tokens must be issued for it, and Telegram calls it back |
-| `BETTER_AUTH_URL` | `https://dashboard.yourdomain.com/api/auth` | Where the dashboard signs users in; the server checks the dashboard's tokens against it |
+| `BETTER_AUTH_URL` | `https://dashboard.yourdomain.com/api/auth` | The dashboard's address followed by `/api/auth`. Sign-in runs on this server, but the browser reaches it at the dashboard's address, so cookies and tokens are issued for it |
+| `AUTH_TRUSTED_ORIGINS` | `https://codflow-dashboard.<subdomain>.workers.dev` | Optional: other addresses the dashboard is opened on, comma-separated. A missing one answers `403 INVALID_ORIGIN` on sign-in. List each in `ALLOWED_ORIGINS` too |
 | `ALLOWED_ORIGINS` | `https://dashboard.yourdomain.com,https://shop.yourdomain.com` | Origins allowed to call the API from a browser, comma-separated. `*` locally |
 | `STOREFRONT_URL` | `https://shop.yourdomain.com` | Optional: the storefront's address for landing-page links, until the merchant sets the store's domain |
 | `MEDIA_HOST`, `MEDIA_DELIVERY`, `MEDIA_ORIGIN`, `IMAGEKIT_PUBLIC_KEY`, `IMAGEKIT_FOLDER` | | Where files are kept and served: [Media](/self-hosting/media) |
@@ -81,7 +82,9 @@ complete, or a production deploy ships without the missing one.
 
 | Secret | Required | Meaning |
 | --- | --- | --- |
-| `MCP_LOGIN_TICKET_SECRET` | For AI agents | At least 32 bytes. **The same value** as the dashboard's. Without it, AI-agent sign-in is refused |
+| `BETTER_AUTH_SECRET` | Yes | The sign-in secret: it signs session cookies and encrypts the signing keys in D1. Set it once and keep it. A store that had sign-in on the dashboard keeps **the dashboard's value** ([Upgrading](/self-hosting/upgrading)) |
+| `AUTH_FORWARD_SECRET` | Yes | At least 32 bytes. **The same value** as the dashboard's: it proves a sign-in request came through the dashboard, and for which visitor address. Without it, sign-in stays closed |
+| `MCP_LOGIN_TICKET_SECRET` | For AI agents | At least 32 bytes. Without it, AI-agent sign-in is refused |
 | `REVIEW_UPLOAD_SECRET` | For review media | At least 32 bytes. Without it, reviews are text only |
 | `IMAGEKIT_PRIVATE_KEY` | With ImageKit | ImageKit's private key |
 
@@ -89,19 +92,22 @@ Generate a value with `openssl rand -hex 32`.
 
 ## Dashboard
 
-### Bindings and variables
+The dashboard holds no data. Its pages are static, and its one server route
+forwards sign-in (`/api/auth/*`, `/mcp/oauth/login`) to the API server, where
+it runs on the store's database. It runs on Cloudflare or on Vercel; it binds
+no database and no KV namespace.
+
+### Variables
 
 | Name | Meaning |
 | --- | --- |
-| `DB` | The **same** D1 database as the API server: users and their sessions live there |
-| `RATE_LIMIT_KV` | Sign-in rate limits and sessions: a KV namespace of its own |
-| `PUBLIC_APP_URL` | The dashboard's own URL |
 | `PUBLIC_API_URL` | The API server's origin, which the browser calls |
-| `PUBLIC_TRUSTED_ORIGINS` | Every origin the dashboard is opened from, comma-separated: its `workers.dev` address and its custom domain. A missing one answers `403 INVALID_ORIGIN` on sign-in |
+| `COD_SERVER_URL` | The same origin, read when the dashboard runs: where sign-in is forwarded |
 
 `PUBLIC_API_URL` is written into the browser code when the dashboard is
 built, so changing it needs a rebuild. Locally it comes from `.dev.vars`;
-deployed, from `wrangler.toml`. A value in `.env` is ignored: `.dev.vars`
+deployed on Cloudflare, from `wrangler.toml`; on Vercel, from the project's
+environment variables, which the build reads. A value in `.env` is ignored: `.dev.vars`
 outranks it. `npm run deploy` sets `.dev.vars` aside while it builds and
 refuses to upload a dashboard that still calls `localhost`.
 
@@ -109,8 +115,7 @@ refuses to upload a dashboard that still calls `localhost`.
 
 | Secret | Meaning |
 | --- | --- |
-| `BETTER_AUTH_SECRET` | The sign-in secret. Set it once and keep it |
-| `MCP_LOGIN_TICKET_SECRET` | The same value as the API server's |
+| `AUTH_FORWARD_SECRET` | The same value as the API server's |
 
 ## Storefront
 

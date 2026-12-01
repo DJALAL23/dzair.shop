@@ -9,6 +9,7 @@ import { ERROR_CODES } from "../../../../cod-shared/errors/codes";
 import { removeProduct } from "@/lib/remove-product";
 import { mediaDeliveryOf } from "@/lib/media";
 import { checkProductCollections, withCollections } from "@/lib/product-collections";
+import { duplicateProduct as duplicateProductQuery } from "../../../../cod-shared/queries/product-duplicate";
 
 async function checkedCollections(db: ReturnType<typeof getDb>, collectionIds: readonly string[] | undefined) {
   const check = await checkProductCollections(db, collectionIds);
@@ -169,6 +170,23 @@ export async function updateProductStatus(c: Context<AppContext>) {
     type: "product", id: product.id, label: product.name,
   }, { status });
   return c.json({ success: true, data: product }, 200);
+}
+
+/**
+ * POST /products/:id/duplicate
+ * Copy a product as a draft with no stock, its own handle and SKUs: the
+ * merchant finishes it and makes it active when it is ready to sell.
+ */
+export async function duplicateProduct(c: Context<AppContext>) {
+  const db = getDb(c.env.DB);
+  const sourceId = c.req.param("id")!;
+  const body = ((c.req as any).valid?.("json") ?? {}) as validation.DuplicateProductInput;
+  const copy = await duplicateProductQuery(db, sourceId, body);
+  if (!copy) throw new NotFoundError("Product", sourceId);
+  const product = await queries.getProductById(db, copy.id, mediaDeliveryOf(c.env));
+  if (!product) throw new SystemError("Failed to duplicate product");
+  await logActivity(db, c.get("user"), ACTIONS.PRODUCT_CREATED, { type: "product", id: product.id, label: product.name }, { duplicatedFrom: sourceId });
+  return c.json({ success: true, data: await withCollections(db, product) }, 201);
 }
 
 /**

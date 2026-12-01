@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changedMeanwhile, chargeKind, costStatus, financeError, formatAmount, parseAmount, perMonth, rateOn, targetKey, touches, versionOn } from "./model";
+import { changedMeanwhile, chargeKind, costStatus, financeError, formatAmount, formatDinars, parseAmount, perMonth, rateOn, targetKey, touches, versionOn } from "./model";
 import type { Cost, ExchangeRate } from "./types";
 
 describe("an amount the merchant types", () => {
@@ -53,6 +53,27 @@ describe("how a cost reads", () => {
     expect(formatAmount(30_000, "DZD", "en")).toBe("30,000 DA");
     expect(formatAmount(20, "USD", "fr")).toBe("20\u00a0$");
     expect(formatAmount(12.5, "USD", "ar")).toBe("12,50 $");
+  });
+});
+
+describe("dinars a summary counted", () => {
+  it("rounds to the dinar from one dinar up", () => {
+    expect(formatDinars(1_873.2, "en")).toBe("1,873 DA");
+    expect(formatDinars(-764.4, "en")).toBe("-764 DA");
+    expect(formatDinars(0.6, "en")).toBe("1 DA");
+  });
+
+  it("never shows an amount under one dinar as 0, nor a -0", () => {
+    expect(formatDinars(0.34, "en")).toBe("0.34 DA");
+    expect(formatDinars(-0.34, "en")).toBe("-0.34 DA");
+    expect(formatDinars(-0.4, "fr")).toBe("-0,40 DA");
+    expect(formatDinars(0.004, "en")).toBe("0.004 DA");
+    expect(formatDinars(-0.34, "ar")).toBe("‎-0,34 DA");
+  });
+
+  it("shows nothing spent as 0 DA", () => {
+    expect(formatDinars(0, "en")).toBe("0 DA");
+    expect(formatDinars(-0, "en")).toBe("0 DA");
   });
 });
 
