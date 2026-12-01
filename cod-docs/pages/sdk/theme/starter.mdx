@@ -6,12 +6,15 @@ import { Callout } from "zudoku/ui/Callout";
 
 # Quick start with the starter
 
-The fastest way to a Wocart theme is the theme starter. One command creates a
-complete Astro project on `@wocart/storefront` 4.7.0 and `@wocart/theme`
-4.3.0:
+The fastest way to a Wocart theme is the theme starter. It makes a project
+of Wocart itself, with a complete Astro theme on `@wocart/storefront` 4.7.0
+and `@wocart/theme` 4.3.0 where Wocart keeps Theme-00; one more command runs
+it all on your machine:
 
 ```bash
-npm create wocart-theme@latest my-theme
+npm create wocart-theme@latest my-shop
+cd my-shop
+npm run setup
 ```
 
 The project it creates is a working theme, not a skeleton:
@@ -40,21 +43,27 @@ You can also build a theme from an empty Astro project with the two SDKs
 you, so start here unless you need to.
 
 <Callout type="info" title="What you need">
-Node.js 22.12 or newer, and a Wocart store to read on platform v9.0.0 or
-newer. The project's `npm run store:setup` runs one on your machine from the
-open-source Wocart API (it needs git); or use your own store's API address
-and a store API key.
+Node.js 22.12 or newer, and git.
 </Callout>
 
 ## Create the project
 
 ```bash
-npm create wocart-theme@latest my-theme
+npm create wocart-theme@latest my-shop
 ```
 
-`pnpm create wocart-theme`, `yarn create wocart-theme` and
-`bun create wocart-theme` work too; the project installs with the package
-manager you run it with. Without a directory, the starter asks for one.
+The project is [Wocart](https://github.com/bighadj22/Wocart), downloaded with
+git: the API (`cod-server`), the dashboard (`cod-client-astro`), their shared
+code (`cod-shared`) and Wocart's setup and update skills, with your theme in
+`cod-astro/my-shop/` in place of Theme-00. It installs and starts nothing.
+Wocart keeps its own git history, so `git pull` updates it and never touches
+your theme; the theme has its own history. Without a directory, the starter
+asks for one.
+
+For the theme alone, to run on a store you already have, pass
+`--theme-only`; then `pnpm create wocart-theme`, `yarn create wocart-theme`
+and `bun create wocart-theme` work too, and the theme installs with the
+package manager you run it with.
 
 Pass options to `npm create` after `--`:
 
@@ -67,8 +76,9 @@ npm create wocart-theme@latest summer-shop -- --key summer-shop --yes
 | `[dir]` | Where the theme goes (asked when missing) |
 | `--name <name>` | The package name; the directory's name by default |
 | `--key <key>` | The theme key; made from the name by default |
-| `--no-install` | Write the files and install nothing |
-| `--git` | Run `git init` in the project |
+| `--theme-only` | The theme alone, without Wocart, installed |
+| `--no-install` | With `--theme-only`: write the files and install nothing |
+| `--git` | With `--theme-only`: run `git init` in the project |
 | `--yes`, `-y` | Ask nothing and take every default |
 | `--force` | Write into a directory that is not empty; an existing file is never overwritten |
 | `--template <name>` | The template to start from (`default`) |
@@ -91,29 +101,33 @@ starts with a letter, and is at most 64 characters (`summer-shop`).
 
 ## Run it against a store
 
-**A local store**, made for this theme:
+**A local store**, on the project's own Wocart:
 
 ```bash
-cd my-theme
-npm run store:setup     # a local Wocart store, running; writes .dev.vars
+cd my-shop
+npm run setup           # installs everything, creates the store, starts the API and dashboard
+cd cod-astro/my-shop
 npm run dev             # http://localhost:4321
 ```
 
-`store:setup` uses the Wocart checkout the theme sits in, or else downloads
-[Wocart](https://github.com/bighadj22/Wocart) into `~/.wocart/platform` and
-installs its API there (a few minutes, once). It creates the store with an
-admin, starts it on a free port in the background, publishes Arabic, French
-and English, and writes `COD_SERVER_URL` and `STORE_API_KEY` into
-`.dev.vars`. The store's database, photos, keys and dashboard sign-in stay
-outside the project, in `~/.wocart/stores/`, readable by you alone and apart
-from any other store; `store:setup` prints the folder. `npm run store:catalog -- <file>`
+`npm run setup` installs Wocart and the theme (a few minutes the first
+time), creates the store with an admin, starts its API and dashboard on free
+ports in the background, publishes Arabic, French and English, writes
+`COD_SERVER_URL` and `STORE_API_KEY` into the theme's `.dev.vars`, and
+prints the dashboard's address and sign-in. The store starts with menus,
+collections, legal pages and delivery prices, and no products: add them in
+the dashboard, or with `npm run store:catalog` in the theme. A
+`--theme-only` theme runs `npm run store:setup` instead, which downloads
+Wocart into `~/.wocart/platform`. The store's database, photos, keys and
+dashboard sign-in stay outside the project, in `~/.wocart/stores/`, readable
+by you alone and apart from any other store. `npm run store:catalog -- <file>`
 fills it with products, photos, collections and reviews from one JSON file;
 `npm run store:stop`, `store:start` and `store:status` run it.
 
 **Your own store** instead:
 
 ```bash
-cd my-theme
+cd my-shop/cod-astro/my-shop     # or a --theme-only theme's folder
 cp .dev.vars.example .dev.vars   # set COD_SERVER_URL and STORE_API_KEY
 npm run dev                      # http://localhost:4321
 ```

@@ -11,6 +11,10 @@
     "node": ">=22.12.0"
   },
   "scripts": {
+    "setup": "node scripts/local.mjs setup",
+    "store:start": "node scripts/local.mjs start",
+    "store:stop": "node scripts/local.mjs stop",
+    "store:status": "node scripts/local.mjs status",
     "dev": "npm run dev --workspace codflow-server",
     "dev:server": "npm run dev --workspace codflow-server",
     "dev:dashboard": "npm run dev --workspace codflow-client-astro",

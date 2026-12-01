@@ -29,6 +29,7 @@ The root `package.json` has three npm workspaces (`cod-shared`, `cod-server`,
 ## Commands
 
 ```sh
+npm run setup                       # repo root: install, create a local store, start the API and dashboard, point every theme at it
 npm ci                              # repo root: every workspace
 npm run typecheck && npm test       # repo root: cod-server, then the dashboard
 cd cod-server && npm run typecheck && npm test
