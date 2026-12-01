@@ -21,7 +21,7 @@
 import { spawnSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { connect, createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getCloudEnv } from "./cloud-env.mjs";
@@ -64,12 +64,33 @@ function node(args, { env = {}, log } = {}) {
   }
 }
 
-function freePort(port) {
+function answers(port, host) {
+  return new Promise((done) => {
+    const socket = connect({ port, host });
+    socket.setTimeout(500);
+    socket.once("connect", () => {
+      socket.destroy();
+      done(true);
+    });
+    socket.once("timeout", () => {
+      socket.destroy();
+      done(false);
+    });
+    socket.once("error", () => done(false));
+  });
+}
+
+function canListen(port, host) {
   return new Promise((done) => {
     const server = createServer();
-    server.once("error", () => done(false));
-    server.listen(port, () => server.close(() => done(true)));
+    server.once("error", (error) => done(error.code === "EADDRNOTAVAIL" || error.code === "EAFNOSUPPORT"));
+    server.listen(port, host, () => server.close(() => done(true)));
   });
+}
+
+async function freePort(port) {
+  if ((await answers(port, "127.0.0.1")) || (await answers(port, "::1"))) return false;
+  return (await canListen(port, "127.0.0.1")) && (await canListen(port, "::1"));
 }
 
 async function firstFreePort(from) {
