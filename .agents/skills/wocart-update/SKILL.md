@@ -365,6 +365,7 @@ The storefront:
   The key is in the setup credentials file; without one, the deploy warns and
   pages already cached may need their cache to expire.
 - **Vercel:** `cd ../cod-astro/theme-00 && npx vercel --prod`.
+- **A theme of your own** (made with `npm create wocart-theme`), in its folder: update its `@wocart/storefront` and `@wocart/theme` as its README says, then `npm run build && npx wrangler deploy` on Cloudflare, or `npm run build:vercel && npx vercel deploy --prebuilt --prod` on Vercel.
 
 The dashboard's `npm run deploy` builds with the production `PUBLIC_API_URL`
 and refuses a build that calls `localhost`; never upload a `dist/` built

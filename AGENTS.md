@@ -104,7 +104,9 @@ A docs build fetches `/api/openapi.json` from a local cod-server, or from
   `fetch`, and the dashboard never queries D1 for business data.
 - Theme editing (text edits, page documents, theme settings) is written by
   Wocart Cloud's editor, which is closed source. This repository only reads
-  them; never add theme-writing endpoints or UI here.
+  them; never add theme-writing endpoints or UI here. The one writer is
+  `cod-server/scripts/theme-store.mjs document`, into a local theme store's
+  test data only.
 
 ## Domain rules
 

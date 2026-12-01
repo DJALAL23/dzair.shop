@@ -21,7 +21,7 @@ binds:
 | --- | --- | --- |
 | API server | `cod-server/` | Cloudflare Workers |
 | Merchant dashboard | `cod-client-astro/` | Cloudflare Workers or Vercel |
-| Storefront (Theme-00) | `cod-astro/theme-00/` | Cloudflare Workers or Vercel |
+| Storefront: Theme-00, or a theme of your own | `cod-astro/theme-00/`, or that theme's folder | Cloudflare Workers or Vercel |
 
 Folder names, package names, environment variables (`COD_*`) and some
 template defaults still say CodFlow. That is expected; never rename them.
@@ -96,6 +96,7 @@ step reads them.
 | Domain `<domain>` | on Cloudflare; the API goes on `api.<domain>` |
 | Images (step 5) | ImageKit (recommended), or R2 |
 | Dashboard host | Cloudflare or Vercel; its one address, normally `dashboard.<domain>` |
+| Storefront theme | Theme-00, or a theme of the developer's own (a folder made with `npm create wocart-theme`) |
 | Storefront host | Cloudflare or Vercel; its address, normally `<domain>` |
 
 Names must not collide with another store in the same account: Worker names
@@ -213,7 +214,7 @@ in `wrangler.toml` (production) and in `cod-client-astro/.dev.vars` (local,
 `http://localhost:8787`), never in `cod-client-astro/.env`, which the build
 ignores.
 
-**`cod-astro/theme-00/wrangler.jsonc`:** `"name": "<p>-storefront"`.
+**The storefront's `wrangler.jsonc`** (`cod-astro/theme-00/wrangler.jsonc`, or the theme of your own's): `"name": "<p>-storefront"`.
 
 **Check that no example value is left:**
 
@@ -380,6 +381,36 @@ it.
   ```
 
   `DEPLOY_TARGET=vercel` is what makes the build produce a Vercel site.
+
+**A theme of your own** (made with `npm create wocart-theme`), instead of
+Theme-00, from its own folder. It reads `COD_SERVER_URL` and `STORE_API_KEY`
+when it runs, so they are the host's secrets, never part of the build:
+
+- **Cloudflare:**
+
+  ```bash
+  cd <the theme's folder>
+  npm ci
+  npm run build
+  npx wrangler deploy
+  printf '%s' 'https://api.<domain>' | npx wrangler secret put COD_SERVER_URL
+  npx wrangler secret put STORE_API_KEY < ~/.wocart-secret   # STORE_API_KEY's value
+  ```
+
+  Like Theme-00, the Worker has no `workers.dev` address: add its domain in
+  step 8.
+- **Vercel:** the build runs on this machine and the finished build is uploaded:
+
+  ```bash
+  cd <the theme's folder>
+  npm ci
+  npx vercel project add <p>-storefront
+  npx vercel link --yes --project <p>-storefront
+  printf '%s' 'https://api.<domain>' | npx vercel env add COD_SERVER_URL production
+  npx vercel env add STORE_API_KEY production --sensitive < ~/.wocart-secret
+  npm run build:vercel
+  npx vercel deploy --prebuilt --prod
+  ```
 
 Remove `~/.wocart-secret` once the last secret is set.
 

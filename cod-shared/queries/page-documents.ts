@@ -1,8 +1,9 @@
 /**
  * A store's saved page document — the read side (migrations 0033, 0054).
  *
- * The document is written by CodFlow Cloud's editor, one per theme and
- * surface; this repository only reads it. A store that has never saved one,
+ * The document is written by Wocart Cloud's editor, one per theme and
+ * surface; this repository reads it, and writes one only into a local theme
+ * store's test data (cod-server/scripts/theme-store.mjs document). A store that has never saved one,
  * or whose saved row is not a document for this surface, has none: the theme
  * then renders its own default.
  */

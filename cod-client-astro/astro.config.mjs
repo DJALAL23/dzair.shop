@@ -45,13 +45,14 @@ const devServer = process.argv.includes("dev");
 // The dashboard runs on any host: pages are static, and its one server route
 // forwards sign-in to cod-server. DEPLOY_TARGET picks the host's adapter.
 const deployTarget = process.env.DEPLOY_TARGET ?? "cloudflare";
+const devConfig = process.env.WOCART_DASHBOARD_CONFIG;
 if (!["cloudflare", "vercel"].includes(deployTarget)) {
   throw new Error(`DEPLOY_TARGET must be "cloudflare" or "vercel", not "${deployTarget}".`);
 }
 const adapter =
   deployTarget === "vercel"
     ? (await import("@astrojs/vercel")).default()
-    : (await import("@astrojs/cloudflare")).default({ imageService: "passthrough" });
+    : (await import("@astrojs/cloudflare")).default({ imageService: "passthrough", ...(devConfig ? { configPath: devConfig } : {}) });
 
 export default defineConfig({
   output: "static",

@@ -1129,8 +1129,9 @@ export const storeContentOverrides = sqliteTable("store_content_overrides", {
 /**
  * A store's saved composition for one theme and storefront surface
  * (migrations 0033, 0054) — the PageData JSON verbatim, parsed (never
- * evaluated) at read time. Written by CodFlow Cloud's editor only; this
- * repository never writes it.
+ * evaluated) at read time. Written by Wocart Cloud's editor; this repository
+ * writes it only into a local theme store's test data
+ * (cod-server/scripts/theme-store.mjs document).
  */
 export const pageDocuments = sqliteTable("page_documents", {
   id: text("id").primaryKey(),
