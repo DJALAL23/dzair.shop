@@ -122,7 +122,7 @@ wrangler secret put IMAGEKIT_PRIVATE_KEY --env production
 | `MEDIA_ORIGIN` | Where the store's files are served from | `http://localhost:8787/media` |
 | `IMAGEKIT_PUBLIC_KEY`, `IMAGEKIT_FOLDER` | With `MEDIA_HOST = "imagekit"` only | — |
 | `BETTER_AUTH_URL` | The dashboard's address + `/api/auth`: Better Auth's base URL here, the cookies' site and the JWT `iss` | `http://localhost:4321/api/auth` |
-| `AUTH_TRUSTED_ORIGINS` | Other addresses the dashboard is opened on (comma-separated), allowed to sign in | — |
+| `AUTH_TRUSTED_ORIGINS` | Other addresses the dashboard is opened on (comma-separated), allowed to sign in; list each in `ALLOWED_ORIGINS` too | — |
 | `WORKER_SELF_URL` | This Worker's own origin — required `aud` claim for MCP tokens | `http://localhost:8787/` |
 
 ### Secrets (`.dev.vars` locally / `wrangler secret put` in prod)

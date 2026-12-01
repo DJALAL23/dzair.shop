@@ -45,8 +45,8 @@
 # AUTH_FORWARD_SECRET=
 
 # ── MCP sign-in ───────────────────────────────────────────────────────────────
-# HMAC key shared with the Astro dashboard for MCP OAuth login tickets
-# (must be >= 32 bytes). Set the SAME value on cod-client-astro. Generate with:
+# HMAC key for MCP OAuth login tickets (must be >= 32 bytes). This server
+# alone reads it; the dashboard no longer has it. Generate with:
 #   openssl rand -hex 32
 # MCP_LOGIN_TICKET_SECRET=
 

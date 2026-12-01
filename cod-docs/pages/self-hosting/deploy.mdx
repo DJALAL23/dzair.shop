@@ -122,7 +122,8 @@ builds on your machine and uploads the finished build:
 
 ```bash
 cd cod-client-astro
-npx vercel link
+npx vercel project add mystore-dashboard
+npx vercel link --yes --project mystore-dashboard
 printf '%s' 'https://api.yourdomain.com' | npx vercel env add COD_SERVER_URL production
 npx vercel env add AUTH_FORWARD_SECRET production --sensitive   # the same value as the API server's
 PUBLIC_API_URL=https://api.yourdomain.com npm run deploy -- --vercel
@@ -131,7 +132,19 @@ ADMIN_EMAIL=you@yourdomain.com ADMIN_NAME=You npm run seed:admin:remote
 
 Like the Cloudflare deploy, it refuses a `localhost` `PUBLIC_API_URL` and a
 build that would call one, and answers the dashboard's detail pages with its
-app shell. Give the project the address `BETTER_AUTH_URL` names.
+app shell. Give the project the address `BETTER_AUTH_URL` names (**Settings →
+Domains**), and open the dashboard only there.
+
+<Callout type="info" title="One address for the dashboard">
+Sign-in accepts the address `BETTER_AUTH_URL` names and those in
+`AUTH_TRUSTED_ORIGINS`; every other call to the API accepts only the
+addresses in `ALLOWED_ORIGINS`. Give the dashboard one address, put it in
+both `BETTER_AUTH_URL` and `ALLOWED_ORIGINS`, and open it only there. A
+second address (its `workers.dev` one, a `*.vercel.app` one) goes in both
+`AUTH_TRUSTED_ORIGINS` and `ALLOWED_ORIGINS`: missing from the first, sign-in
+answers `403 INVALID_ORIGIN`; missing from the second, sign-in works and the
+browser refuses every other answer.
+</Callout>
 
 ## 5. Domains
 
@@ -169,10 +182,11 @@ it appears in the dashboard's orders.
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | Sign-in answers 500 | The deployed database is not migrated | `npm run db:migrate:remote` in `cod-server` |
-| Sign-in answers `403 INVALID_ORIGIN` | The dashboard is opened on an address the API server does not know | `BETTER_AUTH_URL` names the dashboard's address; list any other one in `AUTH_TRUSTED_ORIGINS`, then redeploy the API server |
+| Sign-in answers `403 INVALID_ORIGIN` | The dashboard is opened on an address the API server does not know | `BETTER_AUTH_URL` names the dashboard's address; list any other one in `AUTH_TRUSTED_ORIGINS` and `ALLOWED_ORIGINS`, then redeploy the API server |
 | Sign-in answers `503 SIGN_IN_NOT_CONFIGURED` | A sign-in secret is missing or shorter than 32 characters | `BETTER_AUTH_SECRET` and `AUTH_FORWARD_SECRET` on the API server, `AUTH_FORWARD_SECRET` and `COD_SERVER_URL` on the dashboard |
 | Sign-in answers `502 SIGN_IN_UNREACHABLE` | The dashboard cannot reach the API's sign-in, or the API is older than the dashboard | `COD_SERVER_URL` must be the API's own domain; deploy the API server first |
 | Sign-in answers `403 SIGN_IN_NOT_FORWARDED` | The two `AUTH_FORWARD_SECRET` values differ | Set the same value on both |
+| Signed in, but every screen fails to load, and the browser console names CORS | The dashboard's address is not in `ALLOWED_ORIGINS` | Add it, then redeploy the API server |
 | Signed in, but every screen fails with 401 | The API server does not accept the dashboard's tokens | `BETTER_AUTH_URL` must be the dashboard's `/api/auth` address, and `WORKER_SELF_URL` the API's own origin |
 | The storefront shows an empty, unavailable store | It cannot read the API | `COD_SERVER_URL` must be the API's public domain, and `STORE_API_KEY` the key given to `db:seed:remote` |
 | Image uploads fail | Media is not configured | The error code names what is missing: [Media](/self-hosting/media#when-uploads-fail) |

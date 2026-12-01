@@ -99,7 +99,8 @@ crons = ["0 * * * *", "*/5 * * * *"]
 #   WORKER_SELF_URL  → https://api.yourdomain.com/     (this Worker's own origin;
 #                       required `aud` claim for MCP bearer tokens)
 #   AUTH_TRUSTED_ORIGINS → optional, comma-separated: other addresses the
-#                       dashboard is opened on (e.g. its workers.dev URL)
+#                       dashboard is opened on (e.g. its workers.dev URL);
+#                       list each in ALLOWED_ORIGINS too
 #
 # Sign-in secrets (wrangler secret put …, never in this file):
 #   BETTER_AUTH_SECRET   → the SAME value the dashboard had: it signs the session

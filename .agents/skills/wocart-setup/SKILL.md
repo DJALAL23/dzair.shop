@@ -55,14 +55,14 @@ same in more detail: `cod-docs/pages/self-hosting/` (`local.mdx`,
 > "I will create a D1 database, two KV namespaces and a queue (and an R2
 > bucket only if you keep your images on R2) in your Cloudflare account, fill your configuration files with their IDs,
 > migrate and seed the database, and deploy the API server, the dashboard and
-> the storefront. The API and the storefront need your own domain on
-> Cloudflare. Nothing is left on example values."
+> the storefront, to Cloudflare or Vercel as you choose. The API needs your
+> own domain on Cloudflare. Nothing is left on example values."
 
 ## Prerequisites
 
 - Node.js 22.12 or newer, and npm.
-- A Cloudflare account with **R2 enabled** (dashboard → R2; it needs a payment
-  card on file, the free tier is enough).
+- A Cloudflare account. **R2** is needed only for images on R2 (step 2): it
+  asks for a payment card on file, and the free tier is enough.
 - A **domain on Cloudflare** for the API (for example `api.mystore.com`) and,
   for a storefront on Cloudflare, for the shop (`mystore.com`). See step 8.
 - Wrangler signed in:
@@ -72,6 +72,9 @@ same in more detail: `cod-docs/pages/self-hosting/` (`local.mdx`,
   ```
 
   If it lists several accounts, ask which one to use.
+- For a dashboard or storefront on Vercel: a Vercel account, and the CLI
+  signed in (`npx vercel whoami`; not signed in: `npx vercel login`, which
+  the developer completes in their browser).
 
 ## Step 1 — Install
 
@@ -82,22 +85,29 @@ npm ci                                   # repo root: API server, dashboard, sha
 
 Never create a lockfile inside `cod-server`, `cod-client-astro` or `cod-shared`.
 
-## Step 2 — Choose the names
+## Step 2 — Decide, then name
 
-Ask the developer for a short, unique prefix (`<p>`, for example `mystore`).
+Ask the developer these together, and write the answers down: every later
+step reads them.
+
+| Decision | Choices |
+| --- | --- |
+| Prefix `<p>` | short and unique, for example `mystore` |
+| Domain `<domain>` | on Cloudflare; the API goes on `api.<domain>` |
+| Images (step 5) | ImageKit (recommended), or R2 |
+| Dashboard host | Cloudflare or Vercel; its one address, normally `dashboard.<domain>` |
+| Storefront host | Cloudflare or Vercel; its address, normally `<domain>` |
+
 Names must not collide with another store in the same account: Worker names
 and **queue names are unique per account**, and deploying a duplicate
-overwrites or breaks the other store.
-
-Ask now where the store's images will live (step 5): ImageKit or R2. A store
-on ImageKit gets no bucket, and its Cloudflare account never needs R2 turned
-on (R2 asks for a payment card).
+overwrites or breaks the other store. A store on ImageKit gets no bucket, and
+its Cloudflare account never needs R2 turned on.
 
 | What | Name |
 | --- | --- |
 | API server Worker | `<p>-server` (deployed as `<p>-server-production`, see step 7) |
-| Dashboard Worker | `<p>-dashboard` |
-| Storefront Worker | `<p>-storefront` |
+| Dashboard | Worker `<p>-dashboard`, or Vercel project `<p>-dashboard` |
+| Storefront | Worker `<p>-storefront`, or Vercel project `<p>-storefront` |
 | D1 database | `<p>-db` |
 | R2 bucket (R2 only) | `<p>-media` |
 | Queue | `<p>-events` |
@@ -141,7 +151,7 @@ scripts:
 ```bash
 COD_ACCOUNT_ID=<account id>
 COD_DB_NAME=<p>-db
-COD_R2_BUCKET_NAME=<p>-media
+COD_R2_BUCKET_NAME=<p>-media                # R2 only; leave it out with ImageKit
 COD_SERVER_URL=https://api.<domain>        # the API's public address (step 8)
 ```
 
@@ -172,13 +182,21 @@ ALLOWED_ORIGINS = "https://dashboard.<domain>,https://<domain>"
 STOREFRONT_URL = "https://<domain>"
 ```
 
-`BETTER_AUTH_URL` must be the dashboard's address followed by `/api/auth`:
-sign-in runs on the API server, but the browser reaches it at the dashboard's
-address, so cookies and tokens are issued for it. If the dashboard is also
-opened on another address (its `workers.dev` one), list it in
-`AUTH_TRUSTED_ORIGINS`. `ENVIRONMENT =
-"production"` turns on the `ALLOWED_ORIGINS` check; without it the API answers
-any website. The media values come in step 5.
+Use the addresses decided in step 2, on either host.
+
+- `BETTER_AUTH_URL` is the dashboard's one address followed by `/api/auth`:
+  sign-in runs on the API server, but the browser reaches it at the
+  dashboard's address, so cookies and tokens are issued for it.
+- `ALLOWED_ORIGINS` lists the dashboard's address and the storefront's. Every
+  call the browser makes to the API, after sign-in too, is accepted only
+  from an address on it.
+- The dashboard is opened only at that one address. If the developer wants a
+  second one (its `workers.dev` or `*.vercel.app` address), it goes in both
+  `AUTH_TRUSTED_ORIGINS` (sign-in) and `ALLOWED_ORIGINS` (every other call).
+- `ENVIRONMENT = "production"` turns on the `ALLOWED_ORIGINS` check; without
+  it the API answers any website.
+
+The media values come in step 5.
 
 **`cod-client-astro/wrangler.toml`:**
 
@@ -187,7 +205,8 @@ any website. The media values come in step 5.
   `COD_SERVER_URL = "https://api.<domain>"`.
 
 The dashboard binds no database and no KV namespace: its one server route
-forwards sign-in to the API server.
+forwards sign-in to the API server. Fill this file for a dashboard on Vercel
+too: `npm run deploy -- --vercel` falls back to its `PUBLIC_API_URL`.
 
 `PUBLIC_API_URL` is written into the dashboard's code when it is built: set it
 in `wrangler.toml` (production) and in `cod-client-astro/.dev.vars` (local,
@@ -255,7 +274,7 @@ openssl rand -hex 32      # REVIEW_UPLOAD_SECRET    the API server's review uplo
 Put the local values in the `.dev.vars` files if the developer will also run
 the store locally (`cod-docs/pages/self-hosting/local.mdx`).
 
-## Step 7 — Database, then the three Workers
+## Step 7 — Database, then the three parts
 
 **The database.** Migrate the local copy too: the admin seeder writes both.
 
@@ -279,38 +298,46 @@ repository.
 npm run deploy -- --env production
 ```
 
-Then its secrets, on the same Worker:
+Then its secrets, on the same Worker. Each one goes through a file, one
+value at a time:
 
 ```bash
 printf '%s' '<value>' > ~/.wocart-secret && chmod 600 ~/.wocart-secret
 npx wrangler secret put BETTER_AUTH_SECRET --env production < ~/.wocart-secret
-# repeat for AUTH_FORWARD_SECRET, MCP_LOGIN_TICKET_SECRET, REVIEW_UPLOAD_SECRET,
-# and IMAGEKIT_PRIVATE_KEY with ImageKit
 rm ~/.wocart-secret
+# the same three lines for AUTH_FORWARD_SECRET, MCP_LOGIN_TICKET_SECRET,
+# REVIEW_UPLOAD_SECRET, and IMAGEKIT_PRIVATE_KEY with ImageKit
 ```
 
-**The dashboard.** Ask: Cloudflare or Vercel. It holds no data either way:
-it serves its pages and forwards sign-in to the API server.
+**The dashboard**, on the host decided in step 2. It holds no data either
+way: it serves its pages and forwards sign-in to the API server. Its
+`AUTH_FORWARD_SECRET` is the **same value** the API server got: write it to
+`~/.wocart-secret` again first (`chmod 600`), and remove the file after.
 
 - **Cloudflare:**
 
   ```bash
   cd ../cod-client-astro
   npm run deploy
-  npx wrangler secret put AUTH_FORWARD_SECRET < ~/.wocart-secret   # same file pattern, the API server's value
+  npx wrangler secret put AUTH_FORWARD_SECRET < ~/.wocart-secret
   ```
 
-- **Vercel:** from `cod-client-astro`, link a project, set the two values the
-  dashboard reads when it runs, then deploy. The build runs on this machine
-  and the finished build is uploaded:
+- **Vercel:** create and link the project, set the two values the dashboard
+  reads when it runs, then deploy. The build runs on this machine and the
+  finished build is uploaded:
 
   ```bash
   cd ../cod-client-astro
-  npx vercel link
+  npx vercel project add <p>-dashboard
+  npx vercel link --yes --project <p>-dashboard
   printf '%s' 'https://api.<domain>' | npx vercel env add COD_SERVER_URL production
-  npx vercel env add AUTH_FORWARD_SECRET production --sensitive < ~/.wocart-secret   # the API server's value
+  npx vercel env add AUTH_FORWARD_SECRET production --sensitive < ~/.wocart-secret
   PUBLIC_API_URL=https://api.<domain> npm run deploy -- --vercel
   ```
+
+  Then add the dashboard's address to the project (step 8). Vercel also
+  gives the project `*.vercel.app` addresses: they are not the dashboard's
+  address and sign-in refuses them (step 4).
 
 Then, for either host, create the admin:
 
@@ -322,33 +349,39 @@ ADMIN_EMAIL=<email> ADMIN_NAME=<name> npm run seed:admin:remote
 if the result would call `localhost`. `seed:admin:remote` prints the admin's
 password and a merchant API key once: copy them into the credentials file.
 
-**The storefront.** Ask: Cloudflare or Vercel.
+**The storefront**, on the host decided in step 2. Write each secret it
+needs to `~/.wocart-secret` (`chmod 600`) just before the command that reads
+it.
 
 - **Cloudflare:**
 
   ```bash
   cd ../cod-astro/theme-00
   ASTRO_KEY=<ASTRO_KEY> npm run deploy
-  npx wrangler secret put STORE_API_KEY < ~/.wocart-secret
+  npx wrangler secret put STORE_API_KEY < ~/.wocart-secret   # STORE_API_KEY's value
   ```
 
   The deploy takes `COD_SERVER_URL` from the root `.env` and refuses a
   `localhost` value. Passing `ASTRO_KEY` keeps it the same across deploys, so
   pages already cached keep working. This Worker has no `workers.dev`
   address: it is reached only through the domain added in step 8.
-- **Vercel:** from `cod-astro/theme-00`, link a project and set its
-  environment, then deploy:
+- **Vercel:** from `cod-astro/theme-00`, create and link the project, set
+  its environment, then deploy (Vercel builds it):
 
   ```bash
-  npx vercel link
+  cd ../cod-astro/theme-00
+  npx vercel project add <p>-storefront
+  npx vercel link --yes --project <p>-storefront
   printf 'vercel' | npx vercel env add DEPLOY_TARGET production
   printf '%s' 'https://api.<domain>' | npx vercel env add COD_SERVER_URL production
-  npx vercel env add STORE_API_KEY production < ~/.wocart-secret
-  npx vercel env add ASTRO_KEY production < ~/.wocart-secret
+  npx vercel env add STORE_API_KEY production < ~/.wocart-secret   # STORE_API_KEY's value
+  npx vercel env add ASTRO_KEY production < ~/.wocart-secret       # ASTRO_KEY's value
   npx vercel --prod
   ```
 
   `DEPLOY_TARGET=vercel` is what makes the build produce a Vercel site.
+
+Remove `~/.wocart-secret` once the last secret is set.
 
 ## Step 8 — Domains
 
@@ -360,11 +393,12 @@ domain**:
 | Worker | Domain |
 | --- | --- |
 | `<p>-server-production` | `api.<domain>` |
-| `<p>-dashboard` | `dashboard.<domain>` (its `workers.dev` address also works) |
+| `<p>-dashboard` | `dashboard.<domain>`, the address `BETTER_AUTH_URL` names |
 | `<p>-storefront` | `<domain>` (required on Cloudflare) |
 
 A dashboard or storefront on Vercel gets its domain in its Vercel project
-instead: **Settings → Domains → Add**, then the DNS record Vercel shows.
+instead: **Settings → Domains → Add**, then the DNS record Vercel shows, in
+the domain's Cloudflare DNS.
 
 If an address changed from what step 4 assumed, update it everywhere and
 redeploy what changed:
@@ -373,7 +407,7 @@ redeploy what changed:
 | --- | --- | --- |
 | `cod-server/wrangler.toml` `[env.production]` | `WORKER_URL`, `WORKER_SELF_URL`, `BETTER_AUTH_URL`, `ALLOWED_ORIGINS`, `STOREFRONT_URL` | `npm run deploy -- --env production` |
 | `cod-client-astro/wrangler.toml` | `PUBLIC_API_URL`, `COD_SERVER_URL` | `npm run deploy` (rebuilds) |
-| the dashboard's Vercel project | `COD_SERVER_URL` (`npx vercel env`) | `PUBLIC_API_URL=… npm run deploy -- --vercel` |
+| the dashboard's Vercel project | `COD_SERVER_URL` (`npx vercel env add COD_SERVER_URL production --force`) | `PUBLIC_API_URL=… npm run deploy -- --vercel` |
 | root `.env` | `COD_SERVER_URL` | the storefront's deploy |
 
 ## Step 9 — Verify
@@ -384,9 +418,18 @@ Do not go on past a failing check.
 | --- | --- |
 | `curl -s -o /dev/null -w "%{http_code}\n" https://api.<domain>/api/docs` | `200` |
 | `curl -s -X POST https://dashboard.<domain>/api/auth/sign-in/email -H "Content-Type: application/json" -H "Origin: https://dashboard.<domain>" -d '{"email":"<admin>","password":"<password>"}'` | `200` and the user |
+| The CORS check below | the dashboard's address |
 | The developer signs in to the dashboard | the orders screen loads |
 | The developer opens the storefront | the home page shows the store |
 | The developer places a test order on the storefront | it appears in the dashboard's orders |
+
+The CORS check: the API must answer the dashboard's address back. Any other
+value means that address is missing from `ALLOWED_ORIGINS`.
+
+```bash
+curl -s -D - -o /dev/null -X OPTIONS https://api.<domain>/api/orders \
+  -H "Origin: https://dashboard.<domain>" | grep -i access-control-allow-origin
+```
 
 Always send the `Origin` header: without it the check passes while real
 browsers are refused. While a check fails, read the Worker's errors:
@@ -407,10 +450,11 @@ Then print what was created:
 | Resource | Name | ID | Where it is bound |
 | --- | --- | --- | --- |
 | D1 | `<p>-db` | `<uuid>` | `cod-server/wrangler.toml` |
-| R2 | `<p>-media` | — | `cod-server/wrangler.toml` |
+| R2 (R2 only) | `<p>-media` | — | `cod-server/wrangler.toml` |
 | KV | `<p>-rate-limit`, `<p>-oauth` | `<ids>` | `cod-server/wrangler.toml` |
 | Queue | `<p>-events` | — | `cod-server/wrangler.toml` |
-| Workers | `<p>-server-production`, `<p>-dashboard`, `<p>-storefront` | — | their domains |
+| Workers | `<p>-server-production`, and `<p>-dashboard`, `<p>-storefront` on Cloudflare | — | their domains |
+| Vercel projects | `<p>-dashboard`, `<p>-storefront` on Vercel | — | their domains |
 
 And tell them how updates work: "When Wocart publishes an update, ask your AI
 agent to *update Wocart*. It follows the `wocart-update` skill in this
@@ -420,7 +464,8 @@ and redeploys. You never run this setup again."
 ## Optional features
 
 All are off until the merchant turns them on in the dashboard (**Apps**):
-Meta Pixel and Conversions API, WhatsApp phone verification (DZVerify), bot
+Meta Pixel and Conversions API, Meta ads reporting (a Meta token pasted in
+**Apps → Meta → Ads reporting**), WhatsApp phone verification (DZVerify), bot
 protection (Turnstile), email (Sendili), the WhatsApp button, Telegram
 notifications and reviews. Carriers are added under delivery companies;
 Yalidine and ZR Express each need their webhook secret. Offer them after
@@ -444,13 +489,16 @@ is the usual reason the local dashboard "does not work".
 | --- | --- | --- |
 | Every Wrangler command: `Authentication error [code: 10000]` | A stale `CLOUDFLARE_ACCOUNT_ID` in the shell | `unset CLOUDFLARE_ACCOUNT_ID` |
 | `wrangler r2 bucket create` fails | R2 is not enabled (it asks for a payment card) | Enable R2 in the dashboard and retry, or keep images on ImageKit, which needs no bucket |
+| `npm run deploy -- --vercel`: "not linked to a Vercel project" | `cod-client-astro` was not linked | `npx vercel link --yes --project <p>-dashboard`, set its two values (step 7), deploy again |
 | Deploy fails on a binding | An example value is left | Re-run the step 4 check |
 | Deploy fails: a queue already exists | The name belongs to another store in the account | Use this store's prefix (step 2) |
 | Sign-in answers 500 | The deployed database is not migrated | `npm run db:migrate:remote` in `cod-server` |
-| Sign-in answers `403 INVALID_ORIGIN` | The dashboard is opened on an address the API server does not know | `BETTER_AUTH_URL` names the dashboard's address; any other goes in `AUTH_TRUSTED_ORIGINS`; redeploy the API |
+| Sign-in answers `403 INVALID_ORIGIN` | The dashboard is opened on an address the API server does not know | `BETTER_AUTH_URL` names the dashboard's address; any other goes in `AUTH_TRUSTED_ORIGINS` and `ALLOWED_ORIGINS`; redeploy the API |
 | Sign-in answers `503 SIGN_IN_NOT_CONFIGURED` | A sign-in secret is missing or short | `BETTER_AUTH_SECRET` and `AUTH_FORWARD_SECRET` on the API server, `AUTH_FORWARD_SECRET` and `COD_SERVER_URL` on the dashboard |
 | Sign-in answers `502 SIGN_IN_UNREACHABLE` | The dashboard cannot reach the API's sign-in | `COD_SERVER_URL` must be the API's own domain (not `workers.dev`); deploy the API before the dashboard |
 | Sign-in answers `403 SIGN_IN_NOT_FORWARDED` | The two `AUTH_FORWARD_SECRET` values differ | Set the same value on both |
+| Signed in, but every screen fails to load, and the browser console names CORS | The dashboard's address is not in `ALLOWED_ORIGINS` | Add it in `[env.production]`'s `vars`; redeploy the API |
+| Sign-in or screens fail on a `*.vercel.app` or `workers.dev` address | It is not the dashboard's address | Open the address `BETTER_AUTH_URL` names, or list the other in `AUTH_TRUSTED_ORIGINS` and `ALLOWED_ORIGINS` |
 | Signed in, but every screen fails with 401 | The API server cannot check the dashboard's sign-in | `BETTER_AUTH_URL` must be the dashboard's `/api/auth` address and `WORKER_SELF_URL` the API's own, in `[env.production]`; redeploy the API |
 | The dashboard calls `localhost` | It was built with the local `PUBLIC_API_URL` | `npm run deploy` in `cod-client-astro` (it rebuilds) |
 | The storefront shows an unavailable store | It cannot reach the API | `COD_SERVER_URL` must be the API's domain (not `workers.dev`, not `localhost`), and `STORE_API_KEY` the key given to `db:seed:remote` |

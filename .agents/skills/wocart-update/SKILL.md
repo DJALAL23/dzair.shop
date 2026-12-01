@@ -10,7 +10,8 @@ description: >-
   secrets an update introduces, applies new migrations without losing data,
   and redeploys what changed, reporting each step in plain language. Use when
   the developer asks to update or upgrade Wocart (or CodFlow), pull the latest
-  release, or apply new migrations. For a first install, use wocart-setup.
+  release, apply new migrations, or move an existing dashboard to Vercel. For
+  a first install, use wocart-setup.
 ---
 
 # Wocart update — agent runbook
@@ -65,7 +66,9 @@ for the migrations this store has not applied yet.
    `bighadj22/Wocart.git`. If not, ask where they take updates from, or add
    it: `git remote add upstream https://github.com/bighadj22/Wocart.git` and
    use `upstream` instead of `origin` below.
-3. **Signed in:** `npx wrangler whoami`.
+3. **Signed in:** `npx wrangler whoami`, and `npx vercel whoami` when item 6
+   below finds anything on Vercel (not signed in: `npx vercel login`, which the
+   developer completes in their browser).
 4. **No local edits in the way:** `git status --porcelain`. The gitignored
    configuration files never show; anything listed is a tracked file the
    developer changed. Show the list and let them choose: keep it on a branch,
@@ -252,8 +255,10 @@ in this order; each step keeps members signed in.
 
 4. **Other dashboard addresses.** If the dashboard's `PUBLIC_TRUSTED_ORIGINS`
    lists an address other than the one `BETTER_AUTH_URL` names (often its
-   `workers.dev` one), add it to the API's vars, at the top and on
-   `[env.production]`'s `vars` line: `AUTH_TRUSTED_ORIGINS = "https://…"`.
+   `workers.dev` one), ask whether members still open it. If they do, add it
+   to the API's vars, at the top and on `[env.production]`'s `vars` line, in
+   both `AUTH_TRUSTED_ORIGINS = "https://…"` (sign-in) and `ALLOWED_ORIGINS`
+   (every other call).
 5. **Migrate and deploy the API** (steps 5 and 6). The dashboard running now
    keeps signing members in on its own until it is replaced.
 6. **The dashboard.** Set its forward secret first (the running dashboard
@@ -377,6 +382,14 @@ A failed build means no deploy: report it and stop.
 | A test order on the storefront | it appears in the dashboard |
 | `node scripts/d1.mjs migrations list --remote` (in `cod-server`) | nothing pending |
 
+Then the CORS check: the API must answer the dashboard's address back. Any
+other value means that address is missing from `ALLOWED_ORIGINS`.
+
+```bash
+curl -s -D - -o /dev/null -X OPTIONS https://<api-domain>/api/orders \
+  -H "Origin: https://<dashboard>" | grep -i access-control-allow-origin
+```
+
 Always send the `Origin` header. If the changelog named a fix or a feature,
 try it once. While a check fails: `npx wrangler tail <worker-name> --format pretty`.
 
@@ -396,11 +409,49 @@ Tell the developer:
 
 - A Worker: `npx wrangler rollback` in its folder (with `--env production`
   for an API server deployed that way): the previous version, instantly.
+- A dashboard or storefront on Vercel: `npx vercel rollback` in its folder.
 - The code: `git checkout <old commit>`, then redeploy.
 - The configuration: copy the files back from the backup folder.
 - The database: migrations are never undone; the previous code keeps working
   on the newer database. Restoring the backup is a last resort, and only with
   the developer: it loses every order placed since.
+
+## Moving the dashboard to Vercel (only when the developer asks)
+
+A separate job, after an update that passed step 7: never part of an update
+unasked. The store must already be past 0093 (the dashboard's
+`wrangler.toml` has no `[[d1_databases]]`). Keep the dashboard's address:
+then nothing else changes and members stay signed in.
+
+1. **Create, link and configure the project.** `AUTH_FORWARD_SECRET` is the
+   value the API Worker already has, from the credentials file; never a new
+   one. Write it to `~/.wocart-secret` (`chmod 600`) first:
+
+   ```bash
+   cd cod-client-astro
+   npx vercel project add <prefix>-dashboard
+   npx vercel link --yes --project <prefix>-dashboard
+   printf '%s' 'https://<api-domain>' | npx vercel env add COD_SERVER_URL production
+   npx vercel env add AUTH_FORWARD_SECRET production --sensitive < ~/.wocart-secret
+   rm ~/.wocart-secret
+   PUBLIC_API_URL=https://<api-domain> npm run deploy -- --vercel
+   ```
+
+2. **Move the address.** Tell the developer the dashboard is unreachable for
+   a few minutes. In Cloudflare: the dashboard Worker → **Settings → Domains
+   & Routes** → remove its custom domain. In Vercel: the project →
+   **Settings → Domains → Add** the same address, then add the DNS record
+   Vercel shows in the domain's Cloudflare DNS.
+3. **Check** with step 7's dashboard rows, and ask the developer to reload a
+   dashboard tab that was already signed in: it must stay signed in.
+4. **The old Worker** stays until the developer is happy: putting its custom
+   domain back is the rollback. Then, only on their yes:
+   `npx wrangler delete --name <the dashboard Worker's name>`.
+
+A **new address** instead: set `BETTER_AUTH_URL` (`https://<new>/api/auth`)
+and add `https://<new>` to `ALLOWED_ORIGINS` in the API's
+`[env.production]` `vars`, redeploy the API, and tell the developer every
+member signs in once more on the new address.
 
 ## Troubleshooting
 
@@ -411,11 +462,12 @@ Tell the developer:
 | A new feature fails with "not set" or `MEDIA_NOT_CONFIGURED` | A setting or secret from step 4 is missing | Add it on the right Worker, redeploy |
 | Deploy fails: a Workflow or queue already exists | A copied block kept the template's name | Name it after the store (step 3) |
 | A second API Worker appeared (`…-production`, or without it) | The deploy form changed | Delete the new one only after confirming with the developer; keep the step 0.5 form |
-| Sign-in `403 INVALID_ORIGIN` | The dashboard is opened on an address the API server does not know | `BETTER_AUTH_URL` names the dashboard's address; any other goes in the API's `AUTH_TRUSTED_ORIGINS`; redeploy the API |
+| Sign-in `403 INVALID_ORIGIN` | The dashboard is opened on an address the API server does not know | `BETTER_AUTH_URL` names the dashboard's address; any other goes in the API's `AUTH_TRUSTED_ORIGINS` and `ALLOWED_ORIGINS`; redeploy the API |
 | Sign-in `503 SIGN_IN_NOT_CONFIGURED` | A sign-in secret is missing | `BETTER_AUTH_SECRET` and `AUTH_FORWARD_SECRET` on the API Worker; `AUTH_FORWARD_SECRET` and `COD_SERVER_URL` on the dashboard |
 | Sign-in `502 SIGN_IN_UNREACHABLE` | The dashboard reaches no API sign-in: the API is older, or `COD_SERVER_URL` is wrong | Deploy the API first; `COD_SERVER_URL` is the API's own domain |
 | Sign-in `403 SIGN_IN_NOT_FORWARDED` | The two `AUTH_FORWARD_SECRET` values differ | Set the same value on both Workers |
 | After the 0093 move, sign-in is accepted but `/api/auth/get-session` answers 500 | The API's `BETTER_AUTH_SECRET` does not open the signing key | Set the proven value (`npm run auth:check-secret`); see **Lost the value** |
+| Signed in, but every screen fails to load, and the browser console names CORS | The dashboard's address is not in the API's `ALLOWED_ORIGINS` | Add it in `[env.production]`'s `vars`; redeploy the API |
 | Signed in, every screen 401 | The API cannot check the dashboard's sign-in | `BETTER_AUTH_URL` (the dashboard's `/api/auth`) and `WORKER_SELF_URL` (the API's own address) in the API's config; redeploy it |
 | Everyone was signed out | `BETTER_AUTH_SECRET` changed | Restore it from the setup credentials file, on the API Worker |
 | The dashboard calls `localhost` | A locally built `dist/` was uploaded | `npm run deploy` in `cod-client-astro` |
