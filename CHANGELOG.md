@@ -55,6 +55,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its options, variants, images, collections and translations; reviews,
   offers and order history stay with the original.
 - The dashboard's browser tab shows the store's name and logo.
+- **A theme's own local store** (`cd cod-server && npm run store:theme --
+  setup --state <dir>`): its own database, a seeded admin, the API and the
+  dashboard on free ports, and its secrets in files only the developer can
+  read. `npm run store:setup` in a theme made with `create-wocart-theme`
+  0.11.0 calls it. The skills deploy "a theme of your own" in place of
+  Theme-00.
 
 ### Security
 
