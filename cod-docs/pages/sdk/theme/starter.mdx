@@ -104,8 +104,9 @@ npm run dev             # http://localhost:4321
 installs its API there (a few minutes, once). It creates the store with an
 admin, starts it on a free port in the background, publishes Arabic, French
 and English, and writes `COD_SERVER_URL` and `STORE_API_KEY` into
-`.dev.vars`. The store's database, photos and keys stay in the project's
-`.wocart/store/`, apart from any other store. `npm run store:catalog -- <file>`
+`.dev.vars`. The store's database, photos, keys and dashboard sign-in stay
+outside the project, in `~/.wocart/stores/`, readable by you alone and apart
+from any other store; `store:setup` prints the folder. `npm run store:catalog -- <file>`
 fills it with products, photos, collections and reviews from one JSON file;
 `npm run store:stop`, `store:start` and `store:status` run it.
 
